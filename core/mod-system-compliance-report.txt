@@ -1,0 +1,6 @@
+=== MOD SYSTEM COMPLIANCE REPORT ===
+Generated: Wed Nov 26 18:59:39 AST 2025
+
+=== PHASE 5: Lua Sandbox ===
+✗✗ PHASE 5 COMPLIANCE: FAILED - Cannot invoke "com.badlogic.gdx.Application.log(String, String)" because "com.badlogic.gdx.Gdx.app" is null
+

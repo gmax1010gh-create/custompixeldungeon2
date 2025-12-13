@@ -1,0 +1,14 @@
+{
+  "id": "helloworld",
+  "name": "Hello World",
+  "version": "1.0.0",
+  "author": "Test",
+  "description": "A simple test mod that demonstrates basic Lua scripting",
+  "website": "",
+  "minGameVersion": "2.1.0",
+  "maxGameVersion": "",
+  "gameVersions": [],
+  "incompatibleVersions": [],
+  "conflicts": [],
+  "permissions": ["GAME_STATE_READ"]
+}

@@ -1,0 +1,169 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace 'com.shatteredpixel.shatteredpixeldungeon.android'
+    compileSdk appAndroidCompileSDK
+    compileOptions.sourceCompatibility = compileOptions.targetCompatibility = appJavaCompatibility
+
+    sourceSets.main.assets.srcDirs = [new File(project(':core').projectDir, "/src/main/assets")]
+
+    defaultConfig {
+        manifestPlaceholders = [appName:appName]
+        applicationId appPackageName
+
+        versionCode appVersionCode
+        versionName appVersionName
+
+        //noinspection MinSdkTooLow
+        minSdkVersion appAndroidMinSDK
+        targetSdkVersion appAndroidTargetSDK
+        resourceConfigurations += ['en_US', 'cs', 'de', 'el', 'es', 'fr', 'hu', 'in', 'it', 'ja', 'ko', 'nl', 'pl', 'pt', 'ru', 'tr', 'uk', 'vi', 'zh_CN']
+
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix ".indev"
+            versionNameSuffix '-INDEV'
+            // Debug builds: no minification for faster builds and easier debugging
+            minifyEnabled false
+            shrinkResources false
+        }
+        release {
+            // =========================================================
+            // RELEASE BUILD OPTIMIZATION & SECURITY
+            // =========================================================
+            // R8 is enabled for code shrinking, optimization, and obfuscation.
+            // This makes release APKs smaller, more efficient, and harder to reverse-engineer.
+            //
+            // IMPORTANT: After building a release APK, the mapping file for de-obfuscating
+            // stack traces can be found at: android/build/outputs/mapping/release/mapping.txt
+            // Keep this file for debugging production crash reports!
+            // See: https://developer.android.com/studio/build/shrink-code#decode-stack-trace
+            // =========================================================
+
+            // Enable code minification and obfuscation
+            minifyEnabled true
+
+            // Enable resource shrinking (removes unused resources)
+            // Requires minifyEnabled to be true
+            shrinkResources true
+
+            // ProGuard/R8 configuration files
+            // 1. proguard-android-optimize.txt: Default Android optimization rules
+            // 2. proguard-rules.pro: Custom project-specific rules with security hardening
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+
+            // Optional: Enable more aggressive R8 optimizations (uncomment if needed)
+            // Note: May cause issues with some reflection-based libraries
+            // android.enableR8.fullMode=true can be set in gradle.properties instead
+        }
+    }
+
+    // Lint configuration for release builds
+    lint {
+        // Treat lint errors as warnings to prevent build failures
+        // Remove this line for stricter builds
+        abortOnError false
+        // Check for release-blocking issues
+        checkReleaseBuilds true
+    }
+
+    sourceSets {
+        main {
+            jniLibs.srcDirs = ['libs']
+        }
+    }
+
+    // Packaging options to handle duplicate files from dependencies
+    packagingOptions {
+        // Exclude duplicate license files from libraries
+        exclude 'META-INF/LICENSE'
+        exclude 'META-INF/LICENSE.txt'
+        exclude 'META-INF/NOTICE'
+        exclude 'META-INF/NOTICE.txt'
+        exclude 'META-INF/DEPENDENCIES'
+        // Preserve service files for LuaJ ScriptEngineFactory
+        merge 'META-INF/services/*'
+        // Exclude duplicate INDEX.LIST files
+        exclude 'META-INF/INDEX.LIST'
+        // Pick first for duplicate classes from proto libraries
+        pickFirst 'com/google/**/*.class'
+    }
+}
+
+configurations { natives }
+
+dependencies {
+    implementation project(':core')
+
+    implementation "com.badlogicgames.gdx:gdx-backend-android:$gdxVersion"
+    natives "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-armeabi-v7a"
+    natives "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-x86"
+    natives "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-arm64-v8a"
+    natives "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-x86_64"
+    implementation "com.badlogicgames.gdx:gdx-freetype:$gdxVersion"
+    natives "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-armeabi-v7a"
+    natives "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-arm64-v8a"
+    natives "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-x86"
+    natives "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-x86_64"
+    implementation "com.badlogicgames.gdx-controllers:gdx-controllers-android:$gdxControllersVersion"
+
+    // === Firebase Marketplace Integration ===
+    implementation platform('com.google.firebase:firebase-bom:33.1.0')
+    implementation 'com.google.firebase:firebase-firestore'
+    implementation 'com.google.firebase:firebase-storage'
+    implementation 'com.google.firebase:firebase-auth'
+    implementation 'com.google.firebase:firebase-analytics'
+    // =========================================================
+
+    // Google Play Billing Library for in-app purchases
+    implementation 'com.android.billingclient:billing:6.0.1'
+
+    // Google Sign-In for authentication
+    implementation 'com.google.android.gms:play-services-auth:20.7.0'
+
+    // AndroidX dependencies for compatibility
+    implementation 'androidx.annotation:annotation:1.7.0'
+}
+
+// Fix duplicate class conflicts between Firebase and other Google libraries
+configurations.all {
+    // Exclude conflicting proto libraries - Firebase uses its own bundled versions
+    exclude group: 'com.google.api.grpc', module: 'proto-google-cloud-firestore-v1'
+    exclude group: 'com.google.api.grpc', module: 'proto-google-cloud-firestore-bundle-v1'
+    exclude group: 'com.google.api.grpc', module: 'proto-google-common-protos'
+    // Exclude protobuf-java in favor of protobuf-javalite for Android
+    exclude group: 'com.google.protobuf', module: 'protobuf-java'
+}
+
+// called every time gradle gets executed, takes the native dependencies of
+// the natives configuration, and extracts them to the proper libs/ folders
+// so they get packed with the APK.
+task copyAndroidNatives() {
+    doFirst {
+        file("libs/armeabi-v7a/").mkdirs()
+        file("libs/arm64-v8a/").mkdirs()
+        file("libs/x86/").mkdirs()
+        file("libs/x86_64/").mkdirs()
+
+        configurations.natives.copy().files.each { jar ->
+            def outputDir = null
+            if (jar.name.endsWith("natives-armeabi-v7a.jar")) outputDir = file("libs/armeabi-v7a")
+            if (jar.name.endsWith("natives-arm64-v8a.jar")) outputDir = file("libs/arm64-v8a")
+            if (jar.name.endsWith("natives-x86.jar")) outputDir = file("libs/x86")
+            if (jar.name.endsWith("natives-x86_64.jar")) outputDir = file("libs/x86_64")
+            if (outputDir != null) {
+                copy {
+                    from zipTree(jar)
+                    into outputDir
+                    include "*.so"
+                }
+            }
+        }
+    }
+}
+
+tasks.matching { it.name.contains("merge") && it.name.contains("JniLibFolders") }.configureEach { packageTask ->
+    packageTask.dependsOn 'copyAndroidNatives'
+}

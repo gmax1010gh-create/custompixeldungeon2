@@ -1,0 +1,28 @@
+apply plugin: 'java-library'
+
+[compileJava, compileTestJava]*.options*.encoding = 'UTF-8'
+java.sourceCompatibility = java.targetCompatibility = appJavaCompatibility
+
+dependencies {
+    api project(':SPD-classes')
+
+    // Lua scripting support for mod system
+    implementation 'org.luaj:luaj-jse:3.0.1'
+
+    // === Marketplace Integration ===
+    // HTTP client for Firebase REST API (cross-platform approach)
+    implementation 'com.squareup.okhttp3:okhttp:4.11.0'
+    implementation 'com.google.code.gson:gson:2.10.1'
+
+    // SQLite for local metadata caching
+    implementation 'org.xerial:sqlite-jdbc:3.44.0.0'
+
+    // File hashing for mod validation
+    implementation 'commons-codec:commons-codec:1.16.0'
+    // =============================================
+
+    // Testing dependencies
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.mockito:mockito-core:5.11.0'
+    testImplementation 'org.mockito:mockito-inline:5.2.0'
+}

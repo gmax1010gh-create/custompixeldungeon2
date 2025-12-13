@@ -1,0 +1,14 @@
+{
+  "id": "damagemod",
+  "name": "Damage Modifier",
+  "version": "1.0.0",
+  "author": "Test",
+  "description": "Demonstrates damage modification hooks and combat interactions",
+  "website": "",
+  "minGameVersion": "2.1.0",
+  "maxGameVersion": "",
+  "gameVersions": [],
+  "incompatibleVersions": [],
+  "conflicts": [],
+  "permissions": ["GAME_STATE_READ", "GAME_STATE_MODIFY"]
+}

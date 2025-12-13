@@ -1,0 +1,14 @@
+{
+  "id": "lootmod",
+  "name": "Better Loot",
+  "version": "1.0.0",
+  "author": "Test",
+  "description": "Demonstrates item drop and loot quality modification",
+  "website": "",
+  "minGameVersion": "2.1.0",
+  "maxGameVersion": "",
+  "gameVersions": [],
+  "incompatibleVersions": [],
+  "conflicts": [],
+  "permissions": ["GAME_STATE_READ", "GAME_STATE_MODIFY"]
+}

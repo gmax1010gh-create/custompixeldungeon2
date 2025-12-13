@@ -1,0 +1,18 @@
+{
+  "id": "com.yourname.modname",
+  "name": "My Mod Name",
+  "author": "Your Name",
+  "version": "1.0.0",
+  "description": "A brief description of what your mod does. Keep it under 500 characters.",
+  "gameVersions": ["3.2.4"],
+  "minGameVersion": "3.2.0",
+  "maxGameVersion": "3.2.4",
+  "permissions": [
+    "MODIFY_HERO",
+    "MODIFY_ITEMS",
+    "MODIFY_ENEMIES",
+    "MODIFY_COMBAT",
+    "PLAY_SOUNDS",
+    "PERSISTENT_DATA"
+  ]
+}

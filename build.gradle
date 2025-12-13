@@ -1,0 +1,50 @@
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.11.1'
+    }
+}
+
+allprojects {
+
+    ext {
+        appName = 'Shattered Pixel Dungeon'
+        appPackageName = 'com.shatteredpixel.shatteredpixeldungeon'
+
+        appVersionCode = 875
+        appVersionName = '3.2.4'
+
+    // Upgrade project Java compatibility to Java 21 (latest LTS)
+    // Note: ensure you have JDK 21 installed and Gradle is using it (see gradle.properties org.gradle.java.home)
+    // Temporarily using Java 17 for compatibility
+    appJavaCompatibility = JavaVersion.VERSION_17
+
+        appAndroidCompileSDK = 35   //Android 15
+        appAndroidMinSDK = 23       //Android 6.0 (required for Firebase Auth 23+)
+        appAndroidTargetSDK = 35    //Android 15
+
+        gdxVersion = '1.13.6-SNAPSHOT' //using snapshot as 1.13.5 has issues with Android R8
+        gdxControllersVersion = '2.2.4'
+        robovmVersion = '2.3.23'
+    }
+    version = appVersionName
+
+    repositories {
+        google()
+        mavenCentral()
+        maven { url 'https://central.sonatype.com/repository/maven-snapshots/' }
+    }
+
+    // Force consistent Kotlin stdlib version to avoid duplicate class errors
+    configurations.all {
+        resolutionStrategy {
+            force 'org.jetbrains.kotlin:kotlin-stdlib:1.8.22'
+            force 'org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22'
+            force 'org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22'
+            force 'org.jetbrains.kotlin:kotlin-stdlib-common:1.8.22'
+        }
+    }
+}

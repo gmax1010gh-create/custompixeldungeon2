@@ -1,0 +1,17 @@
+{
+    "id": "enhanced-dewdrops",
+    "name": "Enhanced Dewdrops",
+    "version": "1.0.0",
+    "author": "Sample Author",
+    "description": "Dewdrops heal 2 extra HP when collected. A simple mod demonstrating the JSON config format.",
+    "license": "MIT",
+    "minGameVersion": "2.2.0",
+    "category": "Combat",
+    "format": "json",
+    "config": {
+        "dewdrop_bonus_heal": 2
+    },
+    "assets": {
+        "sprites": {}
+    }
+}
