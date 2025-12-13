@@ -7,8 +7,11 @@ buildscript {
     }
 }
 
-apply plugin: "java"
-apply plugin: "robovm"
+plugins {
+    id 'java'
+}
+
+apply plugin: 'robovm'
 
 [compileJava, compileTestJava]*.options*.encoding = 'UTF-8'
 java.sourceCompatibility = java.targetCompatibility = appJavaCompatibility
