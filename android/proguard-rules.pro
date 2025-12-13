@@ -354,6 +354,14 @@
 -dontwarn retrofit2.**
 -dontwarn com.squareup.**
 
+# SQLite JDBC - not used on Android (uses Android SQLite instead)
+-dontwarn java.sql.**
+-dontwarn javax.sql.**
+-dontwarn org.sqlite.**
+
+# SLF4J logging - not available on Android
+-dontwarn org.slf4j.**
+
 # ============================================================================
 # END OF PROGUARD CONFIGURATION
 # ============================================================================
