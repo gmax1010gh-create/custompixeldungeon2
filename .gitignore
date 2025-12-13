@@ -1,20 +1,31 @@
-# Built application files
-*.apk
-
-# Files for the Dalvik VM
-*.dex
-
-# Java class files
-*.class
-
-# Gradle build files
-.gradle/
+# Build outputs
 build/
-release/
+.gradle/
+out/
 
-# Local configuration file (sdk path, etc)
+# IDE files
+.idea/
+*.iml
+.vscode/
+
+# Crash/debug files
+*.hprof
+hs_err_*.log
+replay_*.log
+
+# Android local files
+android/libs/
+android/build/
 local.properties
 
-#intellij project files
-*.iml
-*.idea
+# Desktop and iOS builds
+desktop/build/
+ios/build/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.bak
