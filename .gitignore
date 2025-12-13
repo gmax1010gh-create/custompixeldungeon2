@@ -1,31 +1,55 @@
+# ======================
+# Custom Pixel Dungeon 2
+# ======================
+
 # Build outputs
 build/
-.gradle/
+*/build/
+bin/
 out/
+
+# Gradle
+.gradle/
+gradle-app.setting
 
 # IDE files
 .idea/
 *.iml
 .vscode/
+*.swp
 
 # Crash/debug files
 *.hprof
 hs_err_*.log
 replay_*.log
 
-# Android local files
+# Android
 android/libs/
-android/build/
 local.properties
 
-# Desktop and iOS builds
+# Desktop and iOS
 desktop/build/
 ios/build/
+*.dmg
+*.exe
+*.msi
+
+# Compiled classes (use build/ outputs instead)
+*.class
 
 # OS files
 .DS_Store
 Thumbs.db
+desktop.ini
 
 # Temporary files
 *.tmp
 *.bak
+*.orig
+
+# Logs
+*.log
+
+# Test outputs
+test-results/
+reports/
