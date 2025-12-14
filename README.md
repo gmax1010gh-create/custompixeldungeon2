@@ -12,13 +12,12 @@
 
 ## Platforms
 
-Custom Pixel Dungeon 2 compiles for Android, iOS, and Desktop platforms.
+Custom Pixel Dungeon 2 compiles for Android, and Desktop platforms.
 
 ## Building
 
 - [Compiling for Android](docs/getting-started-android.md)
 - [Compiling for Desktop](docs/getting-started-desktop.md)
-- [Compiling for iOS](docs/getting-started-ios.md)
 
 ## Support Development
 
