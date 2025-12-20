@@ -44,7 +44,6 @@ import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.services.news.News;
 
-
 import com.shatteredpixel.shatteredpixeldungeon.services.updates.Updates;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
 import com.watabou.input.KeyEvent;
@@ -52,20 +51,20 @@ import com.watabou.noosa.Game;
 import com.watabou.utils.FileUtils;
 
 public class AndroidLauncher extends AndroidApplication {
-	
+
 	public static AndroidApplication instance;
-	
+
 	private static AndroidPlatformSupport support;
-	
+
 	@SuppressLint("SetTextI18n")
 	@Override
-	protected void onCreate (Bundle savedInstanceState) {
+	protected void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
 
 		try {
 			GdxNativesLoader.load();
 			FreeType.initFreeType();
-		} catch (Exception e){
+		} catch (Exception e) {
 			AndroidMissingNativesHandler.error = e;
 			Intent intent = new Intent(this, AndroidMissingNativesHandler.class);
 			startActivity(intent);
@@ -73,7 +72,7 @@ public class AndroidLauncher extends AndroidApplication {
 			return;
 		}
 
-		//there are some things we only need to set up on first launch
+		// there are some things we only need to set up on first launch
 		if (instance == null) {
 
 			instance = this;
@@ -90,55 +89,58 @@ public class AndroidLauncher extends AndroidApplication {
 			}
 
 			Gdx.app = this;
-// 			if (UpdateImpl.supportsUpdates()) {
-// 				Updates.service = UpdateImpl.getUpdateService();
-// 			}
-// 			if (NewsImpl.supportsNews()) {
-// 				News.service = NewsImpl.getNewsService();
-// 			}
+			// Configure update checking URL for Android
+			// Uses the same URL as desktop for simplicity
+			Updates.setCheckUrl(
+					"https://raw.githubusercontent.com/gmax1010gh-create/custompixeldungeon2/main/version.json");
 
 			FileUtils.setDefaultFileProperties(Files.FileType.Local, "");
 
 			// grab preferences directly using our instance first
 			// so that we don't need to rely on Gdx.app, which isn't initialized yet.
 			// Note that we use a different prefs name on android for legacy purposes,
-			// this is the default prefs filename given to an android app (.xml is automatically added to it)
+			// this is the default prefs filename given to an android app (.xml is
+			// automatically added to it)
 			SPDSettings.set(instance.getPreferences("ShatteredPixelDungeon"));
 
 		} else {
 			instance = this;
 		}
 
-		//Shattered still overrides the back gesture behaviour, but we need to do it in a new way
+		// Shattered still overrides the back gesture behaviour, but we need to do it in
+		// a new way
 		// (API added in Android 13, functionality enforced in Android 16)
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-			getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, new OnBackInvokedCallback() {
-				@Override
-				public void onBackInvoked() {
-					KeyEvent.addKeyEvent(new KeyEvent(Input.Keys.BACK, true));
-					KeyEvent.addKeyEvent(new KeyEvent(Input.Keys.BACK, false));
-				}
-			});
+			getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+					new OnBackInvokedCallback() {
+						@Override
+						public void onBackInvoked() {
+							KeyEvent.addKeyEvent(new KeyEvent(Input.Keys.BACK, true));
+							KeyEvent.addKeyEvent(new KeyEvent(Input.Keys.BACK, false));
+						}
+					});
 		}
 
 		AndroidApplicationConfiguration config = new AndroidApplicationConfiguration();
 		config.depth = 0;
 
-		//we manage this ourselves
+		// we manage this ourselves
 		config.useImmersiveMode = false;
-		
+
 		config.useCompass = false;
 		config.useAccelerometer = false;
-		
-		if (support == null) support = new AndroidPlatformSupport();
-		else                 support.reloadGenerators();
-		
+
+		if (support == null)
+			support = new AndroidPlatformSupport();
+		else
+			support.reloadGenerators();
+
 		support.updateSystemUI();
 
-		Button.longClick = ViewConfiguration.getLongPressTimeout()/1000f;
-		
+		Button.longClick = ViewConfiguration.getLongPressTimeout() / 1000f;
+
 		initialize(new ShatteredPixelDungeon(support), config);
-		
+
 	}
 
 	@Override
@@ -148,8 +150,8 @@ public class AndroidLauncher extends AndroidApplication {
 
 	@Override
 	protected void onResume() {
-		//prevents weird rare cases where the app is running twice
-		if (instance != this){
+		// prevents weird rare cases where the app is running twice
+		if (instance != this) {
 			finishAndRemoveTask();
 		}
 		super.onResume();
@@ -157,7 +159,7 @@ public class AndroidLauncher extends AndroidApplication {
 
 	@Override
 	public void onBackPressed() {
-		//do nothing, game should catch all back presses
+		// do nothing, game should catch all back presses
 	}
 
 	@Override
@@ -165,7 +167,7 @@ public class AndroidLauncher extends AndroidApplication {
 		super.onWindowFocusChanged(hasFocus);
 		support.updateSystemUI();
 	}
-	
+
 	@Override
 	public void onMultiWindowModeChanged(boolean isInMultiWindowMode) {
 		super.onMultiWindowModeChanged(isInMultiWindowMode);

@@ -15,7 +15,7 @@ allprojects {
         appPackageName = 'com.shatteredpixel.shatteredpixeldungeon'
 
         appVersionCode = 875
-        appVersionName = '3.2.4'
+        appVersionName = '2.2.1'
 
     // Upgrade project Java compatibility to Java 21 (latest LTS)
     // Note: ensure you have JDK 21 installed and Gradle is using it (see gradle.properties org.gradle.java.home)

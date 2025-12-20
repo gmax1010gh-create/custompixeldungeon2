@@ -34,35 +34,41 @@ import com.badlogic.gdx.Application.ApplicationType;
  * "The target size for pointer inputs is at least 44 by 44 CSS pixels"
  * Reference: https://www.w3.org/WAI/WCAG21/Understanding/target-size.html
  *
- * This applies to touch-enabled devices (iOS, Android) but not desktop (mouse/keyboard).
+ * This applies to touch-enabled devices (iOS, Android) but not desktop
+ * (mouse/keyboard).
  * Therefore we use adaptive sizing based on platform.
  */
 public class AccessibilityConstants {
 
     // ===== TOUCH TARGET SIZING =====
-    // WCAG 2.1 AAA minimum touch target size
-    public static final int TOUCH_TARGET_MOBILE = 44;
+    // Mobile sizing - balance between touch usability and UI fit
+    // Note: WCAG 2.1 AAA recommends 44px but this is too large for this game's UI
+    // Using 24px for buttons and 20px for smaller elements provides good usability
+    public static final int TOUCH_TARGET_MOBILE = 18;
+    public static final int TOUCH_TARGET_MOBILE_CHECKBOX = 14;
+    public static final int TOUCH_TARGET_MOBILE_SLIDER = 18;
 
     // Desktop sizing for mouse-based interaction
     // Desktop doesn't have touch target minimum (mouse is precise)
     // We use compact sizing for information density
     public static final int TOUCH_TARGET_DESKTOP_BUTTON = 18;
     public static final int TOUCH_TARGET_DESKTOP_CHECKBOX = 16;
-    public static final int TOUCH_TARGET_DESKTOP_SLIDER = 18;
+    public static final int TOUCH_TARGET_DESKTOP_SLIDER = 21;
     public static final int TOUCH_TARGET_DESKTOP_DROPDOWN = 18;
 
     // Font sizes scale with button height
-    public static final int TEXT_SIZE_MOBILE_BUTTON = 9;    // For 44px buttons
-    public static final int TEXT_SIZE_DESKTOP_BUTTON = 8;   // For 18px buttons
+    public static final int TEXT_SIZE_MOBILE_BUTTON = 7; // For 18px buttons
+    public static final int TEXT_SIZE_DESKTOP_BUTTON = 8; // For 18px buttons
 
     // Info icons (20x20 on desktop is acceptable as they're secondary)
-    public static final int INFO_ICON_SIZE_MOBILE = 44;     // Touch target compliant
-    public static final int INFO_ICON_SIZE_DESKTOP = 20;    // Compact
+    public static final int INFO_ICON_SIZE_MOBILE = 24; // Touch friendly
+    public static final int INFO_ICON_SIZE_DESKTOP = 20; // Compact
 
     // ===== PLATFORM DETECTION =====
 
     /**
      * Returns true if running on a touch-enabled mobile platform (iOS or Android).
+     * 
      * @return true for Android/iOS, false for Desktop
      */
     public static boolean isTouchPlatform() {
@@ -72,6 +78,7 @@ public class AccessibilityConstants {
 
     /**
      * Returns true if running on desktop (Windows, Mac, Linux).
+     * 
      * @return true for Desktop, false for Android/iOS
      */
     public static boolean isDesktopPlatform() {
@@ -102,27 +109,27 @@ public class AccessibilityConstants {
     }
 
     /**
-     * Returns WCAG-compliant height for a checkbox.
-     * Mobile: 44px
+     * Returns height for a checkbox.
+     * Mobile: 18px
      * Desktop: 16px
      *
      * @return checkbox height in pixels, platform-aware
      */
     public static int getCheckBoxHeight() {
-        return isTouchPlatform() ? TOUCH_TARGET_MOBILE : TOUCH_TARGET_DESKTOP_CHECKBOX;
+        return isTouchPlatform() ? TOUCH_TARGET_MOBILE_CHECKBOX : TOUCH_TARGET_DESKTOP_CHECKBOX;
     }
 
     /**
-     * Returns WCAG-compliant height for a slider.
-     * Mobile: 44px
-     * Desktop: 18px
+     * Returns height for a slider.
+     * Mobile: 24px
+     * Desktop: 21px
      *
      * Note: Touch target is the slider thumb, not the track.
      *
      * @return slider height in pixels, platform-aware
      */
     public static int getSliderHeight() {
-        return isTouchPlatform() ? TOUCH_TARGET_MOBILE : TOUCH_TARGET_DESKTOP_SLIDER;
+        return isTouchPlatform() ? TOUCH_TARGET_MOBILE_SLIDER : TOUCH_TARGET_DESKTOP_SLIDER;
     }
 
     /**
@@ -159,6 +166,7 @@ public class AccessibilityConstants {
 
     /**
      * Padding inside buttons (left/right).
+     * 
      * @return padding in pixels
      */
     public static final int BUTTON_HORIZONTAL_PADDING = 12;

@@ -56,7 +56,7 @@ public class WndCharacters extends Window {
 	private static final int LABEL_OFFSET_X = 100;
 	private static final int SLIDER_RIGHT_MARGIN = 120;
 	private static final int SLIDER_VERTICAL_OFFSET = -2;
-	private static final int SLIDER_HEIGHT = 18;
+	private static final int SLIDER_HEIGHT = AccessibilityConstants.getSliderHeight();
 	private static final int COMPONENT_SPACING = 6;
 
 	// Input validation ranges
@@ -67,7 +67,8 @@ public class WndCharacters extends Window {
 	private static final int MIN_ALLIES = 1;
 	private static final int MAX_ALLIES = 20;
 
-	// Store reference to ally health slider for disabling when invulnerable is checked
+	// Store reference to ally health slider for disabling when invulnerable is
+	// checked
 	private OptionSlider allyHealthSlider;
 
 	// Store all UI components for in-place reset
@@ -82,7 +83,8 @@ public class WndCharacters extends Window {
 		super();
 
 		// CRITICAL: Prevent customization window from opening in normal mode
-		// This prevents accidental or intentional modification of settings that should only affect custom runs
+		// This prevents accidental or intentional modification of settings that should
+		// only affect custom runs
 		if (!SPDSettings.customMode()) {
 			hide();
 			return;
@@ -176,220 +178,226 @@ public class WndCharacters extends Window {
 		y += presetLabel.height() + spacing + 6;
 
 		// ===== HERO SECTION =====
-		y = addSectionHeader(content, "HERO SETTINGS", 0x4488FF, leftCol, y, w);  // Blue
+		y = addSectionHeader(content, "HERO SETTINGS", 0x4488FF, leftCol, y, w); // Blue
 
 		// Hero Sliders
 		y = addCharacterSlider(content, "Attack Strength", CustomizationKeys.HERO_ATTACK_STRENGTH, 1, 50, 10,
-			0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
-			@Override
-			public void call(float value) {
-				try {
-					value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
-					Customizations.heroAttackStrength(value);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+				0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
+					@Override
+					public void call(float value) {
+						try {
+							value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
+							Customizations.heroAttackStrength(value);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				});
 
 		y = addCharacterSlider(content, "Starting Level", CustomizationKeys.HERO_STARTING_LEVEL, 1, 30, 1,
-			1.0f, 30.0f, leftCol, y, w, new FloatCallback() {
-			@Override
-			public void call(float value) {
-				try {
-					int level = (int)value;
-					level = Math.max(MIN_LEVEL, Math.min(level, MAX_LEVEL));
-					SPDSettings.put(CustomizationKeys.HERO_STARTING_LEVEL, level);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		}, OptionSlider.SliderType.ABSOLUTE_VALUE);
+				1.0f, 30.0f, leftCol, y, w, new FloatCallback() {
+					@Override
+					public void call(float value) {
+						try {
+							int level = (int) value;
+							level = Math.max(MIN_LEVEL, Math.min(level, MAX_LEVEL));
+							SPDSettings.put(CustomizationKeys.HERO_STARTING_LEVEL, level);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				}, OptionSlider.SliderType.ABSOLUTE_VALUE);
 
 		y = addCharacterSlider(content, "Health Multiplier", CustomizationKeys.HERO_HEALTH_MULTIPLIER, 1, 50, 10,
-			0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
-			@Override
-			public void call(float value) {
-				try {
-					value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
-					Customizations.heroHealthMultiplier(value);
-					if (Dungeon.hero != null) {
-						Dungeon.hero.updateHT(true);
+				0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
+					@Override
+					public void call(float value) {
+						try {
+							value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
+							Customizations.heroHealthMultiplier(value);
+							if (Dungeon.hero != null) {
+								Dungeon.hero.updateHT(true);
+							}
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
 					}
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+				});
 
 		y = addCharacterSlider(content, "Starting Strength", CustomizationKeys.HERO_STARTING_STRENGTH, 1, 30, 10,
-			1.0f, 30.0f, leftCol, y, w, new FloatCallback() {
-			@Override
-			public void call(float value) {
-				try {
-					int strength = (int)value;
-					strength = Math.max(1, Math.min(strength, 30));
-					SPDSettings.put(CustomizationKeys.HERO_STARTING_STRENGTH, strength);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		}, OptionSlider.SliderType.ABSOLUTE_VALUE);
+				1.0f, 30.0f, leftCol, y, w, new FloatCallback() {
+					@Override
+					public void call(float value) {
+						try {
+							int strength = (int) value;
+							strength = Math.max(1, Math.min(strength, 30));
+							SPDSettings.put(CustomizationKeys.HERO_STARTING_STRENGTH, strength);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				}, OptionSlider.SliderType.ABSOLUTE_VALUE);
 
 		y = addCharacterSlider(content, "Speed Multiplier", CustomizationKeys.HERO_SPEED_MULTIPLIER, 1, 30, 10,
-			0.1f, 3.0f, leftCol, y, w, new FloatCallback() {
-			@Override
-			public void call(float value) {
-				try {
-					value = Math.max(0.1f, Math.min(value, 3.0f));
-					Customizations.heroSpeedMultiplier(value);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+				0.1f, 3.0f, leftCol, y, w, new FloatCallback() {
+					@Override
+					public void call(float value) {
+						try {
+							value = Math.max(0.1f, Math.min(value, 3.0f));
+							Customizations.heroSpeedMultiplier(value);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				});
 
 		y = addCharacterSlider(content, "Experience Multiplier", CustomizationKeys.HERO_EXP_GAIN_MULTIPLIER, 1, 50, 10,
-			0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
-			@Override
-			public void call(float value) {
-				try {
-					value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
-					SPDSettings.put(CustomizationKeys.HERO_EXP_GAIN_MULTIPLIER, value);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+				0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
+					@Override
+					public void call(float value) {
+						try {
+							value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
+							SPDSettings.put(CustomizationKeys.HERO_EXP_GAIN_MULTIPLIER, value);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				});
 
 		y = addCharacterSlider(content, "Accuracy Multiplier", CustomizationKeys.HERO_ACCURACY, 1, 50, 10,
-			0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
-			@Override
-			public void call(float value) {
-				try {
-					value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
-					SPDSettings.put(CustomizationKeys.HERO_ACCURACY, value);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+				0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
+					@Override
+					public void call(float value) {
+						try {
+							value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
+							SPDSettings.put(CustomizationKeys.HERO_ACCURACY, value);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				});
 
 		y = addCharacterSlider(content, "Evasion Multiplier", CustomizationKeys.HERO_EVASION, 1, 50, 10,
-			0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
-			@Override
-			public void call(float value) {
-				try {
-					value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
-					SPDSettings.put(CustomizationKeys.HERO_EVASION, value);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+				0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
+					@Override
+					public void call(float value) {
+						try {
+							value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
+							SPDSettings.put(CustomizationKeys.HERO_EVASION, value);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				});
 
 		y = addCharacterSlider(content, "Vision Range", CustomizationKeys.HERO_VISION, 1, 20, 8,
-			1.0f, 20.0f, leftCol, y, w, new FloatCallback() {
-			@Override
-			public void call(float value) {
-				try {
-					int vision = (int)value;
-					vision = Math.max(1, Math.min(vision, 20));
-					SPDSettings.put(CustomizationKeys.HERO_VISION, vision);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		}, OptionSlider.SliderType.CELLS);
+				1.0f, 20.0f, leftCol, y, w, new FloatCallback() {
+					@Override
+					public void call(float value) {
+						try {
+							int vision = (int) value;
+							vision = Math.max(1, Math.min(vision, 20));
+							SPDSettings.put(CustomizationKeys.HERO_VISION, vision);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				}, OptionSlider.SliderType.CELLS);
 
 		y = addCharacterSlider(content, "Starting Gold", CustomizationKeys.HERO_GOLD, 0, 50, 0,
-			0.0f, 5000.0f, leftCol, y, w, new FloatCallback() {
-			@Override
-			public void call(float value) {
-				try {
-					int gold = (int)value;
-					gold = Math.max(0, Math.min(gold, 5000));
-					SPDSettings.put(CustomizationKeys.HERO_GOLD, gold);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		}, OptionSlider.SliderType.GOLD);
+				0.0f, 5000.0f, leftCol, y, w, new FloatCallback() {
+					@Override
+					public void call(float value) {
+						try {
+							int gold = (int) value;
+							gold = Math.max(0, Math.min(gold, 5000));
+							SPDSettings.put(CustomizationKeys.HERO_GOLD, gold);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				}, OptionSlider.SliderType.GOLD);
 
 		// Hero Checkboxes
 		y += spacing;
-		y = addCharacterCheckbox(content, "Invulnerable", CustomizationKeys.HERO_INVULNERABLE, false, leftCol, y, w, new BoolCallback() {
-			@Override
-			public void call(boolean value) {
-				try {
-					Customizations.heroInvulnerable(value);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+		y = addCharacterCheckbox(content, "Invulnerable", CustomizationKeys.HERO_INVULNERABLE, false, leftCol, y, w,
+				new BoolCallback() {
+					@Override
+					public void call(boolean value) {
+						try {
+							Customizations.heroInvulnerable(value);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				});
 
-		y = addCharacterCheckbox(content, "No Hunger", CustomizationKeys.HERO_INFINITE_HUNGER, false, leftCol, y, w, new BoolCallback() {
-			@Override
-			public void call(boolean value) {
-				try {
-					Customizations.heroInfiniteHunger(value);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+		y = addCharacterCheckbox(content, "No Hunger", CustomizationKeys.HERO_INFINITE_HUNGER, false, leftCol, y, w,
+				new BoolCallback() {
+					@Override
+					public void call(boolean value) {
+						try {
+							Customizations.heroInfiniteHunger(value);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				});
 
-		y = addCharacterCheckbox(content, "No Fall Damage", CustomizationKeys.HERO_NO_FALL_DAMAGE, false, leftCol, y, w, new BoolCallback() {
-			@Override
-			public void call(boolean value) {
-				try {
-					SPDSettings.put(CustomizationKeys.HERO_NO_FALL_DAMAGE, value);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+		y = addCharacterCheckbox(content, "No Fall Damage", CustomizationKeys.HERO_NO_FALL_DAMAGE, false, leftCol, y, w,
+				new BoolCallback() {
+					@Override
+					public void call(boolean value) {
+						try {
+							SPDSettings.put(CustomizationKeys.HERO_NO_FALL_DAMAGE, value);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				});
 
-		y = addCharacterCheckbox(content, "See All", CustomizationKeys.HERO_SEE_ALL, false, leftCol, y, w, new BoolCallback() {
-			@Override
-			public void call(boolean value) {
-				try {
-					SPDSettings.put(CustomizationKeys.HERO_SEE_ALL, value);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+		y = addCharacterCheckbox(content, "See All", CustomizationKeys.HERO_SEE_ALL, false, leftCol, y, w,
+				new BoolCallback() {
+					@Override
+					public void call(boolean value) {
+						try {
+							SPDSettings.put(CustomizationKeys.HERO_SEE_ALL, value);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				});
 
-		y = addCharacterCheckbox(content, "No Trap Damage", CustomizationKeys.HERO_NO_TRAP_DAMAGE, false, leftCol, y, w, new BoolCallback() {
-			@Override
-			public void call(boolean value) {
-				try {
-					SPDSettings.put(CustomizationKeys.HERO_NO_TRAP_DAMAGE, value);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+		y = addCharacterCheckbox(content, "No Trap Damage", CustomizationKeys.HERO_NO_TRAP_DAMAGE, false, leftCol, y, w,
+				new BoolCallback() {
+					@Override
+					public void call(boolean value) {
+						try {
+							SPDSettings.put(CustomizationKeys.HERO_NO_TRAP_DAMAGE, value);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				});
 
 		y += spacing + 6;
 
 		// ===== ALLIES SECTION =====
-		y = addSectionHeader(content, "ALLY SETTINGS", 0x44FF44, leftCol, y, w);  // Green
+		y = addSectionHeader(content, "ALLY SETTINGS", 0x44FF44, leftCol, y, w); // Green
 
-		SliderResult allyHealthResult = addCharacterSliderWithReference(content, "Ally Health Multiplier", CustomizationKeys.ALLY_HEALTH, 1, 100, 10,
-			0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-			@Override
-			public void call(float value) {
-				try {
-					value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
-					SPDSettings.put(CustomizationKeys.ALLY_HEALTH, value);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+		SliderResult allyHealthResult = addCharacterSliderWithReference(content, "Ally Health Multiplier",
+				CustomizationKeys.ALLY_HEALTH, 1, 100, 10,
+				0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
+					@Override
+					public void call(float value) {
+						try {
+							value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
+							SPDSettings.put(CustomizationKeys.ALLY_HEALTH, value);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				});
 		y = allyHealthResult.y;
 		allyHealthSlider = allyHealthResult.slider;
 		// Disable health slider if invulnerable is already enabled
@@ -397,203 +405,208 @@ public class WndCharacters extends Window {
 		allyHealthSlider.active = !allyInvulnerable;
 
 		y = addCharacterSlider(content, "Ally Damage Multiplier", CustomizationKeys.ALLY_DAMAGE, 1, 100, 10,
-			0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-			@Override
-			public void call(float value) {
-				try {
-					value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
-					SPDSettings.put(CustomizationKeys.ALLY_DAMAGE, value);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+				0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
+					@Override
+					public void call(float value) {
+						try {
+							value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
+							SPDSettings.put(CustomizationKeys.ALLY_DAMAGE, value);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				});
 
 		y = addCharacterSlider(content, "Ally Speed Multiplier", CustomizationKeys.ALLY_SPEED, 1, 50, 10,
-			0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
-			@Override
-			public void call(float value) {
-				try {
-					value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
-					SPDSettings.put(CustomizationKeys.ALLY_SPEED, value);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+				0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
+					@Override
+					public void call(float value) {
+						try {
+							value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
+							SPDSettings.put(CustomizationKeys.ALLY_SPEED, value);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				});
 
 		y = addCharacterSlider(content, "Max Allies", CustomizationKeys.MAX_ALLIES, 1, 20, 1,
-			1.0f, 20.0f, leftCol, y, w, new FloatCallback() {
-			@Override
-			public void call(float value) {
-				try {
-					int maxAllies = (int)value;
-					maxAllies = Math.max(MIN_ALLIES, Math.min(maxAllies, MAX_ALLIES));
-					SPDSettings.put(CustomizationKeys.MAX_ALLIES, maxAllies);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		}, OptionSlider.SliderType.ABSOLUTE_VALUE);
+				1.0f, 20.0f, leftCol, y, w, new FloatCallback() {
+					@Override
+					public void call(float value) {
+						try {
+							int maxAllies = (int) value;
+							maxAllies = Math.max(MIN_ALLIES, Math.min(maxAllies, MAX_ALLIES));
+							SPDSettings.put(CustomizationKeys.MAX_ALLIES, maxAllies);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				}, OptionSlider.SliderType.ABSOLUTE_VALUE);
 
 		y += spacing;
-		y = addCharacterCheckbox(content, "Invulnerable Allies", CustomizationKeys.ALLY_INVULNERABLE, false, leftCol, y, w, new BoolCallback() {
-			@Override
-			public void call(boolean value) {
-				try {
-					SPDSettings.put(CustomizationKeys.ALLY_INVULNERABLE, value);
-					// Disable health slider when invulnerable is enabled (health doesn't matter if taking 0 damage)
-					if (allyHealthSlider != null) {
-						allyHealthSlider.active = !value;
+		y = addCharacterCheckbox(content, "Invulnerable Allies", CustomizationKeys.ALLY_INVULNERABLE, false, leftCol, y,
+				w, new BoolCallback() {
+					@Override
+					public void call(boolean value) {
+						try {
+							SPDSettings.put(CustomizationKeys.ALLY_INVULNERABLE, value);
+							// Disable health slider when invulnerable is enabled (health doesn't matter if
+							// taking 0 damage)
+							if (allyHealthSlider != null) {
+								allyHealthSlider.active = !value;
+							}
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
 					}
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+				});
 
-		y = addCharacterCheckbox(content, "Fast Ally Regeneration", CustomizationKeys.ALLY_FAST_REGEN, false, leftCol, y, w, new BoolCallback() {
-			@Override
-			public void call(boolean value) {
-				try {
-					SPDSettings.put(CustomizationKeys.ALLY_FAST_REGEN, value);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+		y = addCharacterCheckbox(content, "Fast Ally Regeneration", CustomizationKeys.ALLY_FAST_REGEN, false, leftCol,
+				y, w, new BoolCallback() {
+					@Override
+					public void call(boolean value) {
+						try {
+							SPDSettings.put(CustomizationKeys.ALLY_FAST_REGEN, value);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				});
 
 		y += spacing + 6;
 
 		// ===== ENEMIES SECTION =====
-		y = addSectionHeader(content, "ENEMY SETTINGS", 0xFF4444, leftCol, y, w);  // Red
+		y = addSectionHeader(content, "ENEMY SETTINGS", 0xFF4444, leftCol, y, w); // Red
 
 		y = addCharacterSlider(content, "Enemy Health Multiplier", CustomizationKeys.ENEMY_HEALTH, 1, 100, 10,
-			0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-			@Override
-			public void call(float value) {
-				try {
-					value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
-					SPDSettings.put(CustomizationKeys.ENEMY_HEALTH, value);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+				0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
+					@Override
+					public void call(float value) {
+						try {
+							value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
+							SPDSettings.put(CustomizationKeys.ENEMY_HEALTH, value);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				});
 
 		y = addCharacterSlider(content, "Enemy Damage Multiplier", CustomizationKeys.ENEMY_DAMAGE, 1, 100, 10,
-			0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-			@Override
-			public void call(float value) {
-				try {
-					value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
-					SPDSettings.put(CustomizationKeys.ENEMY_DAMAGE, value);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+				0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
+					@Override
+					public void call(float value) {
+						try {
+							value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
+							SPDSettings.put(CustomizationKeys.ENEMY_DAMAGE, value);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				});
 
 		y = addCharacterSlider(content, "Enemy Speed Multiplier", CustomizationKeys.ENEMY_SPEED, 1, 50, 10,
-			0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
-			@Override
-			public void call(float value) {
-				try {
-					value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
-					SPDSettings.put(CustomizationKeys.ENEMY_SPEED, value);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+				0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
+					@Override
+					public void call(float value) {
+						try {
+							value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
+							SPDSettings.put(CustomizationKeys.ENEMY_SPEED, value);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				});
 
 		y = addCharacterSlider(content, "Enemy Accuracy Multiplier", CustomizationKeys.ENEMY_ACCURACY, 1, 50, 10,
-			0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
-			@Override
-			public void call(float value) {
-				try {
-					value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
-					SPDSettings.put(CustomizationKeys.ENEMY_ACCURACY, value);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+				0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
+					@Override
+					public void call(float value) {
+						try {
+							value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
+							SPDSettings.put(CustomizationKeys.ENEMY_ACCURACY, value);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				});
 
 		y = addCharacterSlider(content, "Spawn Rate Multiplier", CustomizationKeys.ENEMY_SPAWN_RATE, 1, 50, 10,
-			0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
-			@Override
-			public void call(float value) {
-				try {
-					value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
-					SPDSettings.put(CustomizationKeys.ENEMY_SPAWN_RATE, value);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+				0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
+					@Override
+					public void call(float value) {
+						try {
+							value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
+							SPDSettings.put(CustomizationKeys.ENEMY_SPAWN_RATE, value);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				});
 
 		y = addCharacterSlider(content, "Drop Rate Multiplier", CustomizationKeys.ENEMY_DROP_RATE, 1, 100, 10,
-			0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-			@Override
-			public void call(float value) {
-				try {
-					value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
-					SPDSettings.put(CustomizationKeys.ENEMY_DROP_RATE, value);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+				0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
+					@Override
+					public void call(float value) {
+						try {
+							value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
+							SPDSettings.put(CustomizationKeys.ENEMY_DROP_RATE, value);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				});
 
 		y = addCharacterSlider(content, "Boss Health Multiplier", CustomizationKeys.BOSS_HEALTH, 1, 200, 10,
-			0.1f, 20.0f, leftCol, y, w, new FloatCallback() {
-			@Override
-			public void call(float value) {
-				try {
-					value = Math.max(MIN_MULTIPLIER, Math.min(value, 20.0f));
-					SPDSettings.put(CustomizationKeys.BOSS_HEALTH, value);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+				0.1f, 20.0f, leftCol, y, w, new FloatCallback() {
+					@Override
+					public void call(float value) {
+						try {
+							value = Math.max(MIN_MULTIPLIER, Math.min(value, 20.0f));
+							SPDSettings.put(CustomizationKeys.BOSS_HEALTH, value);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				});
 
 		y = addCharacterSlider(content, "Boss Damage Multiplier", CustomizationKeys.BOSS_DAMAGE, 1, 100, 10,
-			0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-			@Override
-			public void call(float value) {
-				try {
-					value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
-					SPDSettings.put(CustomizationKeys.BOSS_DAMAGE, value);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+				0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
+					@Override
+					public void call(float value) {
+						try {
+							value = Math.max(MIN_MULTIPLIER, Math.min(value, MAX_MULTIPLIER));
+							SPDSettings.put(CustomizationKeys.BOSS_DAMAGE, value);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				});
 
 		y += spacing;
-		y = addCharacterCheckbox(content, "Disable Enemies", CustomizationKeys.DISABLE_ENEMIES, false, leftCol, y, w, new BoolCallback() {
-			@Override
-			public void call(boolean value) {
-				try {
-					SPDSettings.put(CustomizationKeys.DISABLE_ENEMIES, value);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+		y = addCharacterCheckbox(content, "Disable Enemies", CustomizationKeys.DISABLE_ENEMIES, false, leftCol, y, w,
+				new BoolCallback() {
+					@Override
+					public void call(boolean value) {
+						try {
+							SPDSettings.put(CustomizationKeys.DISABLE_ENEMIES, value);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				});
 
-		y = addCharacterCheckbox(content, "Passive Enemies", CustomizationKeys.PASSIVE_ENEMIES, false, leftCol, y, w, new BoolCallback() {
-			@Override
-			public void call(boolean value) {
-				try {
-					SPDSettings.put(CustomizationKeys.PASSIVE_ENEMIES, value);
-				} catch (Exception e) {
-					Game.reportException(e);
-				}
-			}
-		});
+		y = addCharacterCheckbox(content, "Passive Enemies", CustomizationKeys.PASSIVE_ENEMIES, false, leftCol, y, w,
+				new BoolCallback() {
+					@Override
+					public void call(boolean value) {
+						try {
+							SPDSettings.put(CustomizationKeys.PASSIVE_ENEMIES, value);
+						} catch (Exception e) {
+							Game.reportException(e);
+						}
+					}
+				});
 
 		y += spacing + 6;
 
@@ -627,7 +640,7 @@ public class WndCharacters extends Window {
 		header.hardlight(color);
 		header.setPos(x, y + 2);
 		parent.add(header);
-		return (int)(header.bottom() + 4);
+		return (int) (header.bottom() + 4);
 	}
 
 	/**
@@ -676,20 +689,21 @@ public class WndCharacters extends Window {
 	private String getSettingKeyFromSlider(OptionSlider slider) {
 		// This is a simplified mapping - in production, store key in slider metadata
 		// For now, we just trigger preset which sets everything
-		return null;  // Preset system handles all values
+		return null; // Preset system handles all values
 	}
 
 	/**
 	 * Map checkbox to setting key
 	 */
 	private String getSettingKeyFromCheckbox(CheckBox checkbox) {
-		return null;  // Preset system handles all values
+		return null; // Preset system handles all values
 	}
 
 	// Helper class to return both y position and slider reference
 	private static class SliderResult {
 		int y;
 		OptionSlider slider;
+
 		SliderResult(int y, OptionSlider slider) {
 			this.y = y;
 			this.slider = slider;
@@ -697,27 +711,30 @@ public class WndCharacters extends Window {
 	}
 
 	private int addCharacterSlider(Component parent, String label, String settingKey,
-		int min, int max, int defaultValue, float minVal, float maxVal, int x, int y, int w,
-		final FloatCallback callback) {
-		return addCharacterSlider(parent, label, settingKey, min, max, defaultValue, minVal, maxVal, x, y, w, callback, OptionSlider.SliderType.MULTIPLIER);
+			int min, int max, int defaultValue, float minVal, float maxVal, int x, int y, int w,
+			final FloatCallback callback) {
+		return addCharacterSlider(parent, label, settingKey, min, max, defaultValue, minVal, maxVal, x, y, w, callback,
+				OptionSlider.SliderType.MULTIPLIER);
 	}
 
 	private int addCharacterSlider(Component parent, String label, String settingKey,
-		int min, int max, int defaultValue, float minVal, float maxVal, int x, int y, int w,
-		final FloatCallback callback, OptionSlider.SliderType sliderType) {
-		SliderResult result = addCharacterSliderWithReference(parent, label, settingKey, min, max, defaultValue, minVal, maxVal, x, y, w, callback, sliderType);
+			int min, int max, int defaultValue, float minVal, float maxVal, int x, int y, int w,
+			final FloatCallback callback, OptionSlider.SliderType sliderType) {
+		SliderResult result = addCharacterSliderWithReference(parent, label, settingKey, min, max, defaultValue, minVal,
+				maxVal, x, y, w, callback, sliderType);
 		return result.y;
 	}
 
 	private SliderResult addCharacterSliderWithReference(Component parent, String label, String settingKey,
-		int min, int max, int defaultValue, float minVal, float maxVal, int x, int y, int w,
-		final FloatCallback callback) {
-		return addCharacterSliderWithReference(parent, label, settingKey, min, max, defaultValue, minVal, maxVal, x, y, w, callback, OptionSlider.SliderType.MULTIPLIER);
+			int min, int max, int defaultValue, float minVal, float maxVal, int x, int y, int w,
+			final FloatCallback callback) {
+		return addCharacterSliderWithReference(parent, label, settingKey, min, max, defaultValue, minVal, maxVal, x, y,
+				w, callback, OptionSlider.SliderType.MULTIPLIER);
 	}
 
 	private SliderResult addCharacterSliderWithReference(Component parent, String label, String settingKey,
-		int min, int max, int defaultValue, float minVal, float maxVal, int x, int y, int w,
-		final FloatCallback callback, OptionSlider.SliderType sliderType) {
+			int min, int max, int defaultValue, float minVal, float maxVal, int x, int y, int w,
+			final FloatCallback callback, OptionSlider.SliderType sliderType) {
 
 		// Add label with tooltip if available
 		RenderedTextBlock labelText = PixelScene.renderTextBlock(label, 8);
@@ -734,10 +751,12 @@ public class WndCharacters extends Window {
 			parent.add(infoIcon);
 		}
 
-		float savedValue = SPDSettings.getFloat(settingKey, (float)defaultValue);
+		float savedValue = SPDSettings.getFloat(settingKey, (float) defaultValue);
 		int savedIntValue = Math.round(savedValue * 10f);
-		if (savedIntValue < min) savedIntValue = min;
-		if (savedIntValue > max) savedIntValue = max;
+		if (savedIntValue < min)
+			savedIntValue = min;
+		if (savedIntValue > max)
+			savedIntValue = max;
 
 		// Format min/max text based on slider type
 		String minText, maxText;
@@ -747,16 +766,16 @@ public class WndCharacters extends Window {
 				maxText = String.format("%.1fx", maxVal);
 				break;
 			case ABSOLUTE_VALUE:
-				minText = String.valueOf((int)minVal);
-				maxText = String.valueOf((int)maxVal);
+				minText = String.valueOf((int) minVal);
+				maxText = String.valueOf((int) maxVal);
 				break;
 			case CELLS:
-				minText = (int)minVal + " cells";
-				maxText = (int)maxVal + " cells";
+				minText = (int) minVal + " cells";
+				maxText = (int) maxVal + " cells";
 				break;
 			case GOLD:
-				minText = (int)minVal + " gold";
-				maxText = (int)maxVal + " gold";
+				minText = (int) minVal + " gold";
+				maxText = (int) maxVal + " gold";
 				break;
 			default:
 				minText = String.valueOf(minVal);
@@ -777,12 +796,12 @@ public class WndCharacters extends Window {
 		// Store reference for reset functionality
 		allSliders.add(slider);
 
-		int newY = (int)(Math.max(labelText.bottom(), slider.bottom()) + COMPONENT_SPACING);
+		int newY = (int) (Math.max(labelText.bottom(), slider.bottom()) + COMPONENT_SPACING);
 		return new SliderResult(newY, slider);
 	}
 
 	private int addCharacterCheckbox(Component parent, String label, String settingKey,
-		boolean defaultValue, int x, int y, int w, final BoolCallback callback) {
+			boolean defaultValue, int x, int y, int w, final BoolCallback callback) {
 
 		// Check if this is a dangerous setting
 		boolean isDangerous = SettingMetadata.isDangerous(settingKey);
@@ -803,7 +822,7 @@ public class WndCharacters extends Window {
 
 		// Color dangerous checkboxes red
 		if (isDangerous) {
-			checkbox.textColor(0xFF8844);  // Orange-red warning color
+			checkbox.textColor(0xFF8844); // Orange-red warning color
 		}
 
 		int checkboxHeight = AccessibilityConstants.getCheckBoxHeight();
@@ -822,6 +841,6 @@ public class WndCharacters extends Window {
 		// Store reference for reset functionality
 		allCheckboxes.add(checkbox);
 
-		return (int)(checkbox.bottom() + COMPONENT_SPACING);
+		return (int) (checkbox.bottom() + COMPONENT_SPACING);
 	}
 }

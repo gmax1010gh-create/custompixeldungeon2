@@ -39,6 +39,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.InvertibleImage;
 import com.shatteredpixel.shatteredpixeldungeon.ui.StyledButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.TitleBackground;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
+import com.shatteredpixel.shatteredpixeldungeon.services.updates.Updates;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndSettings;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndVictoryCongrats;
 import com.watabou.glwrap.Blending;
@@ -194,10 +195,6 @@ public class TitleScene extends PixelScene {
 		btnBadges.icon(Icons.get(Icons.JOURNAL));
 		add(btnBadges);
 
-		StyledButton btnChanges = new ChangesButton(GREY_TR, Messages.get(this, "changes"));
-		btnChanges.icon(Icons.get(Icons.CHANGES));
-		add(btnChanges);
-
 		StyledButton btnSettings = new SettingsButton(GREY_TR, Messages.get(this, "settings"));
 		add(btnSettings);
 
@@ -221,21 +218,19 @@ public class TitleScene extends PixelScene {
 			btnPlay.setRect(btnAreaLeft, insets.top + topRegion + GAP, (buttonAreaWidth / 2) - 1, BTN_HEIGHT);
 			align(btnPlay);
 			btnCustomizer.setRect(btnPlay.right() + 2, btnPlay.top(), btnPlay.width(), BTN_HEIGHT);
-			btnRankings.setRect(btnPlay.left(), btnPlay.bottom() + GAP, (float) (Math.floor(buttonAreaWidth / 3f) - 1),
+			btnRankings.setRect(btnPlay.left(), btnPlay.bottom() + GAP, (buttonAreaWidth / 2) - 1,
 					BTN_HEIGHT);
 			btnBadges.setRect(btnRankings.right() + 2, btnRankings.top(), btnRankings.width(), BTN_HEIGHT);
-			btnChanges.setRect(btnBadges.right() + 2, btnBadges.top(), btnRankings.width(), BTN_HEIGHT);
 			btnSettings.setRect(btnRankings.left(), btnRankings.bottom() + GAP, btnRankings.width(), BTN_HEIGHT);
-			btnAbout.setRect(btnSettings.right() + 2, btnSettings.top(), (btnSettings.width() * 2) + 2, BTN_HEIGHT);
+			btnAbout.setRect(btnSettings.right() + 2, btnSettings.top(), btnSettings.width(), BTN_HEIGHT);
 		} else {
 			btnPlay.setRect(btnAreaLeft, insets.top + topRegion + GAP, buttonAreaWidth, BTN_HEIGHT);
 			align(btnPlay);
 			btnCustomizer.setRect(btnPlay.left(), btnPlay.bottom() + GAP, btnPlay.width(), BTN_HEIGHT);
 			btnRankings.setRect(btnPlay.left(), btnCustomizer.bottom() + GAP, (btnPlay.width() / 2) - 1, BTN_HEIGHT);
 			btnBadges.setRect(btnRankings.right() + 2, btnRankings.top(), btnRankings.width(), BTN_HEIGHT);
-			btnChanges.setRect(btnRankings.left(), btnRankings.bottom() + GAP, btnRankings.width(), BTN_HEIGHT);
-			btnSettings.setRect(btnChanges.right() + 2, btnChanges.top(), btnChanges.width(), BTN_HEIGHT);
-			btnAbout.setRect(btnChanges.left(), btnChanges.bottom() + GAP, buttonAreaWidth, BTN_HEIGHT);
+			btnSettings.setRect(btnRankings.left(), btnRankings.bottom() + GAP, btnRankings.width(), BTN_HEIGHT);
+			btnAbout.setRect(btnSettings.right() + 2, btnSettings.top(), btnSettings.width(), BTN_HEIGHT);
 		}
 
 		// Donate button (bottom left)
@@ -265,7 +260,52 @@ public class TitleScene extends PixelScene {
 			add(new WndVictoryCongrats());
 		}
 
+		// Check for updates
+		Updates.checkForUpdate();
+
+		// Update indicator button (top-right, next to exit button)
+		// This is an inner class that updates itself to show/hide based on update
+		// availability
+		add(new UpdateIndicator());
+
 		fadeIn();
+	}
+
+	// Update indicator that appears when an update is available
+	private class UpdateIndicator extends StyledButton {
+		private boolean updateShown = false;
+
+		public UpdateIndicator() {
+			super(Chrome.Type.GREY_BUTTON_TR, "");
+			icon(Icons.get(Icons.NEWS));
+			icon.hardlight(0.2f, 1f, 0.2f); // Green tint
+			setSize(24, 24);
+			visible = active = false; // Start hidden
+		}
+
+		@Override
+		public void update() {
+			super.update();
+
+			// Check if update became available
+			if (!updateShown && Updates.updateAvailable()) {
+				updateShown = true;
+				visible = active = true;
+
+				// Position in top-right corner
+				RectF insets = getCommonInsets();
+				float x = Camera.main.width - insets.right - width() - 2;
+				if (DeviceCompat.isDesktop()) {
+					x -= 18; // Account for exit button
+				}
+				setPos(x, insets.top + 2);
+			}
+
+			// Pulsing effect when visible
+			if (visible && icon != null) {
+				icon.alpha(0.7f + 0.3f * (float) Math.sin(Game.timeTotal * 3));
+			}
+		}
 	}
 
 	private void placeTorch(float x, float y) {
@@ -275,20 +315,6 @@ public class TitleScene extends PixelScene {
 
 		align(fb);
 		add(fb);
-	}
-
-	private static class ChangesButton extends StyledButton {
-
-		public ChangesButton(Chrome.Type type, String label) {
-			super(type, label);
-		}
-
-		@Override
-		protected void onClick() {
-			ChangesScene.changesSelected = 0;
-			ShatteredPixelDungeon.switchNoFade(ChangesScene.class);
-		}
-
 	}
 
 	private static class SettingsButton extends StyledButton {

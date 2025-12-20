@@ -180,28 +180,10 @@ public class WelcomeScene extends PixelScene {
 
 		float buttonAreaWidth = landscape() ? PixelScene.MIN_WIDTH_L - 6 : PixelScene.MIN_WIDTH_P - 2;
 		float btnAreaLeft = insets.left + (w - buttonAreaWidth) / 2f;
-		if (previousVersion != 0 && !SPDSettings.intro()) {
-			StyledButton changes = new StyledButton(Chrome.Type.GREY_BUTTON_TR,
-					Messages.get(TitleScene.class, "changes")) {
-				@Override
-				protected void onClick() {
-					super.onClick();
-					updateVersion(previousVersion);
-					ShatteredPixelDungeon.switchScene(ChangesScene.class);
-				}
-			};
-			okay.setRect(btnAreaLeft, buttonY, (buttonAreaWidth / 2) - 1, 20);
-			add(okay);
-
-			changes.setRect(okay.right() + 1, buttonY, okay.width(), 20);
-			changes.icon(Icons.get(Icons.CHANGES));
-			add(changes);
-		} else {
-			okay.text(Messages.get(TitleScene.class, "enter"));
-			okay.setRect(btnAreaLeft, buttonY, buttonAreaWidth, 20);
-			okay.icon(Icons.get(Icons.ENTER));
-			add(okay);
-		}
+		okay.text(Messages.get(TitleScene.class, "enter"));
+		okay.setRect(btnAreaLeft, buttonY, buttonAreaWidth, 20);
+		okay.icon(Icons.get(Icons.ENTER));
+		add(okay);
 
 		RenderedTextBlock text = PixelScene.renderTextBlock(6);
 		String message;

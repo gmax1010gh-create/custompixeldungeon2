@@ -32,6 +32,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.watabou.noosa.Game;
 import com.watabou.utils.FileUtils;
 import com.watabou.utils.Point;
+import com.shatteredpixel.shatteredpixeldungeon.services.updates.Updates;
 
 import org.lwjgl.util.tinyfd.TinyFileDialogs;
 
@@ -134,7 +135,14 @@ public class DesktopLauncher {
 			}
 		}
 
-		// News and Updates services have been removed
+		// Configure update checking URL
+		// TODO: Replace this URL with your actual version.json location
+		// Example GitHub raw URL:
+		// https://raw.githubusercontent.com/yourusername/yourrepo/main/version.json
+		// Example Gist raw URL:
+		// https://gist.githubusercontent.com/yourusername/gistid/raw/version.json
+		Updates.setCheckUrl(
+				"https://raw.githubusercontent.com/gmax1010gh-create/custompixeldungeon2/main/version.json");
 
 		Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
 

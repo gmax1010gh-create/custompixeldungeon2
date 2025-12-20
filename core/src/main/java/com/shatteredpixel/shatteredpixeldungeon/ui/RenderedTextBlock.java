@@ -106,9 +106,9 @@ public class RenderedTextBlock extends Component {
 		return text;
 	}
 
-	public void maxWidth(int maxWidth) {
+	public void maxWidth(float maxWidth) {
 		if (this.maxWidth != maxWidth) {
-			this.maxWidth = maxWidth;
+			this.maxWidth = (int) maxWidth;
 			multiline = true;
 			text(text);
 		}

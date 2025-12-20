@@ -70,7 +70,7 @@ public class ModificationsScene extends PixelScene {
         boolean portraitMobile = (!DeviceCompat.isDesktop() && !PixelScene.landscape());
         int margin = portraitMobile ? 8 : 16;
         int contentWidth = Math.min(w - margin * 2, 280);
-        int buttonHeight = portraitMobile ? 28 : 24;
+        int buttonHeight = portraitMobile ? 18 : 24;
         int buttonSpacing = 8;
 
         // Center content horizontally

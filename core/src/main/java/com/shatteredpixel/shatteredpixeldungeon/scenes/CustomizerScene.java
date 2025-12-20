@@ -79,7 +79,7 @@ public class CustomizerScene extends PixelScene {
         int startX = (w - totalWidth) / 2;
         boolean portraitMobile = (!DeviceCompat.isDesktop() && !PixelScene.landscape());
         // Larger button height on mobile for better touch targets
-        int buttonHeight = portraitMobile ? 28 : 20;
+        int buttonHeight = portraitMobile ? 18 : 20;
 
         // Helper to scan for possible blockers at a coordinate
         java.util.function.BiConsumer<Float, Float> scanBlockers = (px, py) -> {
@@ -251,8 +251,12 @@ public class CustomizerScene extends PixelScene {
         btnEnter.icon(com.shatteredpixel.shatteredpixeldungeon.ui.Icons
                 .get(com.shatteredpixel.shatteredpixeldungeon.ui.Icons.ENTER));
         if (portraitMobile) {
-            int pw = Math.min(Math.max(180, w - 40), w - 20);
-            btnEnter.setRect((w - pw) / 2, h - 90, pw, buttonHeight + 6);
+            // In portrait, position action buttons to leave room for side buttons
+            // (Donate/Support)
+            int sideButtonWidth = 70;
+            int actionButtonWidth = w - sideButtonWidth - 20; // Leave margin and space for side buttons
+            int actionButtonX = 10;
+            btnEnter.setRect(actionButtonX, h - 60, actionButtonWidth, buttonHeight + 6);
         } else {
             btnEnter.setRect((w - buttonWidth * 2) / 2, h - 70, buttonWidth * 2, buttonHeight);
         }
@@ -268,8 +272,12 @@ public class CustomizerScene extends PixelScene {
         btnExit.icon(com.shatteredpixel.shatteredpixeldungeon.ui.Icons
                 .get(com.shatteredpixel.shatteredpixeldungeon.ui.Icons.EXIT));
         if (portraitMobile) {
-            int pw = Math.min(Math.max(180, w - 40), w - 20);
-            btnExit.setRect((w - pw) / 2, h - 50, pw, buttonHeight + 6);
+            // In portrait, position action buttons to leave room for side buttons
+            // (Donate/Support)
+            int sideButtonWidth = 70;
+            int actionButtonWidth = w - sideButtonWidth - 20; // Leave margin and space for side buttons
+            int actionButtonX = 10;
+            btnExit.setRect(actionButtonX, h - 30, actionButtonWidth, buttonHeight + 6);
         } else {
             btnExit.setRect((w - buttonWidth * 2) / 2, h - 40, buttonWidth * 2, buttonHeight);
         }
@@ -289,7 +297,8 @@ public class CustomizerScene extends PixelScene {
         btnDonate.icon(com.shatteredpixel.shatteredpixeldungeon.ui.Icons
                 .get(com.shatteredpixel.shatteredpixeldungeon.ui.Icons.GOLD));
         if (portraitMobile) {
-            btnDonate.setRect(w - 70, h - 90, 60, buttonHeight + 6);
+            // Position side buttons in the right corner, not overlapping with main buttons
+            btnDonate.setRect(w - 68, h - 90, 58, buttonHeight + 6);
         } else {
             btnDonate.setRect(w - 90, h - 70, 80, buttonHeight);
         }
@@ -305,7 +314,8 @@ public class CustomizerScene extends PixelScene {
         btnSupport.icon(com.shatteredpixel.shatteredpixeldungeon.ui.Icons
                 .get(com.shatteredpixel.shatteredpixeldungeon.ui.Icons.INFO));
         if (portraitMobile) {
-            btnSupport.setRect(w - 70, h - 50, 60, buttonHeight + 6);
+            // Position side buttons in the right corner, not overlapping with main buttons
+            btnSupport.setRect(w - 68, h - 50, 58, buttonHeight + 6);
         } else {
             btnSupport.setRect(w - 90, h - 40, 80, buttonHeight);
         }
@@ -378,9 +388,9 @@ public class CustomizerScene extends PixelScene {
                 };
 
                 healthSlider.setSelectedValue((int) (Customizations.heroHealthMultiplier() * 10));
-                healthSlider.setRect(10, yPos, 200, 30);
+                healthSlider.setRect(10, yPos, 200, 20);
                 add(healthSlider);
-                yPos += 40;
+                yPos += 22;
 
                 // Attack strength slider (0.1x to 5x)
                 OptionSlider attackSlider = new OptionSlider("Attack Strength", "0.1x", "5x", 1, 50) {
@@ -392,9 +402,9 @@ public class CustomizerScene extends PixelScene {
                 };
 
                 attackSlider.setSelectedValue((int) (Customizations.heroAttackStrength() * 10));
-                attackSlider.setRect(10, yPos, 200, 30);
+                attackSlider.setRect(10, yPos, 200, 20);
                 add(attackSlider);
-                yPos += 40;
+                yPos += 22;
 
                 // Speed multiplier slider (0.1x to 3x)
                 OptionSlider speedSlider = new OptionSlider("Speed Multiplier", "0.1x", "3x", 1, 30) {
@@ -406,9 +416,9 @@ public class CustomizerScene extends PixelScene {
                 };
 
                 speedSlider.setSelectedValue((int) (Customizations.heroSpeedMultiplier() * 10));
-                speedSlider.setRect(10, yPos, 200, 30);
+                speedSlider.setRect(10, yPos, 200, 20);
                 add(speedSlider);
-                yPos += 40;
+                yPos += 22;
 
                 // Invulnerability checkbox
                 CheckBox invulnBox = new CheckBox("Invulnerable") {
@@ -419,9 +429,9 @@ public class CustomizerScene extends PixelScene {
                     }
                 };
                 invulnBox.checked(Customizations.heroInvulnerable());
-                invulnBox.setRect(10, yPos, 120, 20);
+                invulnBox.setRect(10, yPos, 120, 14);
                 add(invulnBox);
-                yPos += 30;
+                yPos += 16;
 
                 // Infinite hunger checkbox
                 CheckBox hungerBox = new CheckBox("No Hunger") {
@@ -432,7 +442,7 @@ public class CustomizerScene extends PixelScene {
                     }
                 };
                 hungerBox.checked(Customizations.heroInfiniteHunger());
-                hungerBox.setRect(10, yPos, 120, 20);
+                hungerBox.setRect(10, yPos, 120, 14);
                 add(hungerBox);
             }
 

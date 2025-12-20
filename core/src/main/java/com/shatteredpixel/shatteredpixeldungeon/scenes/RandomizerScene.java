@@ -25,6 +25,7 @@ import com.shatteredpixel.shatteredpixeldungeon.Chrome;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
+import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.RandomizationCoordinator;
@@ -165,7 +166,7 @@ public class RandomizerScene extends PixelScene {
 
         // === PRESET BUTTONS ===
         int presetBtnWidth = (contentWidth - 12) / 4;
-        int presetBtnHeight = portraitMobile ? 22 : 18;
+        int presetBtnHeight = portraitMobile ? 16 : 18;
 
         StyledButton btnMild = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Mild") {
             @Override
@@ -206,8 +207,12 @@ public class RandomizerScene extends PixelScene {
 
         // === SCROLLABLE OPTIONS AREA ===
         float scrollStartY = pos;
-        float bottomButtonsHeight = portraitMobile ? 100 : 80;
-        float scrollHeight = h - scrollStartY - bottomButtonsHeight;
+        // Pin the start button to the absolute bottom
+        int bottomHeight = portraitMobile ? 18 : 24;
+        int bottomSpacing = portraitMobile ? 4 : 8; // Small spacing from bottom edge
+        float bottomY = h - bottomHeight - bottomSpacing;
+
+        float scrollHeight = bottomY - scrollStartY - 4; // Extra gap from button
 
         content = new Component();
         buildOptions(contentWidth);
@@ -216,10 +221,7 @@ public class RandomizerScene extends PixelScene {
         add(scrollPane);
         scrollPane.setRect(margin, scrollStartY, contentWidth, scrollHeight);
 
-        // === BOTTOM BUTTONS ===
-        float bottomY = h - bottomButtonsHeight + 8;
-        int bottomBtnHeight = portraitMobile ? 26 : 22;
-
+        // === BOTTOM BUTTON ===
         RedButton btnStart = new RedButton("START RANDOMIZED GAME") {
             @Override
             protected void onClick() {
@@ -227,9 +229,8 @@ public class RandomizerScene extends PixelScene {
             }
         };
         btnStart.icon(Icons.get(Icons.ENTER));
-        btnStart.setRect(margin, bottomY, contentWidth, bottomBtnHeight);
+        btnStart.setRect(margin, bottomY, contentWidth, bottomHeight);
         add(btnStart);
-        bottomY += bottomBtnHeight + 4;
 
         // === EXIT BUTTON (top right corner for back navigation) ===
         ExitButton btnExit = new ExitButton() {
@@ -250,8 +251,8 @@ public class RandomizerScene extends PixelScene {
     private void buildOptions(int width) {
         content.clear();
         float pos = 0;
-        int checkHeight = 18;
-        int sliderHeight = 28;
+        int checkHeight = 14;
+        int sliderHeight = 18;
         int sectionGap = 12;
         int itemGap = 4;
 
@@ -675,6 +676,11 @@ public class RandomizerScene extends PixelScene {
     }
 
     private void startRandomizedGame() {
+        // Mark as randomizer mode for separate save files
+        SPDSettings.randomizerMode(true);
+        // Also enable custom mode as randomizer is a type of custom run
+        SPDSettings.customMode(true);
+
         // Mark as a custom run so Dungeon.isCustomRun() returns true
         config.isCustomRun = true;
 
@@ -684,22 +690,33 @@ public class RandomizerScene extends PixelScene {
         // Initialize randomization coordinator
         RandomizationCoordinator.get().initialize(config);
 
-        // Set up game slot for custom games
-        GamesInProgress.curSlot = 101; // Custom game slot
-
-        // If random hero class is enabled, pre-select a random hero
-        if (config.randomization.randomHeroClass) {
-            // Pick a random hero class
-            HeroClass[] allClasses = HeroClass.values();
-            HeroClass randomClass = allClasses[com.watabou.utils.Random.Int(allClasses.length)];
-            GamesInProgress.selectedClass = randomClass;
-        } else {
-            GamesInProgress.selectedClass = null;
+        // Check for existing randomizer saves (slots 201-205)
+        java.util.ArrayList<GamesInProgress.Info> randomizerGames = new java.util.ArrayList<>();
+        for (int i = 201; i <= 205; i++) {
+            GamesInProgress.Info info = GamesInProgress.check(i);
+            if (info != null)
+                randomizerGames.add(info);
         }
 
-        // Go to hero selection - if random hero is selected, they'll see their random
-        // hero
-        // and just need to click Start
-        ShatteredPixelDungeon.switchScene(HeroSelectScene.class);
+        if (randomizerGames.size() > 0) {
+            // Existing saves found - go to game selection
+            ShatteredPixelDungeon.switchNoFade(StartScene.class);
+        } else {
+            // No saves - start new game
+            GamesInProgress.curSlot = 201; // First randomizer slot
+
+            // If random hero class is enabled, pre-select a random hero
+            if (config.randomization.randomHeroClass) {
+                // Pick a random hero class
+                HeroClass[] allClasses = HeroClass.values();
+                HeroClass randomClass = allClasses[com.watabou.utils.Random.Int(allClasses.length)];
+                GamesInProgress.selectedClass = randomClass;
+            } else {
+                GamesInProgress.selectedClass = null;
+            }
+
+            // Go to hero selection
+            ShatteredPixelDungeon.switchScene(HeroSelectScene.class);
+        }
     }
 }

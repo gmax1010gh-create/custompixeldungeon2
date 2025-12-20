@@ -48,17 +48,17 @@ import com.watabou.utils.RectF;
 import java.util.ArrayList;
 
 public class StartScene extends PixelScene {
-	
+
 	private static final int SLOT_WIDTH = 120;
 	private static final int SLOT_HEIGHT = 22;
-	
+
 	@Override
 	public void create() {
 		super.create();
-		
+
 		Badges.loadGlobal();
 		Journal.loadGlobal();
-		
+
 		uiCamera.visible = false;
 
 		int w = Camera.main.width;
@@ -66,34 +66,44 @@ public class StartScene extends PixelScene {
 		RectF insets = getCommonInsets();
 
 		TitleBackground BG = new TitleBackground(w, h);
-		add( BG );
+		add(BG);
 
 		w -= insets.left + insets.right;
 		h -= insets.top + insets.bottom;
-		
+
 		ExitButton btnExit = new ExitButton();
-		btnExit.setPos( insets.left + w - btnExit.width(), insets.top );
-		add( btnExit );
-		
-		IconTitle title = new IconTitle( Icons.ENTER.get(), Messages.get(this, "title"));
+		btnExit.setPos(insets.left + w - btnExit.width(), insets.top);
+		add(btnExit);
+
+		IconTitle title = new IconTitle(Icons.ENTER.get(), Messages.get(this, "title"));
 		title.setSize(200, 0);
 		title.setPos(
 				insets.left + (w - title.reqWidth()) / 2f,
-				insets.top + (20 - title.height()) / 2f
-		);
+				insets.top + (20 - title.height()) / 2f);
 		align(title);
 		add(title);
-		
+
 		ArrayList<GamesInProgress.Info> games;
 		int maxSlots;
 		int firstSlot;
-		
-		if (SPDSettings.customMode()) {
+
+		if (SPDSettings.randomizerMode()) {
+			// Randomizer mode: check slots 201-205
+			games = new ArrayList<>();
+			for (int i = 201; i <= 205; i++) {
+				GamesInProgress.Info info = GamesInProgress.check(i);
+				if (info != null)
+					games.add(info);
+			}
+			maxSlots = 5;
+			firstSlot = 201;
+		} else if (SPDSettings.customMode()) {
 			// Custom mode: check slots 101-105
 			games = new ArrayList<>();
 			for (int i = 101; i <= 105; i++) {
 				GamesInProgress.Info info = GamesInProgress.check(i);
-				if (info != null) games.add(info);
+				if (info != null)
+					games.add(info);
 			}
 			maxSlots = 5;
 			firstSlot = 101;
@@ -103,21 +113,21 @@ public class StartScene extends PixelScene {
 			maxSlots = GamesInProgress.MAX_SLOTS;
 			firstSlot = 1;
 		}
-		
-		int slotCount = Math.min(maxSlots, games.size()+1);
+
+		int slotCount = Math.min(maxSlots, games.size() + 1);
 		int slotGap = 10 - slotCount;
-		int slotsHeight = slotCount*SLOT_HEIGHT + (slotCount-1)* slotGap;
+		int slotsHeight = slotCount * SLOT_HEIGHT + (slotCount - 1) * slotGap;
 		slotsHeight += 14;
 
-		while (slotGap >= 2 && slotsHeight > (h-title.bottom()-2)){
+		while (slotGap >= 2 && slotsHeight > (h - title.bottom() - 2)) {
 			slotGap--;
-			slotsHeight -= slotCount-1;
+			slotsHeight -= slotCount - 1;
 		}
-		
-		float yPos = insets.top + (h - slotsHeight + title.bottom() + 2)/2f - 4;
-		yPos = Math.max(yPos, title.bottom()+2);
+
+		float yPos = insets.top + (h - slotsHeight + title.bottom() + 2) / 2f - 4;
+		yPos = Math.max(yPos, title.bottom() + 2);
 		float slotLeft = insets.left + (w - SLOT_WIDTH) / 2f;
-		
+
 		for (GamesInProgress.Info game : games) {
 			SaveSlotButton existingGame = new SaveSlotButton();
 			existingGame.set(game.slot);
@@ -125,10 +135,10 @@ public class StartScene extends PixelScene {
 			yPos += SLOT_HEIGHT + slotGap;
 			align(existingGame);
 			add(existingGame);
-			
+
 		}
-		
-		if (games.size() < maxSlots){
+
+		if (games.size() < maxSlots) {
 			SaveSlotButton newGame = new SaveSlotButton();
 			// Find first empty slot in the appropriate range
 			int emptySlot = -1;
@@ -144,11 +154,11 @@ public class StartScene extends PixelScene {
 			align(newGame);
 			add(newGame);
 		}
-		
+
 		GamesInProgress.curSlot = 0;
 
 		String sortText = "";
-		switch (SPDSettings.gamesInProgressSort()){
+		switch (SPDSettings.gamesInProgressSort()) {
 			case "level":
 				sortText = Messages.get(this, "sort_level");
 				break;
@@ -157,12 +167,12 @@ public class StartScene extends PixelScene {
 				break;
 		}
 
-		StyledButton btnSort = new StyledButton(Chrome.Type.TOAST_TR, sortText, 6){
+		StyledButton btnSort = new StyledButton(Chrome.Type.TOAST_TR, sortText, 6) {
 			@Override
 			protected void onClick() {
 				super.onClick();
 
-				if (SPDSettings.gamesInProgressSort().equals("level")){
+				if (SPDSettings.gamesInProgressSort().equals("level")) {
 					SPDSettings.gamesInProgressSort("last_played");
 				} else {
 					SPDSettings.gamesInProgressSort("level");
@@ -178,34 +188,37 @@ public class StartScene extends PixelScene {
 		} else {
 			btnSort.setRect(slotLeft, yPos, btnSort.reqWidth() + 4, 12);
 		}
-		if (games.size() >= 2) add(btnSort);
+		if (games.size() >= 2)
+			add(btnSort);
 
 		fadeIn();
-		
+
 	}
 
 	@Override
 	protected void onBackPressed() {
-		if (SPDSettings.customMode()) {
-			ShatteredPixelDungeon.switchNoFade( CustomizerScene.class );
+		if (SPDSettings.randomizerMode()) {
+			ShatteredPixelDungeon.switchNoFade(RandomizerScene.class);
+		} else if (SPDSettings.customMode()) {
+			ShatteredPixelDungeon.switchNoFade(CustomizerScene.class);
 		} else {
-			ShatteredPixelDungeon.switchNoFade( TitleScene.class );
+			ShatteredPixelDungeon.switchNoFade(TitleScene.class);
 		}
 	}
-	
+
 	private static class SaveSlotButton extends Button {
-		
+
 		private NinePatch bg;
-		
+
 		private Image hero;
 		private RenderedTextBlock name;
 		private RenderedTextBlock lastPlayed;
-		
+
 		private Image steps;
 		private BitmapText depth;
 		private Image classIcon;
 		private BitmapText level;
-		
+
 		private int slot;
 		private boolean newGame;
 
@@ -213,9 +226,10 @@ public class StartScene extends PixelScene {
 		private String lastTheme;
 
 		// Apply halloween tint to the background if that theme is active
-		private void applyHalloweenTint(){
-			if (bg == null) return;
-			if ("halloween".equals(SPDSettings.theme())){
+		private void applyHalloweenTint() {
+			if (bg == null)
+				return;
+			if ("halloween".equals(SPDSettings.theme())) {
 				// match StyledButton dark green
 				bg.hardlight(0x0B3D0B);
 			}
@@ -224,12 +238,12 @@ public class StartScene extends PixelScene {
 		@Override
 		protected void createChildren() {
 			super.createChildren();
-			
+
 			bg = Chrome.get(Chrome.Type.TOAST_TR);
 			// Apply initial theme tint (if any)
 			applyHalloweenTint();
-			add( bg );
-			
+			add(bg);
+
 			name = PixelScene.renderTextBlock(9);
 			add(name);
 
@@ -245,24 +259,25 @@ public class StartScene extends PixelScene {
 			super.update();
 			// Live-update the background tint if theme changes while this button exists
 			String theme = SPDSettings.theme();
-			if (lastTheme == null) lastTheme = theme;
-			if (!theme.equals(lastTheme)){
+			if (lastTheme == null)
 				lastTheme = theme;
-				if (bg != null){
+			if (!theme.equals(lastTheme)) {
+				lastTheme = theme;
+				if (bg != null) {
 					bg.resetColor();
 					applyHalloweenTint();
 				}
 			}
 		}
-		
-		public void set( int slot ){
+
+		public void set(int slot) {
 			this.slot = slot;
 			GamesInProgress.Info info = GamesInProgress.check(slot);
 			newGame = info == null;
-			if (newGame){
-				name.text( Messages.get(StartScene.class, "new"));
-				
-				if (hero != null){
+			if (newGame) {
+				name.text(Messages.get(StartScene.class, "new"));
+
+				if (hero != null) {
 					remove(hero);
 					hero = null;
 					remove(steps);
@@ -275,54 +290,54 @@ public class StartScene extends PixelScene {
 					level = null;
 				}
 			} else {
-				
-				if (info.subClass != HeroSubClass.NONE){
+
+				if (info.subClass != HeroSubClass.NONE) {
 					name.text(Messages.titleCase(info.subClass.title()));
 				} else {
 					name.text(Messages.titleCase(info.heroClass.title()));
 				}
-				
-				if (hero == null){
-					hero = new Image(info.heroClass.spritesheet(), 0, 15*info.armorTier, 12, 15);
+
+				if (hero == null) {
+					hero = new Image(info.heroClass.spritesheet(), 0, 15 * info.armorTier, 12, 15);
 					add(hero);
-					
+
 					steps = new Image(Icons.get(Icons.STAIRS));
 					add(steps);
 					depth = new BitmapText(PixelScene.pixelFont);
 					add(depth);
-					
+
 					classIcon = new Image(Icons.get(info.heroClass));
 					add(classIcon);
 					level = new BitmapText(PixelScene.pixelFont);
 					add(level);
 				} else {
-					hero.copy(new Image(info.heroClass.spritesheet(), 0, 15*info.armorTier, 12, 15));
-					
+					hero.copy(new Image(info.heroClass.spritesheet(), 0, 15 * info.armorTier, 12, 15));
+
 					classIcon.copy(Icons.get(info.heroClass));
 				}
 
 				long diff = Game.realTime - info.lastPlayed;
-				if (diff > 99L * 30 * 24 * 60 * 60_000){
-					lastPlayed.text(" "); //show no text for >99 months ago
-				} else if (diff < 60_000){
+				if (diff > 99L * 30 * 24 * 60 * 60_000) {
+					lastPlayed.text(" "); // show no text for >99 months ago
+				} else if (diff < 60_000) {
 					lastPlayed.text(Messages.get(StartScene.class, "one_minute_ago"));
-				} else if (diff < 2 * 60 * 60_000){
+				} else if (diff < 2 * 60 * 60_000) {
 					lastPlayed.text(Messages.get(StartScene.class, "minutes_ago", diff / 60_000));
-				} else if (diff < 2 * 24 * 60 * 60_000){
+				} else if (diff < 2 * 24 * 60 * 60_000) {
 					lastPlayed.text(Messages.get(StartScene.class, "hours_ago", diff / (60 * 60_000)));
-				} else if (diff < 2L * 30 * 24 * 60 * 60_000){
+				} else if (diff < 2L * 30 * 24 * 60 * 60_000) {
 					lastPlayed.text(Messages.get(StartScene.class, "days_ago", diff / (24 * 60 * 60_000)));
 				} else {
 					lastPlayed.text(Messages.get(StartScene.class, "months_ago", diff / (30L * 24 * 60 * 60_000)));
 				}
-				
+
 				depth.text(Integer.toString(info.depth));
 				depth.measure();
-				
+
 				level.text(Integer.toString(info.level));
 				level.measure();
-				
-				if (info.challenges > 0){
+
+				if (info.challenges > 0) {
 					name.hardlight(Window.TITLE_COLOR);
 					lastPlayed.hardlight(Window.TITLE_COLOR);
 					depth.hardlight(Window.TITLE_COLOR);
@@ -334,72 +349,68 @@ public class StartScene extends PixelScene {
 					level.resetColor();
 				}
 
-				if (info.daily){
-					if (info.dailyReplay){
+				if (info.daily) {
+					if (info.dailyReplay) {
 						steps.hardlight(1f, 0.5f, 2f);
 					} else {
 						steps.hardlight(0.5f, 1f, 2f);
 					}
-				} else if (!info.customSeed.isEmpty()){
+				} else if (!info.customSeed.isEmpty()) {
 					steps.hardlight(1f, 1.5f, 0.67f);
 				}
-				
+
 			}
-			
+
 			layout();
 		}
-		
+
 		@Override
 		protected void layout() {
 			super.layout();
-			
+
 			bg.x = x;
 			bg.y = y;
-			bg.size( width, height );
-			
-			if (hero != null){
-				hero.x = x+8;
-				hero.y = y + (height - hero.height())/2f;
+			bg.size(width, height);
+
+			if (hero != null) {
+				hero.x = x + 8;
+				hero.y = y + (height - hero.height()) / 2f;
 				align(hero);
-				
+
 				name.setPos(
 						hero.x + hero.width() + 6,
-						y + (height - name.height() - lastPlayed.height() - 2)/2f
-				);
+						y + (height - name.height() - lastPlayed.height() - 2) / 2f);
 				align(name);
 
 				lastPlayed.setPos(
 						hero.x + hero.width() + 6,
-						name.bottom()+2
-				);
-				
-				classIcon.x = x + width - 24 + (16 - classIcon.width())/2f;
-				classIcon.y = y + (height - classIcon.height())/2f;
+						name.bottom() + 2);
+
+				classIcon.x = x + width - 24 + (16 - classIcon.width()) / 2f;
+				classIcon.y = y + (height - classIcon.height()) / 2f;
 				align(classIcon);
-				
+
 				level.x = classIcon.x + (classIcon.width() - level.width()) / 2f;
 				level.y = classIcon.y + (classIcon.height() - level.height()) / 2f + 1;
 				align(level);
-				
-				steps.x = x + width - 40 + (16 - steps.width())/2f;
-				steps.y = y + (height - steps.height())/2f;
+
+				steps.x = x + width - 40 + (16 - steps.width()) / 2f;
+				steps.y = y + (height - steps.height()) / 2f;
 				align(steps);
-				
+
 				depth.x = steps.x + (steps.width() - depth.width()) / 2f;
 				depth.y = steps.y + (steps.height() - depth.height()) / 2f + 1;
 				align(depth);
-				
+
 			} else {
 				name.setPos(
-						x + (width - name.width())/2f,
-						y + (height - name.height())/2f
-				);
+						x + (width - name.width()) / 2f,
+						y + (height - name.height()) / 2f);
 				align(name);
 			}
-			
-			
+
 		}
-		
+
 		@Override
 		protected void onClick() {
 			if (newGame) {
@@ -407,7 +418,7 @@ public class StartScene extends PixelScene {
 				GamesInProgress.curSlot = slot;
 				ShatteredPixelDungeon.switchScene(HeroSelectScene.class);
 			} else {
-				ShatteredPixelDungeon.scene().add( new WndGameInProgress(slot));
+				ShatteredPixelDungeon.scene().add(new WndGameInProgress(slot));
 			}
 		}
 	}

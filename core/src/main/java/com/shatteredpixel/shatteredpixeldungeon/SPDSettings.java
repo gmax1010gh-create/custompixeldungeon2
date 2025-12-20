@@ -102,21 +102,28 @@ public class SPDSettings extends GameSettings {
 	// Returns true if the key should ONLY be read in custom mode
 	private static boolean isCustomizationKey(String key) {
 		// All custom_* settings
-		if (key.startsWith("custom_")) return true;
+		if (key.startsWith("custom_"))
+			return true;
 
 		// Core hero multipliers (affect gameplay difficulty)
-		if (KEY_HERO_ATTACK_STRENGTH.equals(key)) return true;
-		if (KEY_HERO_HEALTH_MULTIPLIER.equals(key)) return true;
-		if (KEY_HERO_SPEED_MULTIPLIER.equals(key)) return true;
-		if (KEY_HERO_INVULNERABLE.equals(key)) return true;
-		if (KEY_HERO_INFINITE_HUNGER.equals(key)) return true;
+		if (KEY_HERO_ATTACK_STRENGTH.equals(key))
+			return true;
+		if (KEY_HERO_HEALTH_MULTIPLIER.equals(key))
+			return true;
+		if (KEY_HERO_SPEED_MULTIPLIER.equals(key))
+			return true;
+		if (KEY_HERO_INVULNERABLE.equals(key))
+			return true;
+		if (KEY_HERO_INFINITE_HUNGER.equals(key))
+			return true;
 
 		return false;
 	}
 
 	public static int getInt(String key, int def) {
 		Integer ov = Customizations.overrideInt(key);
-		if (ov != null) return ov;
+		if (ov != null)
+			return ov;
 
 		// ISOLATION GUARD: Prevent custom settings from leaking into normal mode
 		if (isCustomizationKey(key) && !customMode()) {
@@ -128,7 +135,8 @@ public class SPDSettings extends GameSettings {
 
 	public static float getFloat(String key, float def) {
 		Float ov = Customizations.overrideFloat(key);
-		if (ov != null) return ov;
+		if (ov != null)
+			return ov;
 
 		// ISOLATION GUARD: Prevent custom settings from leaking into normal mode
 		if (isCustomizationKey(key) && !customMode()) {
@@ -140,11 +148,13 @@ public class SPDSettings extends GameSettings {
 
 	public static boolean getBoolean(String key, boolean def) {
 		Boolean ov = Customizations.overrideBool(key);
-		if (ov != null) return ov;
+		if (ov != null)
+			return ov;
 
 		// ISOLATION GUARD: Prevent custom settings from leaking into normal mode
 		// Skip guard for KEY_CUSTOM_MODE itself to prevent infinite recursion
-		// (customMode() calls getBoolean(KEY_CUSTOM_MODE) which would call customMode() again)
+		// (customMode() calls getBoolean(KEY_CUSTOM_MODE) which would call customMode()
+		// again)
 		if (isCustomizationKey(key) && !KEY_CUSTOM_MODE.equals(key) && !customMode()) {
 			return def;
 		}
@@ -645,6 +655,16 @@ public class SPDSettings extends GameSettings {
 
 	public static boolean customMode() {
 		return getBoolean(KEY_CUSTOM_MODE, false);
+	}
+
+	public static final String KEY_RANDOMIZER_MODE = "randomizer_mode";
+
+	public static void randomizerMode(boolean value) {
+		put(KEY_RANDOMIZER_MODE, value);
+	}
+
+	public static boolean randomizerMode() {
+		return getBoolean(KEY_RANDOMIZER_MODE, false);
 	}
 
 	public static void windowResolution(Point p) {
