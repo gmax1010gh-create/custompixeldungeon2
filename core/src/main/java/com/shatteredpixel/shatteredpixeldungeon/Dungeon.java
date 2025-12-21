@@ -897,13 +897,6 @@ public class Dungeon {
 			}
 		}
 
-		// Halloween theme: dim the whole game by reducing base level view distance, as
-		// in DARK floors
-		if ("halloween".equals(com.shatteredpixel.shatteredpixeldungeon.Customizations.theme())) {
-			int vd = level.viewDistance;
-			level.viewDistance = Math.max(2, Math.round(5 * vd / 8f));
-		}
-
 		Light light = hero.buff(Light.class);
 		hero.viewDistance = light == null ? level.viewDistance : Math.max(Light.DISTANCE, level.viewDistance);
 

@@ -14,11 +14,21 @@ All notable changes to Custom Pixel Dungeon 2 will be documented in this file.
   - Game now checks for updates on launch via a hosted version.json file
   - Shows a notification on the title screen when an update is available
   - Click the notification to open the download page
+- Redesigned CustomizerScene UI for better mobile portrait layout
+  - Standardized "Achievements" button and improved background title visibility
+  - Optimized layout for better navigation and resolved button overlaps
+- Modernized Mod Marketplace functionality
+  - Completely removed hardcoded sample mods
+  - Ensured real connectivity to the production server
+  - Improved UI feedback for "Loading" and "No results" states
 
 ### Fixed
 
 - Snakes and other high-evasion mobs are now correctly attackable
   - Removed an unnecessary invisibility check in the attack initiation logic that was blocking standard attacks
+- Fixed unattackable mobs in custom runs with low health multipliers
+  - Enforced a minimum max health of 1 to prevent rounding errors
+- Restored original Field of View (radius 8) by removing Halloween theme vision reductions
 - Mobile settings menu now displays properly with correctly sized elements
   - Reduced oversized touch targets (44px → 24px) that were causing menu overflow
   - All sliders and checkboxes now fit within the visible window

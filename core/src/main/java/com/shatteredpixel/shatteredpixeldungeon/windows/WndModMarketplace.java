@@ -208,29 +208,17 @@ public class WndModMarketplace extends WndTabbed {
 
 		// Mod cards
 		if (currentSearchResults.isEmpty()) {
-			// For beta: Use sample mods if marketplace results are empty
-			if (MarketplaceClient.getInstance().isSampleMode()) {
-				currentSearchResults.addAll(MarketplaceClient.getSampleMods());
-				// Display sample mods
-				for (ModMetadata mod : currentSearchResults) {
-					pos = addModCard(mod, pos);
-				}
+			// Loading state / No results
+			RenderedTextBlock msgText = PixelScene
+					.renderTextBlock(searchParams.page == 1 ? "Loading marketplace..." : "No mods found.", 7);
+			msgText.hardlight(0x888888);
+			msgText.setPos((windowWidth - msgText.width()) / 2, pos + 20);
+			marketplaceContent.add(msgText);
+			pos = msgText.bottom() + 40;
 
-				// Add note about demo mode
-				RenderedTextBlock demoNote = PixelScene.renderTextBlock("* Sample mods for demo purposes", 6);
-				demoNote.hardlight(0x888888);
-				demoNote.setPos((windowWidth - demoNote.width()) / 2, pos + 8);
-				marketplaceContent.add(demoNote);
-				pos = demoNote.bottom() + 4;
-			} else {
-				// Loading state
-				RenderedTextBlock loadingText = PixelScene.renderTextBlock("Loading marketplace...", 7);
-				loadingText.hardlight(0x888888);
-				loadingText.setPos((windowWidth - loadingText.width()) / 2, pos + 20);
-				marketplaceContent.add(loadingText);
-				pos = loadingText.bottom() + 40;
-
-				// Trigger initial load
+			// Trigger initial load if this is the first page and we haven't loaded anything
+			// yet
+			if (searchParams.page == 1) {
 				loadMarketplaceMods();
 			}
 		} else {

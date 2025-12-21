@@ -270,21 +270,23 @@ public class Hero extends Char {
 
 		HT = 20 + 5 * (lvl - 1) + HTBoost;
 		float multiplier = RingOfMight.HTMultiplier(this);
-		HT = Math.round(multiplier * HT);
+		HT = Math.max(1, Math.round(multiplier * HT));
 
 		if (buff(ElixirOfMight.HTBoost.class) != null) {
 			HT += buff(ElixirOfMight.HTBoost.class).boost();
 		}
 
 		// Apply customization health multiplier
-		HT = Math.round(HT * com.shatteredpixel.shatteredpixeldungeon.Customizations.heroHealthMultiplier());
+		HT = Math.max(1,
+				Math.round(HT * com.shatteredpixel.shatteredpixeldungeon.Customizations.heroHealthMultiplier()));
 
 		// Apply custom run health multiplier
 		// FIX Bug #1: Added null check for customRunConfig to prevent NPE
 		if (com.shatteredpixel.shatteredpixeldungeon.Dungeon.isCustomRun()
 				&& com.shatteredpixel.shatteredpixeldungeon.Dungeon.customRunConfig != null) {
-			HT = Math
-					.round(HT * com.shatteredpixel.shatteredpixeldungeon.Dungeon.customRunConfig.hero.healthMultiplier);
+			HT = Math.max(1,
+					Math.round(HT
+							* com.shatteredpixel.shatteredpixeldungeon.Dungeon.customRunConfig.hero.healthMultiplier));
 		}
 
 		// PHASE 5: Enforce One HP Challenge mode

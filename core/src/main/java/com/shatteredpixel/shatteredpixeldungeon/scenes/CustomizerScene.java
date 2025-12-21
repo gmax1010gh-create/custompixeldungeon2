@@ -42,6 +42,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.Image;
 import com.watabou.utils.DeviceCompat;
+import com.watabou.utils.RectF;
 
 public class CustomizerScene extends PixelScene {
 
@@ -61,25 +62,33 @@ public class CustomizerScene extends PixelScene {
         int w = Camera.main.width;
         int h = Camera.main.height;
 
+        RectF insets = getCommonInsets();
+        boolean portraitMobile = (!DeviceCompat.isDesktop() && !PixelScene.landscape());
+
         // Use custom background (portrait mobile uses custom title art)
         String bgPath = (!DeviceCompat.isDesktop() && !PixelScene.landscape())
                 ? "splashes/customtitle.png"
                 : "splashes/custom.png";
         Image bg = new Image(bgPath);
-        bg.scale.set(Math.max(w / bg.width, h / bg.height));
-        bg.x = (w - bg.width * bg.scale.x) / 2;
-        bg.y = (h - bg.height * bg.scale.y) / 2;
+
+        if (portraitMobile) {
+            // Refit for title visibility on mobile portrait
+            bg.scale.set(Math.max(w / bg.width, h / bg.height));
+            bg.x = (w - bg.width * bg.scale.x) / 2;
+            bg.y = insets.top; // Pin to top to keep title visible
+        } else {
+            bg.scale.set(Math.max(w / bg.width, h / bg.height));
+            bg.x = (w - bg.width * bg.scale.x) / 2;
+            bg.y = (h - bg.height * bg.scale.y) / 2;
+        }
         add(bg);
 
-        // Customizer buttons
-        int buttonWidth = 120;
-        int topY = 30;
-        int spacing = 10;
-        int totalWidth = 3 * buttonWidth + 2 * spacing;
-        int startX = (w - totalWidth) / 2;
-        boolean portraitMobile = (!DeviceCompat.isDesktop() && !PixelScene.landscape());
         // Larger button height on mobile for better touch targets
-        int buttonHeight = portraitMobile ? 18 : 20;
+        int buttonHeight = 20;
+        int BTN_HEIGHT = 20; // For consistency with TitleScene naming
+        int GAP = portraitMobile ? 6 : 10;
+
+        float topRegion = h * 0.42f; // Logo space
 
         // Helper to scan for possible blockers at a coordinate
         java.util.function.BiConsumer<Float, Float> scanBlockers = (px, py) -> {
@@ -163,13 +172,13 @@ public class CustomizerScene extends PixelScene {
             }
         };
         if (portraitMobile) {
-            int pw = Math.min(Math.max(160, w - 40), w - 20);
-            int px = (w - pw) / 2;
-            int py = topY;
-            btnSettings.setRect(px, py, pw, buttonHeight);
-            topY = py + buttonHeight + spacing;
+            float buttonAreaWidth = PixelScene.MIN_WIDTH_P - 2;
+            float btnAreaLeft = insets.left + (w - buttonAreaWidth) / 2f;
+            btnSettings.setRect(btnAreaLeft, insets.top + topRegion + GAP, buttonAreaWidth, BTN_HEIGHT);
         } else {
-            btnSettings.setRect(startX, topY, buttonWidth, buttonHeight);
+            int buttonWidth = 120;
+            int startX = (w - (3 * buttonWidth + 2 * 10)) / 2;
+            btnSettings.setRect(startX, 30, buttonWidth, BTN_HEIGHT);
         }
         add(btnSettings);
 
@@ -181,12 +190,11 @@ public class CustomizerScene extends PixelScene {
             }
         };
         if (portraitMobile) {
-            int pw = Math.min(Math.max(160, w - 40), w - 20);
-            int px = (w - pw) / 2;
-            btnMods.setRect(px, topY, pw, buttonHeight);
-            topY += buttonHeight + spacing;
+            btnMods.setRect(btnSettings.left(), btnSettings.bottom() + GAP, btnSettings.width(), BTN_HEIGHT);
         } else {
-            btnMods.setRect(startX + buttonWidth + spacing, topY, buttonWidth, buttonHeight);
+            int buttonWidth = 120;
+            int startX = (w - (3 * buttonWidth + 2 * 10)) / 2;
+            btnMods.setRect(startX + buttonWidth + 10, 30, buttonWidth, BTN_HEIGHT);
         }
         add(btnMods);
 
@@ -198,29 +206,25 @@ public class CustomizerScene extends PixelScene {
             }
         };
         if (portraitMobile) {
-            int pw = Math.min(Math.max(160, w - 40), w - 20);
-            int px = (w - pw) / 2;
-            btnRandomizations.setRect(px, topY, pw, buttonHeight);
-            topY += buttonHeight + spacing;
+            btnRandomizations.setRect(btnMods.left(), btnMods.bottom() + GAP, btnMods.width(), BTN_HEIGHT);
         } else {
-            btnRandomizations.setRect(startX + 2 * (buttonWidth + spacing), topY, buttonWidth, buttonHeight);
+            int buttonWidth = 120;
+            int startX = (w - (3 * buttonWidth + 2 * 10)) / 2;
+            btnRandomizations.setRect(startX + 2 * (buttonWidth + 10), 30, buttonWidth, BTN_HEIGHT);
         }
         add(btnRandomizations);
 
-        StyledButton btnAchievements = new StyledButton(Chrome.Type.SCROLL, "Achievements") {
+        StyledButton btnAchievements = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Achievements") {
             @Override
             protected void onClick() {
-                // Navigate to AchievementsScene instead of opening window
                 ShatteredPixelDungeon.switchNoFade(AchievementsScene.class);
             }
         };
         if (portraitMobile) {
-            int pw = Math.min(Math.max(160, w - 40), w - 20);
-            int px = (w - pw) / 2;
-            btnAchievements.setRect(px, topY, pw, buttonHeight + 10);
-            topY += (buttonHeight + 10) + spacing;
+            btnAchievements.setRect(btnRandomizations.left(), btnRandomizations.bottom() + GAP,
+                    btnRandomizations.width(), BTN_HEIGHT);
         } else {
-            btnAchievements.setRect(10, h - 50, 80, 40);
+            btnAchievements.setRect(10, h - 50, 80, BTN_HEIGHT);
         }
         add(btnAchievements);
 
@@ -251,14 +255,11 @@ public class CustomizerScene extends PixelScene {
         btnEnter.icon(com.shatteredpixel.shatteredpixeldungeon.ui.Icons
                 .get(com.shatteredpixel.shatteredpixeldungeon.ui.Icons.ENTER));
         if (portraitMobile) {
-            // In portrait, position action buttons to leave room for side buttons
-            // (Donate/Support)
-            int sideButtonWidth = 70;
-            int actionButtonWidth = w - sideButtonWidth - 20; // Leave margin and space for side buttons
-            int actionButtonX = 10;
-            btnEnter.setRect(actionButtonX, h - 60, actionButtonWidth, buttonHeight + 6);
+            btnEnter.setRect(btnAchievements.left(), btnAchievements.bottom() + GAP * 3, btnAchievements.width(),
+                    BTN_HEIGHT);
         } else {
-            btnEnter.setRect((w - buttonWidth * 2) / 2, h - 70, buttonWidth * 2, buttonHeight);
+            int buttonWidth = 120;
+            btnEnter.setRect((w - buttonWidth * 2) / 2, h - 70, buttonWidth * 2, BTN_HEIGHT);
         }
         add(btnEnter);
 
@@ -272,14 +273,10 @@ public class CustomizerScene extends PixelScene {
         btnExit.icon(com.shatteredpixel.shatteredpixeldungeon.ui.Icons
                 .get(com.shatteredpixel.shatteredpixeldungeon.ui.Icons.EXIT));
         if (portraitMobile) {
-            // In portrait, position action buttons to leave room for side buttons
-            // (Donate/Support)
-            int sideButtonWidth = 70;
-            int actionButtonWidth = w - sideButtonWidth - 20; // Leave margin and space for side buttons
-            int actionButtonX = 10;
-            btnExit.setRect(actionButtonX, h - 30, actionButtonWidth, buttonHeight + 6);
+            btnExit.setRect(btnEnter.left(), btnEnter.bottom() + GAP, btnEnter.width(), BTN_HEIGHT);
         } else {
-            btnExit.setRect((w - buttonWidth * 2) / 2, h - 40, buttonWidth * 2, buttonHeight);
+            int buttonWidth = 120;
+            btnExit.setRect((w - buttonWidth * 2) / 2, h - 40, buttonWidth * 2, BTN_HEIGHT);
         }
         add(btnExit);
 
@@ -297,10 +294,11 @@ public class CustomizerScene extends PixelScene {
         btnDonate.icon(com.shatteredpixel.shatteredpixeldungeon.ui.Icons
                 .get(com.shatteredpixel.shatteredpixeldungeon.ui.Icons.GOLD));
         if (portraitMobile) {
-            // Position side buttons in the right corner, not overlapping with main buttons
-            btnDonate.setRect(w - 68, h - 90, 58, buttonHeight + 6);
+            float buttonAreaWidth = PixelScene.MIN_WIDTH_P - 2;
+            float btnAreaLeft = insets.left + (w - buttonAreaWidth) / 2f;
+            btnDonate.setRect(btnAreaLeft, h + insets.top - BTN_HEIGHT - 2, (buttonAreaWidth / 2) - 1, BTN_HEIGHT);
         } else {
-            btnDonate.setRect(w - 90, h - 70, 80, buttonHeight);
+            btnDonate.setRect(w - 90, h - 70, 80, BTN_HEIGHT);
         }
         add(btnDonate);
 
@@ -314,10 +312,9 @@ public class CustomizerScene extends PixelScene {
         btnSupport.icon(com.shatteredpixel.shatteredpixeldungeon.ui.Icons
                 .get(com.shatteredpixel.shatteredpixeldungeon.ui.Icons.INFO));
         if (portraitMobile) {
-            // Position side buttons in the right corner, not overlapping with main buttons
-            btnSupport.setRect(w - 68, h - 50, 58, buttonHeight + 6);
+            btnSupport.setRect(btnDonate.right() + 2, btnDonate.top(), btnDonate.width(), BTN_HEIGHT);
         } else {
-            btnSupport.setRect(w - 90, h - 40, 80, buttonHeight);
+            btnSupport.setRect(w - 90, h - 40, 80, BTN_HEIGHT);
         }
         add(btnSupport);
 

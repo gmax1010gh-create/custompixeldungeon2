@@ -166,14 +166,17 @@ public class WndModifications extends WndTabbed {
 		// Mod cards
 		if (currentSearchResults.isEmpty()) {
 			// Loading state or no results
-			RenderedTextBlock loadingText = PixelScene.renderTextBlock("Loading marketplace...", 7);
-			loadingText.hardlight(0x888888);
-			loadingText.setPos((WIDTH - loadingText.width()) / 2, pos + 20);
-			marketplaceContent.add(loadingText);
-			pos = loadingText.bottom() + 40;
+			RenderedTextBlock msgText = PixelScene
+					.renderTextBlock(searchParams.page == 1 ? "Loading marketplace..." : "No mods found.", 7);
+			msgText.hardlight(0x888888);
+			msgText.setPos((WIDTH - msgText.width()) / 2, pos + 20);
+			marketplaceContent.add(msgText);
+			pos = msgText.bottom() + 40;
 
 			// Trigger initial load
-			loadMarketplaceMods();
+			if (searchParams.page == 1) {
+				loadMarketplaceMods();
+			}
 		} else {
 			// Display mod cards
 			for (ModMetadata mod : currentSearchResults) {
