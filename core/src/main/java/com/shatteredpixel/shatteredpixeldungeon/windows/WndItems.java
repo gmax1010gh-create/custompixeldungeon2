@@ -17,7 +17,13 @@ import com.watabou.utils.PlatformSupport;
 import com.watabou.utils.RectF;
 import com.shatteredpixel.shatteredpixeldungeon.windows.Callbacks.*;
 
+import java.util.Map;
+import java.util.LinkedHashMap;
+
 public class WndItems extends Window {
+
+    private Map<OptionSlider, String> sliderKeys = new LinkedHashMap<>();
+    private Map<CheckBox, String> checkboxKeys = new LinkedHashMap<>();
 
     public WndItems() {
         super();
@@ -66,7 +72,7 @@ public class WndItems extends Window {
         // ===== CUSTOM MODE GATE =====
         if (!SPDSettings.customMode()) {
             RenderedTextBlock warning = PixelScene.renderTextBlock(
-                "Enable Custom Mode to modify items.", 8);
+                    "Enable Custom Mode to modify items.", 8);
             warning.setPos(leftCol, y);
             content.add(warning);
             return y + 20;
@@ -80,92 +86,94 @@ public class WndItems extends Window {
         y += gearLabel.height() + 2;
 
         y = addItemSlider(content, "Upgrade Success Rate", "custom_upgrade_chance", 1, 100, 10,
-            0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-            @Override
-            public void call(float value) {
-                SPDSettings.put("custom_upgrade_chance", value);
-            }
-        });
+                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
+                    @Override
+                    public void call(float value) {
+                        SPDSettings.put("custom_upgrade_chance", value);
+                    }
+                });
 
         y = addItemSlider(content, "Enchant/Glyph Rate", "custom_enchant_chance", 0, 100, 10,
-            0.0f, 10.0f, leftCol, y, w, new FloatCallback() {
-            @Override
-            public void call(float value) {
-                SPDSettings.put("custom_enchant_chance", value);
-            }
-        });
+                0.0f, 10.0f, leftCol, y, w, new FloatCallback() {
+                    @Override
+                    public void call(float value) {
+                        SPDSettings.put("custom_enchant_chance", value);
+                    }
+                });
 
         y = addItemSlider(content, "Auto-Identify Rate", "custom_identify_chance", 0, 100, 0,
-            0.0f, 10.0f, leftCol, y, w, new FloatCallback() {
-            @Override
-            public void call(float value) {
-                SPDSettings.put("custom_identify_chance", value);
-            }
-        });
+                0.0f, 10.0f, leftCol, y, w, new FloatCallback() {
+                    @Override
+                    public void call(float value) {
+                        SPDSettings.put("custom_identify_chance", value);
+                    }
+                });
 
         y = addItemSlider(content, "Armor Defense Multiplier", "custom_armor_defense", 1, 100, 10,
-            0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-            @Override
-            public void call(float value) {
-                SPDSettings.put("custom_armor_defense", value);
-            }
-        });
+                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
+                    @Override
+                    public void call(float value) {
+                        SPDSettings.put("custom_armor_defense", value);
+                    }
+                });
 
         y = addItemSlider(content, "Armor Evasion Multiplier", "custom_armor_evasion", 1, 50, 10,
-            0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
-            @Override
-            public void call(float value) {
-                SPDSettings.put("custom_armor_evasion", value);
-            }
-        });
+                0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
+                    @Override
+                    public void call(float value) {
+                        SPDSettings.put("custom_armor_evasion", value);
+                    }
+                });
 
         y = addItemSlider(content, "Armor STR Requirement", "custom_armor_str_req", 1, 30, 10,
-            0.1f, 3.0f, leftCol, y, w, new FloatCallback() {
-            @Override
-            public void call(float value) {
-                SPDSettings.put("custom_armor_str_req", value);
-            }
-        });
+                0.1f, 3.0f, leftCol, y, w, new FloatCallback() {
+                    @Override
+                    public void call(float value) {
+                        SPDSettings.put("custom_armor_str_req", value);
+                    }
+                });
 
         y = addItemSlider(content, "Ring Effect Multiplier", "custom_ring_effect", 1, 100, 10,
-            0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-            @Override
-            public void call(float value) {
-                SPDSettings.put("custom_ring_effect", value);
-            }
-        });
+                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
+                    @Override
+                    public void call(float value) {
+                        SPDSettings.put("custom_ring_effect", value);
+                    }
+                });
 
         y = addItemSlider(content, "Artifact Charge Rate", "custom_artifact_charge", 1, 100, 10,
-            0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-            @Override
-            public void call(float value) {
-                SPDSettings.put("custom_artifact_charge", value);
-            }
-        });
+                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
+                    @Override
+                    public void call(float value) {
+                        SPDSettings.put("custom_artifact_charge", value);
+                    }
+                });
 
         y = addItemSlider(content, "Trinket Effect Multiplier", "custom_trinket_effect", 1, 100, 10,
-            0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-            @Override
-            public void call(float value) {
-                SPDSettings.put("custom_trinket_effect", value);
-            }
-        });
+                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
+                    @Override
+                    public void call(float value) {
+                        SPDSettings.put("custom_trinket_effect", value);
+                    }
+                });
 
         y += spacing;
 
-        y = addItemCheckbox(content, "Auto-Identify All", "custom_auto_identify", false, leftCol, y, w, new BoolCallback() {
-            @Override
-            public void call(boolean value) {
-                SPDSettings.put("custom_auto_identify", value);
-            }
-        });
+        y = addItemCheckbox(content, "Auto-Identify All", "custom_auto_identify", false, leftCol, y, w,
+                new BoolCallback() {
+                    @Override
+                    public void call(boolean value) {
+                        SPDSettings.put("custom_auto_identify", value);
+                    }
+                });
 
-        y = addItemCheckbox(content, "Infinite Artifact Charges", "custom_artifact_infinite_charges", false, leftCol, y, w, new BoolCallback() {
-            @Override
-            public void call(boolean value) {
-                SPDSettings.put("custom_artifact_infinite_charges", value);
-            }
-        });
+        y = addItemCheckbox(content, "Infinite Artifact Charges", "custom_artifact_infinite_charges", false, leftCol, y,
+                w, new BoolCallback() {
+                    @Override
+                    public void call(boolean value) {
+                        SPDSettings.put("custom_artifact_infinite_charges", value);
+                    }
+                });
 
         y += spacing + 6;
 
@@ -177,77 +185,78 @@ public class WndItems extends Window {
         y += weaponsLabel.height() + 2;
 
         y = addItemSlider(content, "Weapon Damage Multiplier", "custom_weapon_damage", 1, 100, 10,
-            0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-            @Override
-            public void call(float value) {
-                SPDSettings.put("custom_weapon_damage", value);
-            }
-        });
+                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
+                    @Override
+                    public void call(float value) {
+                        SPDSettings.put("custom_weapon_damage", value);
+                    }
+                });
 
         y = addItemSlider(content, "Weapon Accuracy Multiplier", "custom_weapon_accuracy", 1, 50, 10,
-            0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
-            @Override
-            public void call(float value) {
-                SPDSettings.put("custom_weapon_accuracy", value);
-            }
-        });
+                0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
+                    @Override
+                    public void call(float value) {
+                        SPDSettings.put("custom_weapon_accuracy", value);
+                    }
+                });
 
         y = addItemSlider(content, "Thrown Weapon Durability", "custom_weapon_durability", 1, 100, 10,
-            0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-            @Override
-            public void call(float value) {
-                SPDSettings.put("custom_weapon_durability", value);
-            }
-        });
+                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
+                    @Override
+                    public void call(float value) {
+                        SPDSettings.put("custom_weapon_durability", value);
+                    }
+                });
 
         y = addItemSlider(content, "Attack Speed", "custom_weapon_speed", 1, 50, 10,
-            0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
-            @Override
-            public void call(float value) {
-                SPDSettings.put("custom_weapon_speed", value);
-            }
-        });
+                0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
+                    @Override
+                    public void call(float value) {
+                        SPDSettings.put("custom_weapon_speed", value);
+                    }
+                });
 
         y = addItemSlider(content, "Critical Hit Chance", "custom_crit_chance", 0, 100, 0,
-            0.0f, 100.0f, leftCol, y, w, new FloatCallback() {
-            @Override
-            public void call(float value) {
-                SPDSettings.put("custom_crit_chance", (int)value);
-            }
-        });
+                0.0f, 100.0f, leftCol, y, w, new FloatCallback() {
+                    @Override
+                    public void call(float value) {
+                        SPDSettings.put("custom_crit_chance", (int) value);
+                    }
+                });
 
         y = addItemSlider(content, "Wand Damage Multiplier", "custom_wand_damage", 1, 100, 10,
-            0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-            @Override
-            public void call(float value) {
-                SPDSettings.put("custom_wand_damage", value);
-            }
-        });
+                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
+                    @Override
+                    public void call(float value) {
+                        SPDSettings.put("custom_wand_damage", value);
+                    }
+                });
 
         y = addItemSlider(content, "Wand Charges Multiplier", "custom_wand_charges", 1, 100, 10,
-            0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-            @Override
-            public void call(float value) {
-                SPDSettings.put("custom_wand_charges", value);
-            }
-        });
+                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
+                    @Override
+                    public void call(float value) {
+                        SPDSettings.put("custom_wand_charges", value);
+                    }
+                });
 
         y = addItemSlider(content, "Wand Recharge Speed", "custom_wand_recharge", 1, 100, 10,
-            0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-            @Override
-            public void call(float value) {
-                SPDSettings.put("custom_wand_recharge", value);
-            }
-        });
+                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
+                    @Override
+                    public void call(float value) {
+                        SPDSettings.put("custom_wand_recharge", value);
+                    }
+                });
 
         y += spacing;
 
-        y = addItemCheckbox(content, "Infinite Wand Charges", "custom_wand_infinite_charges", false, leftCol, y, w, new BoolCallback() {
-            @Override
-            public void call(boolean value) {
-                SPDSettings.put("custom_wand_infinite_charges", value);
-            }
-        });
+        y = addItemCheckbox(content, "Infinite Wand Charges", "custom_wand_infinite_charges", false, leftCol, y, w,
+                new BoolCallback() {
+                    @Override
+                    public void call(boolean value) {
+                        SPDSettings.put("custom_wand_infinite_charges", value);
+                    }
+                });
 
         y += spacing + 6;
 
@@ -259,84 +268,86 @@ public class WndItems extends Window {
         y += consumablesLabel.height() + 2;
 
         y = addItemSlider(content, "Potion Effect Multiplier", "custom_potion_effect", 1, 100, 10,
-            0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-            @Override
-            public void call(float value) {
-                SPDSettings.put("custom_potion_effect", value);
-            }
-        });
+                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
+                    @Override
+                    public void call(float value) {
+                        SPDSettings.put("custom_potion_effect", value);
+                    }
+                });
 
         y = addItemSlider(content, "Scroll Effect Multiplier", "custom_scroll_effect", 1, 100, 10,
-            0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-            @Override
-            public void call(float value) {
-                SPDSettings.put("custom_scroll_effect", value);
-            }
-        });
+                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
+                    @Override
+                    public void call(float value) {
+                        SPDSettings.put("custom_scroll_effect", value);
+                    }
+                });
 
         y = addItemSlider(content, "Food Healing Multiplier", "custom_food_effect", 1, 100, 10,
-            0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-            @Override
-            public void call(float value) {
-                SPDSettings.put("custom_food_effect", value);
-            }
-        });
+                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
+                    @Override
+                    public void call(float value) {
+                        SPDSettings.put("custom_food_effect", value);
+                    }
+                });
 
         y = addItemSlider(content, "Seed Effect Multiplier", "custom_seed_effect", 1, 100, 10,
-            0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-            @Override
-            public void call(float value) {
-                SPDSettings.put("custom_seed_effect", value);
-            }
-        });
+                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
+                    @Override
+                    public void call(float value) {
+                        SPDSettings.put("custom_seed_effect", value);
+                    }
+                });
 
         y = addItemSlider(content, "Gold Drop Multiplier", "custom_gold_drop", 1, 100, 10,
-            0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-            @Override
-            public void call(float value) {
-                SPDSettings.put("custom_gold_drop", value);
-            }
-        });
+                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
+                    @Override
+                    public void call(float value) {
+                        SPDSettings.put("custom_gold_drop", value);
+                    }
+                });
 
         y = addItemSlider(content, "Dewdrop Healing Multiplier", "custom_dewdrop_effect", 1, 100, 10,
-            0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-            @Override
-            public void call(float value) {
-                SPDSettings.put("custom_dewdrop_effect", value);
-            }
-        });
+                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
+                    @Override
+                    public void call(float value) {
+                        SPDSettings.put("custom_dewdrop_effect", value);
+                    }
+                });
 
         y = addItemSlider(content, "Torch Duration Multiplier", "custom_torch_duration", 1, 100, 10,
-            0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-            @Override
-            public void call(float value) {
-                SPDSettings.put("custom_torch_duration", value);
-            }
-        });
+                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
+                    @Override
+                    public void call(float value) {
+                        SPDSettings.put("custom_torch_duration", value);
+                    }
+                });
 
         y = addItemSlider(content, "Honeypot Effect Multiplier", "custom_honeypot_effect", 1, 100, 10,
-            0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-            @Override
-            public void call(float value) {
-                SPDSettings.put("custom_honeypot_effect", value);
-            }
-        });
+                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
+                    @Override
+                    public void call(float value) {
+                        SPDSettings.put("custom_honeypot_effect", value);
+                    }
+                });
 
         y += spacing;
 
-        y = addItemCheckbox(content, "Infinite Consumables", "custom_infinite_consumables", false, leftCol, y, w, new BoolCallback() {
-            @Override
-            public void call(boolean value) {
-                SPDSettings.put("custom_infinite_consumables", value);
-            }
-        });
+        y = addItemCheckbox(content, "Infinite Consumables", "custom_infinite_consumables", false, leftCol, y, w,
+                new BoolCallback() {
+                    @Override
+                    public void call(boolean value) {
+                        SPDSettings.put("custom_infinite_consumables", value);
+                    }
+                });
 
-        y = addItemCheckbox(content, "Auto-Identify Consumables", "custom_auto_identify_consumables", false, leftCol, y, w, new BoolCallback() {
-            @Override
-            public void call(boolean value) {
-                SPDSettings.put("custom_auto_identify_consumables", value);
-            }
-        });
+        y = addItemCheckbox(content, "Auto-Identify Consumables", "custom_auto_identify_consumables", false, leftCol, y,
+                w, new BoolCallback() {
+                    @Override
+                    public void call(boolean value) {
+                        SPDSettings.put("custom_auto_identify_consumables", value);
+                    }
+                });
 
         y = addItemCheckbox(content, "Infinite Keys", "custom_infinite_keys", false, leftCol, y, w, new BoolCallback() {
             @Override
@@ -352,19 +363,21 @@ public class WndItems extends Window {
             }
         });
 
-        y = addItemCheckbox(content, "Infinite Stones", "custom_infinite_stones", false, leftCol, y, w, new BoolCallback() {
-            @Override
-            public void call(boolean value) {
-                SPDSettings.put("custom_infinite_stones", value);
-            }
-        });
+        y = addItemCheckbox(content, "Infinite Stones", "custom_infinite_stones", false, leftCol, y, w,
+                new BoolCallback() {
+                    @Override
+                    public void call(boolean value) {
+                        SPDSettings.put("custom_infinite_stones", value);
+                    }
+                });
 
-        y = addItemCheckbox(content, "Infinite Stylus", "custom_infinite_stylus", false, leftCol, y, w, new BoolCallback() {
-            @Override
-            public void call(boolean value) {
-                SPDSettings.put("custom_infinite_stylus", value);
-            }
-        });
+        y = addItemCheckbox(content, "Infinite Stylus", "custom_infinite_stylus", false, leftCol, y, w,
+                new BoolCallback() {
+                    @Override
+                    public void call(boolean value) {
+                        SPDSettings.put("custom_infinite_stylus", value);
+                    }
+                });
 
         y += spacing + 6;
 
@@ -412,8 +425,8 @@ public class WndItems extends Window {
                 SPDSettings.put("custom_infinite_ankh", false);
                 SPDSettings.put("custom_infinite_stones", false);
                 SPDSettings.put("custom_infinite_stylus", false);
-                hide();
-                GameScene.show(new WndItems());
+
+                refreshAllUIValues();
             }
         };
         resetBtn.setRect(leftCol, y, w - leftCol - 20, resetButtonHeight);
@@ -422,9 +435,25 @@ public class WndItems extends Window {
         return y + 24;
     }
 
+    private void refreshAllUIValues() {
+        for (Map.Entry<CheckBox, String> entry : checkboxKeys.entrySet()) {
+            entry.getKey().checked(SPDSettings.getBoolean(entry.getValue(), false));
+        }
+        for (Map.Entry<OptionSlider, String> entry : sliderKeys.entrySet()) {
+            OptionSlider slider = entry.getKey();
+            String key = entry.getValue();
+            float value = SPDSettings.getFloat(key, 0);
+            if (key.equals("custom_crit_chance")) {
+                slider.setSelectedValue((int) value);
+            } else {
+                slider.setSelectedValue(Math.round(value * 10f));
+            }
+        }
+    }
+
     private int addItemSlider(Component parent, String label, String settingKey,
-        int min, int max, int defaultValue, float minVal, float maxVal, int x, int y, int w,
-        final FloatCallback callback) {
+            int min, int max, int defaultValue, float minVal, float maxVal, int x, int y, int w,
+            final FloatCallback callback) {
 
         RenderedTextBlock labelText = PixelScene.renderTextBlock(label, 8);
         labelText.setPos(x, y);
@@ -432,11 +461,13 @@ public class WndItems extends Window {
 
         float savedValue = SPDSettings.getFloat(settingKey, defaultValue / 10f);
         int savedIntValue = Math.round(savedValue * 10f);
-        if (savedIntValue < min) savedIntValue = min;
-        if (savedIntValue > max) savedIntValue = max;
+        if (savedIntValue < min)
+            savedIntValue = min;
+        if (savedIntValue > max)
+            savedIntValue = max;
 
         OptionSlider slider = new OptionSlider(label, String.format("%.1f", minVal) + "x",
-            String.format("%.1f", maxVal) + "x", min, max) {
+                String.format("%.1f", maxVal) + "x", min, max) {
             @Override
             protected void onChange() {
                 float value = getSelectedValue() / 10f;
@@ -447,12 +478,13 @@ public class WndItems extends Window {
         int itemsSliderHeight = AccessibilityConstants.getSliderHeight();
         slider.setRect(x + 100, y - 2, w - x - 120, itemsSliderHeight);
         parent.add(slider);
+        sliderKeys.put(slider, settingKey);
 
-        return (int)(Math.max(labelText.bottom(), slider.bottom()) + 6);
+        return (int) (Math.max(labelText.bottom(), slider.bottom()) + 6);
     }
 
     private int addItemCheckbox(Component parent, String label, String settingKey,
-        boolean defaultValue, int x, int y, int w, final BoolCallback callback) {
+            boolean defaultValue, int x, int y, int w, final BoolCallback callback) {
 
         boolean checked = SPDSettings.getBoolean(settingKey, defaultValue);
         CheckBox checkbox = new CheckBox(label) {
@@ -466,6 +498,7 @@ public class WndItems extends Window {
         int itemsCheckboxHeight = AccessibilityConstants.getCheckBoxHeight();
         checkbox.setRect(x, y, w - x - 20, itemsCheckboxHeight);
         parent.add(checkbox);
-        return (int)(checkbox.bottom() + 6);
+        checkboxKeys.put(checkbox, settingKey);
+        return (int) (checkbox.bottom() + 6);
     }
 }

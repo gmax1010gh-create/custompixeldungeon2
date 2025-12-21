@@ -288,10 +288,10 @@ public class RandomizationCoordinator {
     }
 
     /**
-     * Check if random consumable effects is enabled.
+     * Check if shuffle consumable effects is enabled.
      */
-    public boolean isRandomConsumableEffectsEnabled() {
-        return isActiveRun() && rand != null && rand.randomConsumableEffects;
+    public boolean isShuffleConsumableEffectsEnabled() {
+        return isActiveRun() && rand != null && rand.shuffleConsumableEffects;
     }
 
     /**
@@ -420,7 +420,7 @@ public class RandomizationCoordinator {
             sb.append("Drops, ");
         if (rand.randomEnchantsGlyphs)
             sb.append("Enchants, ");
-        if (rand.randomConsumableEffects)
+        if (rand.shuffleConsumableEffects)
             sb.append("Consumables, ");
         if (rand.shuffleArtifacts)
             sb.append("Artifacts, ");
@@ -481,7 +481,7 @@ public class RandomizationCoordinator {
             points += 2;
         if (rand.randomEnchantsGlyphs)
             points += 1;
-        if (rand.randomConsumableEffects)
+        if (rand.shuffleConsumableEffects)
             points += 5;
         if (rand.shuffleArtifacts)
             points += 1;

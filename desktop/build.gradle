@@ -67,6 +67,7 @@ runtime {
         appVersion = (appVersionName =~ /\d+\.\d+\.\d+/)[0]
         imageName = appName
         installerName = appName + '-Setup'
+        installerType = project.findProperty("installerType") ?: "exe"
     }
 
     if (osName.contains('windows')) {

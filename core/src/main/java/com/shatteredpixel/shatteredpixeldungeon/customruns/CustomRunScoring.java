@@ -52,8 +52,8 @@ public class CustomRunScoring {
 		 */
 		float total() {
 			// FIX Bug #6: Add per-category minimum threshold to prevent exploits
-			if (combat < 0.1f || resources < 0.1f || environment < 0.1f || 
-			    hero < 0.1f || items < 0.1f || meta < 0.1f || randomization < 0.1f) {
+			if (combat < 0.1f || resources < 0.1f || environment < 0.1f ||
+					hero < 0.1f || items < 0.1f || meta < 0.1f || randomization < 0.1f) {
 				return 0.0f;
 			}
 			float product = combat * resources * environment * hero * items * meta * randomization;
@@ -66,12 +66,13 @@ public class CustomRunScoring {
 	 */
 	public static int calculateRunScore(CustomRunConfig config, CustomRunStatistics stats) {
 		// FIX Bug #3: Call validate() and add explicit exploit checks
-		if (!config.isCustomRun || !config.validate()) return 0;
-		
+		if (!config.isCustomRun || !config.validate())
+			return 0;
+
 		// Explicit exploit checks
-		if (config.hero.invulnerable || 
-		    config.items.infiniteConsumables || 
-		    config.items.infiniteAnkhs) {
+		if (config.hero.invulnerable ||
+				config.items.infiniteConsumables ||
+				config.items.infiniteAnkhs) {
 			return 0;
 		}
 
@@ -145,10 +146,14 @@ public class CustomRunScoring {
 		mult.combat *= Math.pow(1.1, combat.additionalSpawnsPerFloor);
 
 		// Special modifiers
-		if (combat.alwaysChampions) mult.combat *= 2.0f;
-		if (combat.bossesHealOverTime) mult.combat *= 1.5f;
-		if (combat.bossRespawnsMinions) mult.combat *= 1.3f;
-		if (combat.enemiesCallForHelp) mult.combat *= 1.3f;
+		if (combat.alwaysChampions)
+			mult.combat *= 2.0f;
+		if (combat.bossesHealOverTime)
+			mult.combat *= 1.5f;
+		if (combat.bossRespawnsMinions)
+			mult.combat *= 1.3f;
+		if (combat.enemiesCallForHelp)
+			mult.combat *= 1.3f;
 
 		// Boss difficulty
 		mult.combat *= Math.pow(combat.bossHealthMultiplier, 0.6);
@@ -261,14 +266,20 @@ public class CustomRunScoring {
 			mult.environment *= Math.pow(env.trapDamageMultiplier, 0.6);
 		}
 
-		if (env.trapsNeverDisarm) mult.environment *= 1.4f;
-		if (env.trapsRespawn) mult.environment *= 1.3f;
-		if (env.trapsAlwaysVisible) mult.environment *= 0.8f; // easier
+		if (env.trapsNeverDisarm)
+			mult.environment *= 1.4f;
+		if (env.trapsRespawn)
+			mult.environment *= 1.3f;
+		if (env.trapsAlwaysVisible)
+			mult.environment *= 0.8f; // easier
 
 		// Hazardous terrain
-		if (env.floorFireDamage) mult.environment *= 1.2f;
-		if (env.toxicWater) mult.environment *= 1.2f;
-		if (env.chillGrass) mult.environment *= 1.1f;
+		if (env.floorFireDamage)
+			mult.environment *= 1.2f;
+		if (env.toxicWater)
+			mult.environment *= 1.2f;
+		if (env.chillGrass)
+			mult.environment *= 1.1f;
 
 		if (env.hazardDamageMultiplier > 1.0f) {
 			mult.environment *= Math.pow(env.hazardDamageMultiplier, 0.4);
@@ -325,10 +336,14 @@ public class CustomRunScoring {
 		}
 
 		// Convenience flags = heavy penalties
-		if (hero.infiniteHunger) mult.hero *= 0.5f;
-		if (hero.seeAll) mult.hero *= 0.4f;
-		if (hero.noFallDamage) mult.hero *= 0.9f;
-		if (hero.noTrapDamage) mult.hero *= 0.6f;
+		if (hero.infiniteHunger)
+			mult.hero *= 0.5f;
+		if (hero.seeAll)
+			mult.hero *= 0.4f;
+		if (hero.noFallDamage)
+			mult.hero *= 0.9f;
+		if (hero.noTrapDamage)
+			mult.hero *= 0.6f;
 
 		// Starting advantages = penalties
 		if (hero.startingLevel > 1) {
@@ -385,12 +400,16 @@ public class CustomRunScoring {
 		}
 
 		// Infinite charges = heavy penalty
-		if (items.infiniteWandCharges) mult.items *= 0.3f;
-		if (items.infiniteArtifactCharges) mult.items *= 0.4f;
-		if (items.infiniteKeys) mult.items *= 0.7f;
+		if (items.infiniteWandCharges)
+			mult.items *= 0.3f;
+		if (items.infiniteArtifactCharges)
+			mult.items *= 0.4f;
+		if (items.infiniteKeys)
+			mult.items *= 0.7f;
 
 		// Auto-identify = significant penalty
-		if (items.autoIdentify) mult.items *= 0.7f;
+		if (items.autoIdentify)
+			mult.items *= 0.7f;
 
 		// Curse/enchant chances
 		if (items.curseChance > 0.2f) {
@@ -468,12 +487,14 @@ public class CustomRunScoring {
 	}
 
 	/**
-	 * Calculate randomization unpredictability multiplier using PHASE 4 rebalanced chaos system.
-	 * CRITICAL: Must match WndRandomizations.calculateScoreMultiplier() exactly for consistency.
+	 * Calculate randomization unpredictability multiplier using PHASE 4 rebalanced
+	 * chaos system.
+	 * CRITICAL: Must match WndRandomizations.calculateScoreMultiplier() exactly for
+	 * consistency.
 	 *
 	 * New system (PHASE 4):
 	 * - Uses 37 total chaos points (was 39)
-	 * - Random Consumable Effects: 5 points (was 3.5) - highest danger
+	 * - Shuffle Consumable Effects: 5 points (was 3.5) - highest danger
 	 * - Random Enemy Types: 4 points (was 2) - major chaos increase
 	 * - All 16 options now affect score (was only 2-3)
 	 * - Multiplier ranges: 1.0x (no randomization) to 11.24x (maximum chaos)
@@ -481,7 +502,8 @@ public class CustomRunScoring {
 	private static void calculateRandomizationMultiplier(CustomRunConfig config, ScoreMultipliers mult) {
 		CustomRunConfig.RandomizationModifiers rand = config.randomization;
 
-		// Use multiplicative formula (matches WndRandomizations.calculateScoreMultiplier)
+		// Use multiplicative formula (matches
+		// WndRandomizations.calculateScoreMultiplier)
 		float multiplier = 1.0f;
 
 		// === HERO RANDOMIZATION ===
@@ -534,7 +556,7 @@ public class CustomRunScoring {
 		if (rand.randomEnchantsGlyphs) {
 			multiplier *= 1.05f;
 		}
-		if (rand.randomConsumableEffects) {
+		if (rand.shuffleConsumableEffects) {
 			multiplier *= 1.60f; // PHASE 4: HIGHEST MULTIPLIER (instant death potential)
 		}
 		if (rand.shuffleArtifacts) {
@@ -609,7 +631,7 @@ public class CustomRunScoring {
 
 		// Special combo achievements
 		if (config.meta.permadeath == CustomRunConfig.MetaModifiers.PermadeathMode.ONE_LIFE_WONDER &&
-		    stats.gameWon) {
+				stats.gameWon) {
 			bonus += 10000; // insane achievement
 		}
 
@@ -637,7 +659,8 @@ public class CustomRunScoring {
 	 * Get current score during an active run
 	 */
 	public static int getCurrentScore(CustomRunConfig config, CustomRunStatistics stats) {
-		if (!config.isCustomRun) return 0;
+		if (!config.isCustomRun)
+			return 0;
 		return calculateRunScore(config, stats);
 	}
 
@@ -645,7 +668,8 @@ public class CustomRunScoring {
 	 * Get score multiplier only (for preview purposes)
 	 */
 	public static float getScoreMultiplier(CustomRunConfig config) {
-		if (!config.isCustomRun) return 1.0f;
+		if (!config.isCustomRun)
+			return 1.0f;
 
 		ScoreMultipliers multipliers = new ScoreMultipliers();
 

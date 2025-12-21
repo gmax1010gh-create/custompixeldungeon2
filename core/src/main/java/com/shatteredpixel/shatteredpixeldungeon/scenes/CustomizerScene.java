@@ -174,7 +174,7 @@ public class CustomizerScene extends PixelScene {
         if (portraitMobile) {
             float buttonAreaWidth = PixelScene.MIN_WIDTH_P - 2;
             float btnAreaLeft = insets.left + (w - buttonAreaWidth) / 2f;
-            btnSettings.setRect(btnAreaLeft, insets.top + topRegion + GAP, buttonAreaWidth, BTN_HEIGHT);
+            btnSettings.setRect(btnAreaLeft, insets.top + topRegion + GAP, (buttonAreaWidth / 2) - 1, BTN_HEIGHT);
         } else {
             int buttonWidth = 120;
             int startX = (w - (3 * buttonWidth + 2 * 10)) / 2;
@@ -190,7 +190,7 @@ public class CustomizerScene extends PixelScene {
             }
         };
         if (portraitMobile) {
-            btnMods.setRect(btnSettings.left(), btnSettings.bottom() + GAP, btnSettings.width(), BTN_HEIGHT);
+            btnMods.setRect(btnSettings.right() + 2, btnSettings.top(), btnSettings.width(), BTN_HEIGHT);
         } else {
             int buttonWidth = 120;
             int startX = (w - (3 * buttonWidth + 2 * 10)) / 2;
@@ -206,7 +206,7 @@ public class CustomizerScene extends PixelScene {
             }
         };
         if (portraitMobile) {
-            btnRandomizations.setRect(btnMods.left(), btnMods.bottom() + GAP, btnMods.width(), BTN_HEIGHT);
+            btnRandomizations.setRect(btnSettings.left(), btnSettings.bottom() + GAP, btnSettings.width(), BTN_HEIGHT);
         } else {
             int buttonWidth = 120;
             int startX = (w - (3 * buttonWidth + 2 * 10)) / 2;
@@ -221,7 +221,7 @@ public class CustomizerScene extends PixelScene {
             }
         };
         if (portraitMobile) {
-            btnAchievements.setRect(btnRandomizations.left(), btnRandomizations.bottom() + GAP,
+            btnAchievements.setRect(btnRandomizations.right() + 2, btnRandomizations.top(),
                     btnRandomizations.width(), BTN_HEIGHT);
         } else {
             btnAchievements.setRect(10, h - 50, 80, BTN_HEIGHT);
@@ -255,7 +255,9 @@ public class CustomizerScene extends PixelScene {
         btnEnter.icon(com.shatteredpixel.shatteredpixeldungeon.ui.Icons
                 .get(com.shatteredpixel.shatteredpixeldungeon.ui.Icons.ENTER));
         if (portraitMobile) {
-            btnEnter.setRect(btnAchievements.left(), btnAchievements.bottom() + GAP * 3, btnAchievements.width(),
+            float buttonAreaWidth = PixelScene.MIN_WIDTH_P - 2;
+            float btnAreaLeft = insets.left + (w - buttonAreaWidth) / 2f;
+            btnEnter.setRect(btnAreaLeft, btnAchievements.bottom() + GAP * 3, buttonAreaWidth,
                     BTN_HEIGHT);
         } else {
             int buttonWidth = 120;

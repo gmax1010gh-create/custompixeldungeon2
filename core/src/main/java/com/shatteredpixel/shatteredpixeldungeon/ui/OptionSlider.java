@@ -40,10 +40,10 @@ public abstract class OptionSlider extends Component {
 	 * Slider display type for proper formatting
 	 */
 	public enum SliderType {
-		MULTIPLIER,      // Display as "1.5x" with "x" suffix
-		ABSOLUTE_VALUE,  // Display as "100" with no suffix
-		CELLS,          // Display as "10 cells"
-		GOLD            // Display as "500 gold"
+		MULTIPLIER, // Display as "1.5x" with "x" suffix
+		ABSOLUTE_VALUE, // Display as "100" with no suffix
+		CELLS, // Display as "10 cells"
+		GOLD // Display as "500 gold"
 	}
 
 	private PointerArea pointerArea;
@@ -51,14 +51,15 @@ public abstract class OptionSlider extends Component {
 	private RenderedTextBlock title;
 	private RenderedTextBlock minTxt;
 	private RenderedTextBlock maxTxt;
-	private RenderedTextBlock valueTxt;  // Current value display
+	private RenderedTextBlock valueTxt; // Current value display
 
 	// Store text strings until components are created
 	private String titleText;
 	private String minText;
 	private String maxText;
 
-	//values are expressed internally as ints, but they can easily be interpreted as something else externally.
+	// values are expressed internally as ints, but they can easily be interpreted
+	// as something else externally.
 	private int minVal;
 	private int maxVal;
 	private int selectedVal;
@@ -79,16 +80,15 @@ public abstract class OptionSlider extends Component {
 	private static final int TRACK_HALLOWEEN = 0xFF3A0052; // dark purple ARGB
 	private static final int TINT_HALLOWEEN = 0x3A0052; // RGB for NinePatch.hardlight
 
-
-	public OptionSlider(String title, String minTxt, String maxTxt, int minVal, int maxVal){
+	public OptionSlider(String title, String minTxt, String maxTxt, int minVal, int maxVal) {
 		this(title, minTxt, maxTxt, minVal, maxVal, SliderType.MULTIPLIER);
 	}
 
-	public OptionSlider(String title, String minTxt, String maxTxt, int minVal, int maxVal, SliderType type){
+	public OptionSlider(String title, String minTxt, String maxTxt, int minVal, int maxVal, SliderType type) {
 		super();
 
-		//shouldn't function if this happens.
-		if (minVal > maxVal){
+		// shouldn't function if this happens.
+		if (minVal > maxVal) {
 			minVal = maxVal;
 			active = false;
 		}
@@ -103,23 +103,27 @@ public abstract class OptionSlider extends Component {
 		this.sliderType = type;
 
 		sliderTicks = new ColorBlock[(maxVal - minVal) + 1];
-		for (int i = 0; i < sliderTicks.length; i++){
+		for (int i = 0; i < sliderTicks.length; i++) {
 			add(sliderTicks[i] = new ColorBlock(1, 9, 0xFF222222));
 		}
 		add(sliderNode);
 	}
 
 	protected abstract void onChange();
-	
-	public int getSelectedValue(){
+
+	public int getSelectedValue() {
 		return selectedVal;
+	}
+
+	public SliderType getType() {
+		return sliderType;
 	}
 
 	public void setSelectedValue(int val) {
 		// Clamp value to valid range
 		this.selectedVal = Math.max(minVal, Math.min(maxVal, val));
-		sliderNode.x = (int)(x + tickDist*(selectedVal-minVal)) + 0.5f;
-		sliderNode.y = sliderBG.y-4;
+		sliderNode.x = (int) (x + tickDist * (selectedVal - minVal)) + 0.5f;
+		sliderNode.y = sliderBG.y - 4;
 		PixelScene.align(sliderNode);
 		updateValueDisplay();
 	}
@@ -160,42 +164,47 @@ public abstract class OptionSlider extends Component {
 	protected void createChildren() {
 		super.createChildren();
 
-		add( BG = Chrome.get(Chrome.Type.RED_BUTTON));
+		add(BG = Chrome.get(Chrome.Type.RED_BUTTON));
 		BG.alpha(0.5f);
 
 		add(title = PixelScene.renderTextBlock(9));
 		add(this.minTxt = PixelScene.renderTextBlock(6));
 		add(this.maxTxt = PixelScene.renderTextBlock(6));
-		add(valueTxt = PixelScene.renderTextBlock(7));  // Current value display
+		add(valueTxt = PixelScene.renderTextBlock(7)); // Current value display
 
 		// Apply stored text now that components exist
-		if (titleText != null) title.text(titleText);
-		if (minText != null) this.minTxt.text(minText);
-		if (maxText != null) this.maxTxt.text(maxText);
+		if (titleText != null)
+			title.text(titleText);
+		if (minText != null)
+			this.minTxt.text(minText);
+		if (maxText != null)
+			this.maxTxt.text(maxText);
 
 		add(sliderBG = new ColorBlock(1, 1, 0xFF222222));
 		sliderNode = Chrome.get(Chrome.Type.RED_BUTTON);
 		sliderNode.size(4, 7);
 
-		pointerArea = new PointerArea(0, 0, 0, 0){
+		pointerArea = new PointerArea(0, 0, 0, 0) {
 			boolean pressed = false;
 
 			@Override
-			protected void onPointerDown( PointerEvent event ) {
+			protected void onPointerDown(PointerEvent event) {
 				pressed = true;
 				PointF p = camera().screenToCamera((int) event.current.x, (int) event.current.y);
-				sliderNode.x = GameMath.gate(sliderBG.x-2, p.x - sliderNode.width()/2, sliderBG.x+sliderBG.width()-2);
+				sliderNode.x = GameMath.gate(sliderBG.x - 2, p.x - sliderNode.width() / 2,
+						sliderBG.x + sliderBG.width() - 2);
 				sliderNode.brightness(1.5f);
 			}
 
 			@Override
-			protected void onPointerUp( PointerEvent event ) {
+			protected void onPointerUp(PointerEvent event) {
 				if (pressed) {
 					PointF p = camera().screenToCamera((int) event.current.x, (int) event.current.y);
-					sliderNode.x = GameMath.gate(sliderBG.x - 2, p.x - sliderNode.width()/2, sliderBG.x + sliderBG.width() - 2);
+					sliderNode.x = GameMath.gate(sliderBG.x - 2, p.x - sliderNode.width() / 2,
+							sliderBG.x + sliderBG.width() - 2);
 					sliderNode.resetColor();
 
-					//sets the selected value
+					// sets the selected value
 					selectedVal = minVal + Math.round((sliderNode.x - x) / tickDist);
 					sliderNode.x = x + tickDist * (selectedVal - minVal) + 0.5f;
 					PixelScene.align(sliderNode);
@@ -207,10 +216,11 @@ public abstract class OptionSlider extends Component {
 			}
 
 			@Override
-			protected void onDrag( PointerEvent event ) {
+			protected void onDrag(PointerEvent event) {
 				if (pressed) {
 					PointF p = camera().screenToCamera((int) event.current.x, (int) event.current.y);
-					sliderNode.x = GameMath.gate(sliderBG.x - 2, p.x - sliderNode.width()/2, sliderBG.x + sliderBG.width() - 2);
+					sliderNode.x = GameMath.gate(sliderBG.x - 2, p.x - sliderNode.width() / 2,
+							sliderBG.x + sliderBG.width() - 2);
 				}
 			}
 		};
@@ -226,34 +236,35 @@ public abstract class OptionSlider extends Component {
 		super.update();
 		// Live theme-change handling
 		String theme = SPDSettings.theme();
-		if (lastTheme == null) lastTheme = theme;
-		if (!theme.equals(lastTheme)){
+		if (lastTheme == null)
+			lastTheme = theme;
+		if (!theme.equals(lastTheme)) {
 			lastTheme = theme;
 			applyThemeSliderTint();
 		}
 	}
 
-	private void applyThemeSliderTint(){
+	private void applyThemeSliderTint() {
 		ThemeConfig theme = ThemeManager.getTheme();
 		// Background plate
-		if (BG != null){
+		if (BG != null) {
 			BG.resetColor();
 			BG.hardlight(theme.buttonBg);
 			BG.alpha(0.5f);
 		}
 		// Slider knob
-		if (sliderNode != null){
+		if (sliderNode != null) {
 			sliderNode.resetColor();
 			sliderNode.hardlight(theme.sliderKnob);
 		}
 		// Track color - use theme slider background
-		if (sliderBG != null){
+		if (sliderBG != null) {
 			sliderBG.color(theme.sliderBg);
 		}
 		// Ticks
-		if (sliderTicks != null){
-			for (int i = 0; i < sliderTicks.length; i++){
-				if (sliderTicks[i] != null){
+		if (sliderTicks != null) {
+			for (int i = 0; i < sliderTicks.length; i++) {
+				if (sliderTicks[i] != null) {
 					sliderTicks[i].color(theme.sliderBg);
 				}
 			}
@@ -266,11 +277,11 @@ public abstract class OptionSlider extends Component {
 		boolean shouldUseSmallText = false;
 		if (isInCustomizerScene()) {
 			shouldUseSmallText = true;
-		} else if (title.width() > 0.7f*width) {
+		} else if (title.width() > 0.7f * width) {
 			shouldUseSmallText = true;
 		}
-		
-		if (shouldUseSmallText){
+
+		if (shouldUseSmallText) {
 			String titleText = title.text;
 			remove(title);
 			title = PixelScene.renderTextBlock(6);
@@ -279,39 +290,35 @@ public abstract class OptionSlider extends Component {
 		}
 
 		title.setPos(
-				x + (width-title.width())/2,
-				y+2
-		);
+				x + (width - title.width()) / 2,
+				y + 2);
 		PixelScene.align(title);
 		sliderBG.y = y + height() - 7;
-		sliderBG.x = x+2;
-		sliderBG.size(width-5, 1);
-		tickDist = sliderBG.width()/(maxVal - minVal);
-		for (int i = 0; i < sliderTicks.length; i++){
-			sliderTicks[i].y = sliderBG.y-4;
-			sliderTicks[i].x = x + 2 + (tickDist*i);
+		sliderBG.x = x + 2;
+		sliderBG.size(width - 5, 1);
+		tickDist = sliderBG.width() / (maxVal - minVal);
+		for (int i = 0; i < sliderTicks.length; i++) {
+			sliderTicks[i].y = sliderBG.y - 4;
+			sliderTicks[i].x = x + 2 + (tickDist * i);
 			PixelScene.align(sliderTicks[i]);
 		}
 
 		minTxt.setPos(
-				x+1,
-				sliderBG.y-5-minTxt.height()
-		);
+				x + 1,
+				sliderBG.y - 5 - minTxt.height());
 		maxTxt.setPos(
-				x+width()-maxTxt.width()-1,
-				sliderBG.y-5-minTxt.height()
-		);
+				x + width() - maxTxt.width() - 1,
+				sliderBG.y - 5 - minTxt.height());
 
 		// Position value display centered between min and max
 		updateValueDisplay();
 		valueTxt.setPos(
-				x + (width - valueTxt.width())/2,
-				sliderBG.y-5-valueTxt.height()
-		);
+				x + (width - valueTxt.width()) / 2,
+				sliderBG.y - 5 - valueTxt.height());
 		PixelScene.align(valueTxt);
 
-		sliderNode.x = x + tickDist*(selectedVal-minVal) + 0.5f;
-		sliderNode.y = sliderBG.y-3;
+		sliderNode.x = x + tickDist * (selectedVal - minVal) + 0.5f;
+		sliderNode.y = sliderBG.y - 3;
 		PixelScene.align(sliderNode);
 
 		pointerArea.x = x;
@@ -330,11 +337,11 @@ public abstract class OptionSlider extends Component {
 		while (current != null) {
 			String n = current.getClass().getName();
 			if (n.contains("WndCharacters") || n.contains("WndItems") || n.contains("WndVisuals") ||
-				n.contains("WndAudio") || n.contains("WndMechanics") || n.contains("WndPerformance") ||
-				n.contains("WndCustomization") || n.contains("CustomizerScene")) {
+					n.contains("WndAudio") || n.contains("WndMechanics") || n.contains("WndPerformance") ||
+					n.contains("WndCustomization") || n.contains("CustomizerScene")) {
 				return true;
 			}
-			if (current.parent instanceof Component){
+			if (current.parent instanceof Component) {
 				current = (Component) current.parent;
 			} else {
 				break;

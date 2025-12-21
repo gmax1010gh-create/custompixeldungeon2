@@ -71,9 +71,9 @@ public class WndCharacters extends Window {
 	// checked
 	private OptionSlider allyHealthSlider;
 
-	// Store all UI components for in-place reset
-	private List<OptionSlider> allSliders = new ArrayList<>();
-	private List<CheckBox> allCheckboxes = new ArrayList<>();
+	// Store all UI components and their keys for in-place reset
+	private java.util.Map<OptionSlider, String> sliderKeys = new java.util.LinkedHashMap<>();
+	private java.util.Map<CheckBox, String> checkboxKeys = new java.util.LinkedHashMap<>();
 
 	// Preset UI components
 	private DifficultyPreset currentPreset = DifficultyPreset.CUSTOM;
@@ -616,7 +616,6 @@ public class WndCharacters extends Window {
 			protected void onClick() {
 				super.onClick();
 				try {
-					// Apply NORMAL preset (which resets to defaults)
 					DifficultyPreset.NORMAL.apply();
 					currentPreset = DifficultyPreset.NORMAL;
 					updatePresetLabel();
@@ -657,23 +656,29 @@ public class WndCharacters extends Window {
 	 */
 	private void refreshAllUIValues() {
 		// Refresh all sliders
-		for (OptionSlider slider : allSliders) {
-			// Get the setting key from slider title (hack, but works)
-			String key = getSettingKeyFromSlider(slider);
-			if (key != null) {
-				float value = SPDSettings.getFloat(key, 1.0f);
-				int intValue = Math.round(value * 10f);
-				slider.setSelectedValue(intValue);
+		for (java.util.Map.Entry<OptionSlider, String> entry : sliderKeys.entrySet()) {
+			OptionSlider slider = entry.getKey();
+			String key = entry.getValue();
+
+			float value = SPDSettings.getFloat(key, 1.0f);
+
+			// Handle different slider types correctly
+			int intValue;
+			if (slider.getType() == OptionSlider.SliderType.MULTIPLIER) {
+				intValue = Math.round(value * 10f);
+			} else {
+				intValue = Math.round(value);
 			}
+			slider.setSelectedValue(intValue);
 		}
 
 		// Refresh all checkboxes
-		for (CheckBox checkbox : allCheckboxes) {
-			String key = getSettingKeyFromCheckbox(checkbox);
-			if (key != null) {
-				boolean value = SPDSettings.getBoolean(key, false);
-				checkbox.checked(value);
-			}
+		for (java.util.Map.Entry<CheckBox, String> entry : checkboxKeys.entrySet()) {
+			CheckBox checkbox = entry.getKey();
+			String key = entry.getValue();
+
+			boolean value = SPDSettings.getBoolean(key, false);
+			checkbox.checked(value);
 		}
 
 		// Special handling for ally health slider (disable if invulnerable)
@@ -683,21 +688,7 @@ public class WndCharacters extends Window {
 		}
 	}
 
-	/**
-	 * Map slider to setting key (hacky but functional)
-	 */
-	private String getSettingKeyFromSlider(OptionSlider slider) {
-		// This is a simplified mapping - in production, store key in slider metadata
-		// For now, we just trigger preset which sets everything
-		return null; // Preset system handles all values
-	}
-
-	/**
-	 * Map checkbox to setting key
-	 */
-	private String getSettingKeyFromCheckbox(CheckBox checkbox) {
-		return null; // Preset system handles all values
-	}
+	// Methods removed as they are replaced by Map-based tracking
 
 	// Helper class to return both y position and slider reference
 	private static class SliderResult {
@@ -794,7 +785,7 @@ public class WndCharacters extends Window {
 		parent.add(slider);
 
 		// Store reference for reset functionality
-		allSliders.add(slider);
+		sliderKeys.put(slider, settingKey);
 
 		int newY = (int) (Math.max(labelText.bottom(), slider.bottom()) + COMPONENT_SPACING);
 		return new SliderResult(newY, slider);
@@ -839,7 +830,7 @@ public class WndCharacters extends Window {
 		}
 
 		// Store reference for reset functionality
-		allCheckboxes.add(checkbox);
+		checkboxKeys.put(checkbox, settingKey);
 
 		return (int) (checkbox.bottom() + COMPONENT_SPACING);
 	}

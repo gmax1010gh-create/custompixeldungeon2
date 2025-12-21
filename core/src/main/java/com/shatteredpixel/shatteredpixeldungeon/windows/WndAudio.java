@@ -15,7 +15,14 @@ import com.watabou.utils.RectF;
 import com.watabou.noosa.ui.Component;
 import com.watabou.noosa.Group;
 
+import java.util.Map;
+import java.util.LinkedHashMap;
+
 public class WndAudio extends Window {
+
+    private Map<OptionSlider, String> sliderKeys = new LinkedHashMap<>();
+    private Map<CheckBox, String> checkboxKeys = new LinkedHashMap<>();
+
     public WndAudio() {
         super();
 
@@ -24,12 +31,13 @@ public class WndAudio extends Window {
 
         RectF all = com.watabou.noosa.Game.platform.getSafeInsets(PlatformSupport.INSET_ALL);
         RectF blk = com.watabou.noosa.Game.platform.getSafeInsets(PlatformSupport.INSET_BLK);
-        all.left = blk.left; all.right = blk.right;
-        RectF scaled = all.scale(1f/PixelScene.defaultZoom);
-        int availW = (int)(cam.width - scaled.left - scaled.right);
-        int availH = (int)(cam.height - scaled.top - scaled.bottom);
-        int w = (int)(availW * 0.95f);
-        int h = (int)(availH * 0.88f);
+        all.left = blk.left;
+        all.right = blk.right;
+        RectF scaled = all.scale(1f / PixelScene.defaultZoom);
+        int availW = (int) (cam.width - scaled.left - scaled.right);
+        int availH = (int) (cam.height - scaled.top - scaled.bottom);
+        int w = (int) (availW * 0.95f);
+        int h = (int) (availH * 0.88f);
         resize(w, h);
 
         // Create content container
@@ -38,7 +46,8 @@ public class WndAudio extends Window {
         content.setSize(w, contentHeight);
 
         // Wrap in ScrollPane if needed
-        com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane sp = new com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane(content);
+        com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane sp = new com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane(
+                content);
         add(sp);
         sp.setRect(0, 0, w, h - 20);
 
@@ -61,7 +70,7 @@ public class WndAudio extends Window {
         // FIX: Enforce custom mode isolation at frontend to prevent user confusion
         if (!SPDSettings.customMode()) {
             RenderedTextBlock warning = PixelScene.renderTextBlock(
-                "Enable Custom Mode to modify audio settings.", 8);
+                    "Enable Custom Mode to modify audio settings.", 8);
             warning.setPos(leftCol, y);
             content.add(warning);
             return y + 20;
@@ -75,31 +84,34 @@ public class WndAudio extends Window {
         y += title.height() + 8;
 
         // Master Volume Slider
-        y = addAudioSlider(content, "Master Volume", "custom_audio_master_volume", 0, 100, 100, leftCol, y, w, new IntCallback() {
-            @Override
-            public void call(int value) {
-                SPDSettings.put("custom_audio_master_volume", value / 100f);
-                // Apply to audio system when implemented
-            }
-        });
+        y = addAudioSlider(content, "Master Volume", "custom_audio_master_volume", 0, 100, 100, leftCol, y, w,
+                new IntCallback() {
+                    @Override
+                    public void call(int value) {
+                        SPDSettings.put("custom_audio_master_volume", value / 100f);
+                        // Apply to audio system when implemented
+                    }
+                });
 
         // Music Volume Slider
-        y = addAudioSlider(content, "Music Volume", "custom_audio_music_volume", 0, 100, 100, leftCol, y, w, new IntCallback() {
-            @Override
-            public void call(int value) {
-                SPDSettings.put("custom_audio_music_volume", value / 100f);
-                // Apply to audio system when implemented
-            }
-        });
+        y = addAudioSlider(content, "Music Volume", "custom_audio_music_volume", 0, 100, 100, leftCol, y, w,
+                new IntCallback() {
+                    @Override
+                    public void call(int value) {
+                        SPDSettings.put("custom_audio_music_volume", value / 100f);
+                        // Apply to audio system when implemented
+                    }
+                });
 
         // SFX Volume Slider
-        y = addAudioSlider(content, "Sound Effects Volume", "custom_audio_sfx_volume", 0, 100, 100, leftCol, y, w, new IntCallback() {
-            @Override
-            public void call(int value) {
-                SPDSettings.put("custom_audio_sfx_volume", value / 100f);
-                // Apply to audio system when implemented
-            }
-        });
+        y = addAudioSlider(content, "Sound Effects Volume", "custom_audio_sfx_volume", 0, 100, 100, leftCol, y, w,
+                new IntCallback() {
+                    @Override
+                    public void call(int value) {
+                        SPDSettings.put("custom_audio_sfx_volume", value / 100f);
+                        // Apply to audio system when implemented
+                    }
+                });
 
         // UI Sound Effects Toggle
         y += spacing;
@@ -114,6 +126,7 @@ public class WndAudio extends Window {
         int checkboxHeight = AccessibilityConstants.getCheckBoxHeight();
         uiSoundsBox.setRect(leftCol, y, w - leftCol - 20, checkboxHeight);
         content.add(uiSoundsBox);
+        checkboxKeys.put(uiSoundsBox, "custom_audio_ui_sounds");
         y += checkboxHeight + spacing;
 
         // Mute All Toggle
@@ -127,6 +140,7 @@ public class WndAudio extends Window {
         muteAllBox.checked(SPDSettings.getBoolean("custom_audio_mute_all", false));
         muteAllBox.setRect(leftCol, y, w - leftCol - 20, checkboxHeight);
         content.add(muteAllBox);
+        checkboxKeys.put(muteAllBox, "custom_audio_mute_all");
         y += checkboxHeight + spacing;
 
         // Reset to Defaults Button (WCAG 2.1 AAA: platform-aware sizing)
@@ -141,11 +155,8 @@ public class WndAudio extends Window {
                 SPDSettings.put("custom_audio_ui_sounds", true);
                 SPDSettings.put("custom_audio_mute_all", false);
 
-                // FIX WA-1: Settings are saved when window closes
-
-                // Refresh window
-                hide();
-                com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene.show(new WndAudio());
+                // Refresh window in-place
+                refreshAllUIValues();
             }
         };
         resetBtn.setRect(leftCol, y, w - leftCol - 20, buttonHeight);
@@ -155,7 +166,20 @@ public class WndAudio extends Window {
         return y;
     }
 
-    private int addAudioSlider(Component parent, String label, String settingKey, int min, int max, int defaultValue, int x, int y, int w, final IntCallback callback) {
+    private void refreshAllUIValues() {
+        for (Map.Entry<CheckBox, String> entry : checkboxKeys.entrySet()) {
+            entry.getKey().checked(SPDSettings.getBoolean(entry.getValue(), false));
+        }
+        for (Map.Entry<OptionSlider, String> entry : sliderKeys.entrySet()) {
+            OptionSlider slider = entry.getKey();
+            String key = entry.getValue();
+            float value = SPDSettings.getFloat(key, 1.0f);
+            slider.setSelectedValue(Math.round(value * 100f));
+        }
+    }
+
+    private int addAudioSlider(Component parent, String label, String settingKey, int min, int max, int defaultValue,
+            int x, int y, int w, final IntCallback callback) {
         RenderedTextBlock labelText = PixelScene.renderTextBlock(label, 8);
         labelText.setPos(x, y);
         parent.add(labelText);
@@ -177,8 +201,9 @@ public class WndAudio extends Window {
         slider.setSelectedValue(savedIntValue);
         slider.setRect(x + 70, y, w - x - 90, sliderHeight);
         parent.add(slider);
+        sliderKeys.put(slider, settingKey);
 
-        return (int)(Math.max(labelText.bottom(), slider.bottom()) + 6);
+        return (int) (Math.max(labelText.bottom(), slider.bottom()) + 6);
     }
 
     private interface IntCallback {

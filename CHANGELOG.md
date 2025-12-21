@@ -35,3 +35,8 @@ All notable changes to Custom Pixel Dungeon 2 will be documented in this file.
 - Fixed typo in RenderedTextBlock.maxWidth() that was causing compilation errors
 - EXE and MSI installers now install a game that properly launches
   - Updated bundled Java runtime from Java 16 to Java 17 to match compilation target
+- Resolved "ItemRandomizer cannot be resolved" compilation errors in `Generator.java`
+- Added `getType()` method to `OptionSlider` class to resolve undefined method error in `WndCharacters.java`
+- Corrected method signature applicability issues in `WndPerformance.java` by providing missing `key` arguments
+- Fixed incorrect constant name `KEY_RANDOM_CONSUMABLE_EFFECTS` to `KEY_SHUFFLE_CONSUMABLE_EFFECTS` in `WndRandomizations.java`
+- Resolved Gradle build completion issues and verified successful compilation

@@ -33,8 +33,10 @@ import com.watabou.utils.Random;
  *
  * PHASE 3: Backend Integration
  *
- * Applies randomization settings from CustomRunConfig at specific game lifecycle points.
- * This class keeps RandomizationManager pure (logic only) and decouples from game systems.
+ * Applies randomization settings from CustomRunConfig at specific game
+ * lifecycle points.
+ * This class keeps RandomizationManager pure (logic only) and decouples from
+ * game systems.
  *
  * Integration Points:
  * - applyHeroRandomization() - Called from Dungeon.init() after hero created
@@ -59,7 +61,8 @@ public class RandomizationApplier {
 		}
 
 		// === PHASE 3.1.1: Random Hero Class ===
-		// WARNING: This is complex as it requires re-initializing hero abilities, talents, etc.
+		// WARNING: This is complex as it requires re-initializing hero abilities,
+		// talents, etc.
 		// For now, we'll implement via class swap after hero creation
 		if (rand.randomHeroClass) {
 			HeroClass originalClass = hero.heroClass;
@@ -88,15 +91,18 @@ public class RandomizationApplier {
 			Item randomWeapon = Generator.randomWeapon();
 			Item randomArmor = Generator.randomArmor();
 
-			if (randomWeapon != null) randomWeapon.collect();
-			if (randomArmor != null) randomArmor.collect();
+			if (randomWeapon != null)
+				randomWeapon.collect();
+			if (randomArmor != null)
+				randomArmor.collect();
 
 			// Generate 2-3 random consumables (potions and scrolls)
 			for (int i = 0; i < Random.Int(2, 4); i++) {
-				Generator.Category category = Random.Int(2) == 0 ?
-					Generator.Category.POTION : Generator.Category.SCROLL;
+				Generator.Category category = Random.Int(2) == 0 ? Generator.Category.POTION
+						: Generator.Category.SCROLL;
 				Item consumable = Generator.random(category);
-				if (consumable != null) consumable.collect();
+				if (consumable != null)
+					consumable.collect();
 			}
 		}
 
@@ -151,7 +157,7 @@ public class RandomizationApplier {
 			int strVariance = intensity + 1;
 
 			// Re-roll hero stats each floor
-			int baseStr = 10 + depth;  // Approximate scaling
+			int baseStr = 10 + depth; // Approximate scaling
 			Dungeon.hero.STR = baseStr + Random.Int(-strVariance, strVariance + 1);
 			Dungeon.hero.STR = Math.max(8, Math.min(25, Dungeon.hero.STR));
 		}
@@ -184,8 +190,8 @@ public class RandomizationApplier {
 	 */
 	public static boolean isRandomizationActive() {
 		return Dungeon.customRunConfig != null &&
-		       Dungeon.customRunConfig.isCustomRun &&
-		       Dungeon.customRunConfig.randomization != null;
+				Dungeon.customRunConfig.isCustomRun &&
+				Dungeon.customRunConfig.randomization != null;
 	}
 
 	/**
@@ -205,7 +211,8 @@ public class RandomizationApplier {
 	 * Called from Dungeon.nextLevel() to apply level-specific randomization
 	 */
 	public static void applyLevelRandomization(CustomRunConfig.RandomizationModifiers rand) {
-		if (rand == null) return;
+		if (rand == null)
+			return;
 
 		// === PHASE 3.2.1: Random Floor Themes ===
 		if (rand.randomFloorThemes) {
@@ -254,10 +261,9 @@ public class RandomizationApplier {
 
 	/**
 	 * PHASE 3.4: Consumable Effect Randomization
-	 * TODO: Implement potion/scroll effect randomization
 	 */
-	public static boolean shouldRandomizeConsumables(CustomRunConfig.RandomizationModifiers rand) {
-		return rand != null && rand.randomConsumableEffects;
+	public static boolean shouldShuffleConsumables(CustomRunConfig.RandomizationModifiers rand) {
+		return rand != null && rand.shuffleConsumableEffects;
 	}
 
 	/**
@@ -272,7 +278,8 @@ public class RandomizationApplier {
 	 * 0 = None, 1 = Rare, 2 = Common, 3 = Constant
 	 */
 	public static int getSurpriseEventFrequency(CustomRunConfig.RandomizationModifiers rand) {
-		if (rand == null) return 0;
+		if (rand == null)
+			return 0;
 		return rand.randomSurpriseEvents;
 	}
 
@@ -280,7 +287,8 @@ public class RandomizationApplier {
 	 * Get hunger rate multiplier
 	 */
 	public static float getHungerRateMultiplier(CustomRunConfig.RandomizationModifiers rand) {
-		if (rand == null || rand.randomHungerRate == 0) return 1.0f;
+		if (rand == null || rand.randomHungerRate == 0)
+			return 1.0f;
 		return rand.randomHungerRate;
 	}
 }

@@ -54,15 +54,15 @@ public class CustomRunConfig implements Bundlable {
 		public float enemyEvasionMultiplier = 1.0f;
 
 		// Spawn modifiers
-		public float spawnRateMultiplier = 1.0f;      // 0.0x to 3.0x
-		public int additionalSpawnsPerFloor = 0;      // 0 to 10
+		public float spawnRateMultiplier = 1.0f; // 0.0x to 3.0x
+		public int additionalSpawnsPerFloor = 0; // 0 to 10
 		public boolean disableRespawns = false;
 		public boolean alwaysChampions = false;
 
 		// Boss modifiers
-		public float bossHealthMultiplier = 1.0f;     // 0.1x to 20.0x
-		public float bossDamageMultiplier = 1.0f;     // 0.1x to 5.0x
-		public int additionalBossPhases = 0;          // 0 to 3
+		public float bossHealthMultiplier = 1.0f; // 0.1x to 20.0x
+		public float bossDamageMultiplier = 1.0f; // 0.1x to 5.0x
+		public int additionalBossPhases = 0; // 0 to 3
 		public boolean bossesHealOverTime = false;
 		public boolean bossRespawnsMinions = false;
 
@@ -127,30 +127,30 @@ public class CustomRunConfig implements Bundlable {
 	// === RESOURCE MODIFIERS ===
 	public static class ResourceModifiers implements Bundlable {
 		// Drop rates
-		public float itemDropRateMultiplier = 1.0f;   // 0.0x to 5.0x
-		public float equipmentDropRate = 1.0f;        // 0.0x to 3.0x
-		public float consumableDropRate = 1.0f;       // 0.0x to 3.0x
-		public float goldDropMultiplier = 1.0f;       // 0.0x to 10.0x
+		public float itemDropRateMultiplier = 1.0f; // 0.0x to 5.0x
+		public float equipmentDropRate = 1.0f; // 0.0x to 3.0x
+		public float consumableDropRate = 1.0f; // 0.0x to 3.0x
+		public float goldDropMultiplier = 1.0f; // 0.0x to 10.0x
 
 		// Upgrade economy
-		public float upgradeScrollFrequency = 1.0f;   // 0.0x to 3.0x
-		public float strengthPotionFrequency = 1.0f;  // 0.0x to 3.0x
-		public float arcaneResinFrequency = 1.0f;     // 0.0x to 2.0x
-		public int startingUpgradeScrolls = 0;        // 0 to 10
+		public float upgradeScrollFrequency = 1.0f; // 0.0x to 3.0x
+		public float strengthPotionFrequency = 1.0f; // 0.0x to 3.0x
+		public float arcaneResinFrequency = 1.0f; // 0.0x to 2.0x
+		public int startingUpgradeScrolls = 0; // 0 to 10
 
 		// Identification
 		public IdentificationMode idMode = IdentificationMode.NORMAL;
 
 		// Food/Hunger
-		public float foodDropRate = 1.0f;             // 0.0x to 5.0x
-		public float hungerRate = 1.0f;               // 0.0x to 5.0x
+		public float foodDropRate = 1.0f; // 0.0x to 5.0x
+		public float hungerRate = 1.0f; // 0.0x to 5.0x
 		public boolean starvationDamageLethal = true;
 
 		public enum IdentificationMode {
-			NORMAL,           // vanilla behavior
-			ALL_IDENTIFIED,   // everything pre-identified
-			NEVER_IDENTIFY,   // no identification possible
-			RANDOM_SHUFFLE    // IDs shuffle each floor
+			NORMAL, // vanilla behavior
+			ALL_IDENTIFIED, // everything pre-identified
+			NEVER_IDENTIFY, // no identification possible
+			RANDOM_SHUFFLE // IDs shuffle each floor
 		}
 
 		@Override
@@ -180,10 +180,10 @@ public class CustomRunConfig implements Bundlable {
 			arcaneResinFrequency = bundle.getFloat("resinFreq");
 			startingUpgradeScrolls = bundle.getInt("startUpgrades");
 			try {
-			idMode = IdentificationMode.valueOf(bundle.getString("idMode"));
-		} catch (IllegalArgumentException e) {
-			idMode = IdentificationMode.NORMAL;
-		}
+				idMode = IdentificationMode.valueOf(bundle.getString("idMode"));
+			} catch (IllegalArgumentException e) {
+				idMode = IdentificationMode.NORMAL;
+			}
 			foodDropRate = bundle.getFloat("foodDrop");
 			hungerRate = bundle.getFloat("hungerRate");
 			starvationDamageLethal = bundle.getBoolean("starvationLethal");
@@ -193,23 +193,23 @@ public class CustomRunConfig implements Bundlable {
 	// === ENVIRONMENT MODIFIERS ===
 	public static class EnvironmentModifiers implements Bundlable {
 		// Traps
-		public float trapFrequency = 1.0f;            // 0.0x to 5.0x
-		public float trapDamageMultiplier = 1.0f;     // 0.0x to 10.0x
+		public float trapFrequency = 1.0f; // 0.0x to 5.0x
+		public float trapDamageMultiplier = 1.0f; // 0.0x to 10.0x
 		public boolean trapsAlwaysVisible = false;
 		public boolean trapsNeverDisarm = false;
 		public boolean trapsRespawn = false;
 
 		// Level generation
-		public float levelSizeMultiplier = 1.0f;      // 0.5x to 2.0x
-		public float roomCountMultiplier = 1.0f;      // 0.5x to 2.0x
-		public float secretRoomFrequency = 1.0f;      // 0.0x to 3.0x
-		public float specialRoomFrequency = 1.0f;     // 0.0x to 2.0x
+		public float levelSizeMultiplier = 1.0f; // 0.5x to 2.0x
+		public float roomCountMultiplier = 1.0f; // 0.5x to 2.0x
+		public float secretRoomFrequency = 1.0f; // 0.0x to 3.0x
+		public float specialRoomFrequency = 1.0f; // 0.0x to 2.0x
 
 		// Terrain hazards
 		public boolean floorFireDamage = false;
 		public boolean chillGrass = false;
 		public boolean toxicWater = false;
-		public float hazardDamageMultiplier = 1.0f;   // 0.0x to 5.0x
+		public float hazardDamageMultiplier = 1.0f; // 0.0x to 5.0x
 
 		@Override
 		public void storeInBundle(Bundle bundle) {
@@ -249,21 +249,21 @@ public class CustomRunConfig implements Bundlable {
 	// === HERO MODIFIERS ===
 	public static class HeroModifiers implements Bundlable {
 		// Starting stats
-		public int startingLevel = 1;                 // 1 to 30
-		public int startingStrength = 10;             // 1 to 30
-		public int startingGold = 0;                  // 0 to 10000
-		public int startingHealth = -1;               // -1 = default
+		public int startingLevel = 1; // 1 to 30
+		public int startingStrength = 10; // 1 to 30
+		public int startingGold = 0; // 0 to 10000
+		public int startingHealth = -1; // -1 = default
 
 		// Stat multipliers
-		public float healthMultiplier = 1.0f;         // 0.1x to 10.0x
-		public float damageMultiplier = 1.0f;         // 0.1x to 10.0x
-		public float accuracyMultiplier = 1.0f;       // 0.1x to 5.0x
-		public float evasionMultiplier = 1.0f;        // 0.1x to 5.0x
-		public float speedMultiplier = 1.0f;          // 0.1x to 5.0x
+		public float healthMultiplier = 1.0f; // 0.1x to 10.0x
+		public float damageMultiplier = 1.0f; // 0.1x to 10.0x
+		public float accuracyMultiplier = 1.0f; // 0.1x to 5.0x
+		public float evasionMultiplier = 1.0f; // 0.1x to 5.0x
+		public float speedMultiplier = 1.0f; // 0.1x to 5.0x
 
 		// Talent/abilities
-		public float expGainMultiplier = 1.0f;        // 0.1x to 10.0x
-		public int bonusTalentPoints = 0;             // -10 to 20
+		public float expGainMultiplier = 1.0f; // 0.1x to 10.0x
+		public int bonusTalentPoints = 0; // -10 to 20
 		public boolean unlockAllSubclasses = false;
 		public boolean unlockAllArmorAbilities = false;
 
@@ -273,7 +273,7 @@ public class CustomRunConfig implements Bundlable {
 		public boolean noFallDamage = false;
 		public boolean seeAll = false;
 		public boolean noTrapDamage = false;
-		public int visionRange = 8;                   // 1 to 20
+		public int visionRange = 8; // 1 to 20
 
 		@Override
 		public void storeInBundle(Bundle bundle) {
@@ -325,21 +325,21 @@ public class CustomRunConfig implements Bundlable {
 	// === ITEM MODIFIERS ===
 	public static class ItemModifiers implements Bundlable {
 		// Quality/power
-		public float weaponDamageMultiplier = 1.0f;   // 0.1x to 5.0x
-		public float armorDefenseMultiplier = 1.0f;   // 0.1x to 5.0x
-		public float wandChargeMultiplier = 1.0f;     // 0.1x to 10.0x
-		public float ringEffectMultiplier = 1.0f;     // 0.0x to 5.0x
+		public float weaponDamageMultiplier = 1.0f; // 0.1x to 5.0x
+		public float armorDefenseMultiplier = 1.0f; // 0.1x to 5.0x
+		public float wandChargeMultiplier = 1.0f; // 0.1x to 10.0x
+		public float ringEffectMultiplier = 1.0f; // 0.0x to 5.0x
 		public float artifactChargeMultiplier = 1.0f; // 0.1x to 5.0x
 
 		// Drop quality
-		public float enchantChance = 0.0f;            // 0.0 to 1.0
-		public float curseChance = 0.0f;              // 0.0 to 1.0
-		public int minimumItemLevel = 0;              // 0 to 15
-		public int maximumItemLevel = -1;             // -1 = no cap
+		public float enchantChance = 0.0f; // 0.0 to 1.0
+		public float curseChance = 0.0f; // 0.0 to 1.0
+		public int minimumItemLevel = 0; // 0 to 15
+		public int maximumItemLevel = -1; // -1 = no cap
 
 		// Consumables
-		public float potionEffectMultiplier = 1.0f;   // 0.1x to 5.0x
-		public float scrollEffectMultiplier = 1.0f;   // 0.1x to 5.0x
+		public float potionEffectMultiplier = 1.0f; // 0.1x to 5.0x
+		public float scrollEffectMultiplier = 1.0f; // 0.1x to 5.0x
 		public boolean infiniteConsumables = false;
 		public boolean infiniteWandCharges = false;
 		public boolean infiniteArtifactCharges = false;
@@ -398,8 +398,8 @@ public class CustomRunConfig implements Bundlable {
 		public PermadeathMode permadeath = PermadeathMode.NORMAL;
 
 		// Time/turn limits
-		public int turnLimit = -1;                    // -1 = none
-		public int realTimeLimit = -1;                // seconds, -1 = none
+		public int turnLimit = -1; // -1 = none
+		public int realTimeLimit = -1; // seconds, -1 = none
 		public boolean visibleTimer = true;
 
 		// Victory conditions
@@ -408,24 +408,24 @@ public class CustomRunConfig implements Bundlable {
 
 		// Chaos/random
 		public boolean chaosMode = false;
-		public int chaosIntensity = 1;                // 1-10
-		public long randomSeed = 0;                   // 0 = truly random
+		public int chaosIntensity = 1; // 1-10
+		public long randomSeed = 0; // 0 = truly random
 
 		public enum PermadeathMode {
-			NORMAL,           // standard death
-			IRONMAN,          // no revives (ankhs disabled)
-			HARDCORE,         // ironman + no save scumming
-			ENDLESS,          // infinite revives
-			ONE_LIFE_WONDER   // 1 HP max
+			NORMAL, // standard death
+			IRONMAN, // no revives (ankhs disabled)
+			HARDCORE, // ironman + no save scumming
+			ENDLESS, // infinite revives
+			ONE_LIFE_WONDER // 1 HP max
 		}
 
 		public enum VictoryCondition {
-			NORMAL,           // defeat final boss
-			SPEED_RUN,        // complete in X turns
-			PACIFIST,         // < X kills only
-			COLLECTOR,        // collect X unique items
-			ASCENSION_ONLY,   // must complete ascension
-			BOSS_RUSH         // defeat all bosses
+			NORMAL, // defeat final boss
+			SPEED_RUN, // complete in X turns
+			PACIFIST, // < X kills only
+			COLLECTOR, // collect X unique items
+			ASCENSION_ONLY, // must complete ascension
+			BOSS_RUSH // defeat all bosses
 		}
 
 		@Override
@@ -444,18 +444,18 @@ public class CustomRunConfig implements Bundlable {
 		@Override
 		public void restoreFromBundle(Bundle bundle) {
 			try {
-			permadeath = PermadeathMode.valueOf(bundle.getString("permadeath"));
-		} catch (IllegalArgumentException e) {
-			permadeath = PermadeathMode.NORMAL;
-		}
+				permadeath = PermadeathMode.valueOf(bundle.getString("permadeath"));
+			} catch (IllegalArgumentException e) {
+				permadeath = PermadeathMode.NORMAL;
+			}
 			turnLimit = bundle.getInt("turnLimit");
 			realTimeLimit = bundle.getInt("timeLimit");
 			visibleTimer = bundle.getBoolean("visTimer");
 			try {
-			victoryMode = VictoryCondition.valueOf(bundle.getString("victoryMode"));
-		} catch (IllegalArgumentException e) {
-			victoryMode = VictoryCondition.NORMAL;
-		}
+				victoryMode = VictoryCondition.valueOf(bundle.getString("victoryMode"));
+			} catch (IllegalArgumentException e) {
+				victoryMode = VictoryCondition.NORMAL;
+			}
 			victoryParameter = bundle.getInt("victoryParam");
 			chaosMode = bundle.getBoolean("chaos");
 			chaosIntensity = bundle.getInt("chaosInt");
@@ -477,14 +477,14 @@ public class CustomRunConfig implements Bundlable {
 		public boolean randomEnemySpawns = false;
 		public boolean randomBossEncounters = false;
 		public float randomLevelSizes = 1.0f; // 0.5x - 3.0x
-		public boolean randomEnemyTypes = false;  // Legacy field, kept for compatibility
-		public boolean shuffledBosses = false;    // Legacy field, kept for compatibility
-		public boolean randomLevelTypes = false;  // Legacy field, kept for compatibility
+		public boolean randomEnemyTypes = false; // Legacy field, kept for compatibility
+		public boolean shuffledBosses = false; // Legacy field, kept for compatibility
+		public boolean randomLevelTypes = false; // Legacy field, kept for compatibility
 
 		// === ITEM/LOOT RANDOMIZATION ===
 		public boolean randomDropTables = false;
 		public boolean randomEnchantsGlyphs = false;
-		public boolean randomConsumableEffects = false;
+		public boolean shuffleConsumableEffects = false;
 		public boolean randomItemEffects = false; // Legacy field, kept for compatibility
 
 		// === POOL RANDOMIZATION ===
@@ -495,7 +495,7 @@ public class CustomRunConfig implements Bundlable {
 		// === MECHANICAL RANDOMIZATION ===
 		public boolean randomMusicTracks = false;
 		public float randomHungerRate = 0.0f; // 0.0 - 5.0
-		public int randomSurpriseEvents = 0;  // 0=None, 1=Rare, 2=Common, 3=Constant
+		public int randomSurpriseEvents = 0; // 0=None, 1=Rare, 2=Common, 3=Constant
 
 		@Override
 		public void storeInBundle(Bundle bundle) {
@@ -518,7 +518,7 @@ public class CustomRunConfig implements Bundlable {
 			// Item/Loot randomization
 			bundle.put("randDrop", randomDropTables);
 			bundle.put("randEnchant", randomEnchantsGlyphs);
-			bundle.put("randConsume", randomConsumableEffects);
+			bundle.put("shuffConsume", shuffleConsumableEffects);
 			bundle.put("randItem", randomItemEffects);
 
 			// Pool randomization
@@ -553,7 +553,7 @@ public class CustomRunConfig implements Bundlable {
 			// Item/Loot randomization
 			randomDropTables = bundle.getBoolean("randDrop");
 			randomEnchantsGlyphs = bundle.getBoolean("randEnchant");
-			randomConsumableEffects = bundle.getBoolean("randConsume");
+			shuffleConsumableEffects = bundle.getBoolean("shuffConsume");
 			randomItemEffects = bundle.getBoolean("randItem");
 
 			// Pool randomization
@@ -572,6 +572,7 @@ public class CustomRunConfig implements Bundlable {
 
 	/**
 	 * Validates config to prevent absurd/exploitable combinations.
+	 * 
 	 * @return true if config is valid, false if contradictory/exploitable
 	 */
 	public boolean validate() {
@@ -617,7 +618,7 @@ public class CustomRunConfig implements Bundlable {
 
 		// Invulnerability combined with permadeath (impossible situation)
 		if (meta.permadeath != null && meta.permadeath != MetaModifiers.PermadeathMode.NORMAL &&
-		    hero.invulnerable) {
+				hero.invulnerable) {
 			return false;
 		}
 
@@ -635,13 +636,13 @@ public class CustomRunConfig implements Bundlable {
 
 		// Massive starting bonuses + infinite hunger = no challenge
 		if (hero.startingGold > 1000 && hero.infiniteHunger &&
-		    hero.healthMultiplier > 3.0f) {
+				hero.healthMultiplier > 3.0f) {
 			return false;
 		}
 
 		// All subclasses + all abilities unlocked + bonus talents = max flexibility
 		if (hero.unlockAllSubclasses && hero.unlockAllArmorAbilities &&
-		    hero.bonusTalentPoints > 10) {
+				hero.bonusTalentPoints > 10) {
 			return false;
 		}
 

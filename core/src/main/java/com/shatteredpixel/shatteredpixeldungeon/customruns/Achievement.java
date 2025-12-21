@@ -344,7 +344,7 @@ public enum Achievement {
 				count++;
 			if (r.randomEnchantsGlyphs)
 				count++;
-			if (r.randomConsumableEffects)
+			if (r.shuffleConsumableEffects)
 				count++;
 			if (r.shuffleArtifacts)
 				count++;

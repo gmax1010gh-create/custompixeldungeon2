@@ -583,7 +583,7 @@ public class ItemRandomizer {
             active.add("Drops");
         if (rand.randomEnchantsGlyphs)
             active.add("Enchants");
-        if (rand.randomConsumableEffects)
+        if (rand.shuffleConsumableEffects)
             active.add("Consumables");
         if (rand.shuffleArtifacts)
             active.add("Artifacts");

@@ -76,7 +76,7 @@ public class RandomizerScene extends PixelScene {
 
     private CheckBox cbRandomDropTables;
     private CheckBox cbRandomEnchantsGlyphs;
-    private CheckBox cbRandomConsumableEffects;
+    private CheckBox cbShuffleConsumableEffects;
     private CheckBox cbShuffleArtifacts;
     private CheckBox cbShuffleRings;
     private CheckBox cbShuffleWeaponTypes;
@@ -408,17 +408,17 @@ public class RandomizerScene extends PixelScene {
         content.add(cbRandomEnchantsGlyphs);
         pos += checkHeight + itemGap;
 
-        cbRandomConsumableEffects = new CheckBox("Random Consumable Effects") {
+        cbShuffleConsumableEffects = new CheckBox("Shuffle Consumable Effects") {
             @Override
             protected void onClick() {
                 super.onClick();
-                config.randomization.randomConsumableEffects = checked();
+                config.randomization.shuffleConsumableEffects = checked();
                 updateChaosMeter();
             }
         };
-        cbRandomConsumableEffects.checked(rand.randomConsumableEffects);
-        cbRandomConsumableEffects.setRect(0, pos, width, checkHeight);
-        content.add(cbRandomConsumableEffects);
+        cbShuffleConsumableEffects.checked(rand.shuffleConsumableEffects);
+        cbShuffleConsumableEffects.setRect(0, pos, width, checkHeight);
+        content.add(cbShuffleConsumableEffects);
         pos += checkHeight + itemGap;
 
         cbShuffleArtifacts = new CheckBox("Shuffle Artifact Pool") {
@@ -533,7 +533,7 @@ public class RandomizerScene extends PixelScene {
         rand.randomLevelSizes = 1.0f;
         rand.randomDropTables = false;
         rand.randomEnchantsGlyphs = false;
-        rand.randomConsumableEffects = false;
+        rand.shuffleConsumableEffects = false;
         rand.shuffleArtifacts = false;
         rand.shuffleRings = false;
         rand.shuffleWeaponTypes = false;
@@ -592,7 +592,7 @@ public class RandomizerScene extends PixelScene {
                 rand.randomLevelSizes = 2.0f;
                 rand.randomDropTables = true;
                 rand.randomEnchantsGlyphs = true;
-                rand.randomConsumableEffects = true;
+                rand.shuffleConsumableEffects = true;
                 rand.shuffleArtifacts = true;
                 rand.shuffleRings = true;
                 rand.shuffleWeaponTypes = true;
@@ -632,7 +632,7 @@ public class RandomizerScene extends PixelScene {
             enabledOptions++;
         if (rand.randomEnchantsGlyphs)
             enabledOptions++;
-        if (rand.randomConsumableEffects)
+        if (rand.shuffleConsumableEffects)
             enabledOptions++;
         if (rand.shuffleArtifacts)
             enabledOptions++;

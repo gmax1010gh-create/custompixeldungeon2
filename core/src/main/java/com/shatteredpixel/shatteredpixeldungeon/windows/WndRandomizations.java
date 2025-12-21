@@ -56,11 +56,14 @@ import com.watabou.utils.Random;
  * - Bug #5: Window dimensions (width vs windowWidth inconsistency)
  *
  * PHASE 5 IMPROVEMENTS APPLIED:
- * - Improvement #1: Colorblind-safe chaos indicator with text labels [MILD/MODERATE/WILD/MAXIMUM]
- * - Improvement #2: Slider value display with categorical labels (Low/Medium/High, None/Rare/Common/Constant)
+ * - Improvement #1: Colorblind-safe chaos indicator with text labels
+ * [MILD/MODERATE/WILD/MAXIMUM]
+ * - Improvement #2: Slider value display with categorical labels
+ * (Low/Medium/High, None/Rare/Common/Constant)
  * - Improvement #3: Score multiplier preview display with color coding
  * - Improvement #4: Tooltip implementation (verified from Phase 1)
- * - Improvement #5: Seed management UI (display, copy button, conditional visibility)
+ * - Improvement #5: Seed management UI (display, copy button, conditional
+ * visibility)
  *
  * PHASE 2.5 INTEGRATION:
  * - Refactored to use CustomRunConfig instead of SPDSettings
@@ -72,7 +75,8 @@ public class WndRandomizations extends Window {
 	// CustomRunConfig instance (PHASE 2.5: Primary data source)
 	private CustomRunConfig config;
 
-	// Settings keys (PHASE 2.5: Kept for backward compatibility with SPDSettings fallback)
+	// Settings keys (PHASE 2.5: Kept for backward compatibility with SPDSettings
+	// fallback)
 	private static final String KEY_PREFIX = "custom_random_";
 
 	// Hero Randomization
@@ -80,7 +84,9 @@ public class WndRandomizations extends Window {
 	private static final String KEY_RANDOM_STARTING_GEAR = KEY_PREFIX + "starting_gear";
 	private static final String KEY_RANDOM_TALENT_TREE = KEY_PREFIX + "talent_tree";
 	private static final String KEY_RANDOM_HERO_STATS = KEY_PREFIX + "hero_stats";
-	private static final String KEY_RANDOM_HERO_STATS_INTENSITY = KEY_PREFIX + "hero_stats_intensity"; // 0=Low, 1=Medium, 2=High
+	private static final String KEY_RANDOM_HERO_STATS_INTENSITY = KEY_PREFIX + "hero_stats_intensity"; // 0=Low,
+																										// 1=Medium,
+																										// 2=High
 
 	// Dungeon Randomization
 	private static final String KEY_RANDOM_FLOOR_THEMES = KEY_PREFIX + "floor_themes";
@@ -91,7 +97,7 @@ public class WndRandomizations extends Window {
 	// Item Randomization
 	private static final String KEY_RANDOM_DROP_TABLES = KEY_PREFIX + "drop_tables";
 	private static final String KEY_RANDOM_ENCHANTS_GLYPHS = KEY_PREFIX + "enchants_glyphs";
-	private static final String KEY_RANDOM_CONSUMABLE_EFFECTS = KEY_PREFIX + "consumable_effects";
+	private static final String KEY_SHUFFLE_CONSUMABLE_EFFECTS = KEY_PREFIX + "consumable_effects";
 	private static final String KEY_SHUFFLE_ARTIFACTS = KEY_PREFIX + "shuffle_artifacts";
 	private static final String KEY_SHUFFLE_RINGS = KEY_PREFIX + "shuffle_rings";
 	private static final String KEY_SHUFFLE_WEAPON_TYPES = KEY_PREFIX + "shuffle_weapon_types";
@@ -99,9 +105,14 @@ public class WndRandomizations extends Window {
 	// Mechanical Randomization
 	private static final String KEY_RANDOM_MUSIC_TRACKS = KEY_PREFIX + "music_tracks";
 	private static final String KEY_RANDOM_HUNGER_RATE = KEY_PREFIX + "hunger_rate"; // variance 0.0 - 5.0
-	private static final String KEY_RANDOM_SURPRISE_EVENTS = KEY_PREFIX + "surprise_events"; // 0=None, 1=Rare, 2=Common, 3=Constant
+	private static final String KEY_RANDOM_SURPRISE_EVENTS = KEY_PREFIX + "surprise_events"; // 0=None, 1=Rare,
+																								// 2=Common, 3=Constant
 	private static final String KEY_LOCK_SEED = KEY_PREFIX + "lock_seed";
 	private static final String KEY_CHAOS_SEED = KEY_PREFIX + "chaos_seed"; // PHASE 5: Store locked seed
+
+	// Store components for refresh
+	private java.util.Map<CheckBox, String> checkboxKeys = new java.util.LinkedHashMap<>();
+	private java.util.Map<OptionSlider, String> sliderKeys = new java.util.LinkedHashMap<>();
 
 	private ScrollPane sp;
 	private Component content;
@@ -114,10 +125,10 @@ public class WndRandomizations extends Window {
 	private int windowHeight;
 
 	// PHASE 5: WCAG AAA color constants (verified 7:1+ contrast ratio)
-	private static final int COLOR_MILD = 0x00FF00;      // Green (unchanged, good contrast)
-	private static final int COLOR_MODERATE = 0xFFFF00;  // Yellow (unchanged, good contrast)
-	private static final int COLOR_WILD = 0xFFA500;      // Orange (unchanged, good contrast)
-	private static final int COLOR_MAXIMUM = 0xFF4444;   // Red (changed from 0xFF0000 for WCAG AAA compliance)
+	private static final int COLOR_MILD = 0x00FF00; // Green (unchanged, good contrast)
+	private static final int COLOR_MODERATE = 0xFFFF00; // Yellow (unchanged, good contrast)
+	private static final int COLOR_WILD = 0xFFA500; // Orange (unchanged, good contrast)
+	private static final int COLOR_MAXIMUM = 0xFF4444; // Red (changed from 0xFF0000 for WCAG AAA compliance)
 
 	// FIX #1: Default fallback dimensions if both cameras are null
 	// These match typical mobile portrait mode (Shattered PD's base resolution)
@@ -159,8 +170,8 @@ public class WndRandomizations extends Window {
 		}
 		// If cam is still null, availW/availH remain at fallback values
 
-		windowWidth = (int)(availW * 0.95f);
-		windowHeight = (int)(availH * 0.88f);
+		windowWidth = (int) (availW * 0.95f);
+		windowHeight = (int) (availH * 0.88f);
 		resize(windowWidth, windowHeight);
 
 		content = new Component();
@@ -190,25 +201,24 @@ public class WndRandomizations extends Window {
 		pos = addSectionTitle(content, "Hero Randomization", pos, windowWidth);
 
 		pos = addCheckbox(content, "Random Starting Class", KEY_RANDOM_HERO_CLASS,
-			false, pos, windowWidth, "Hero class randomized each run");
+				false, pos, windowWidth, "Hero class randomized each run");
 
 		pos = addCheckbox(content, "Random Starting Equipment", KEY_RANDOM_STARTING_GEAR,
-			false, pos, windowWidth, "Starting gear randomized from any tier");
+				false, pos, windowWidth, "Starting gear randomized from any tier");
 
 		pos = addCheckbox(content, "Random Talent Tree", KEY_RANDOM_TALENT_TREE,
-			false, pos, windowWidth, "Talent tree shuffled each run");
+				false, pos, windowWidth, "Talent tree shuffled each run");
 
 		pos = addCheckbox(content, "Random Hero Stats Per Floor", KEY_RANDOM_HERO_STATS,
-			false, pos, windowWidth, "Base stats reroll each floor");
+				false, pos, windowWidth, "Base stats reroll each floor");
 
 		// Intensity slider for hero stats
 		OptionSlider intensitySlider = new OptionSlider(
-			"Stats Intensity",
-			"Low",
-			"High",
-			0,
-			2
-		) {
+				"Stats Intensity",
+				"Low",
+				"High",
+				0,
+				2) {
 			@Override
 			protected void onChange() {
 				// PHASE 2.5: Use helper method for config/SPDSettings abstraction
@@ -220,35 +230,36 @@ public class WndRandomizations extends Window {
 		intensitySlider.setSelectedValue(getInt(KEY_RANDOM_HERO_STATS_INTENSITY, 1));
 		// WCAG 2.1 AAA: Platform-aware slider sizing
 		int sliderHeight = AccessibilityConstants.getSliderHeight();
-		intensitySlider.setRect(0, pos, windowWidth - 4, sliderHeight);
 		content.add(intensitySlider);
+		sliderKeys.put(intensitySlider, KEY_RANDOM_HERO_STATS_INTENSITY);
 		pos = intensitySlider.bottom() + 3;
 
 		// === SECTION 2: Dungeon Randomization ===
 		// === FIX #5: WINDOW DIMENSIONS INCONSISTENCY ===
-		// BEFORE: pos = addSectionTitle(content, "Dungeon Randomization", pos, width); (line 152)
-		// PROBLEM: 'width' is Component's width (uninitialized), should be 'windowWidth'
+		// BEFORE: pos = addSectionTitle(content, "Dungeon Randomization", pos, width);
+		// (line 152)
+		// PROBLEM: 'width' is Component's width (uninitialized), should be
+		// 'windowWidth'
 		// AFTER: Use windowWidth consistently throughout
 		// WHY: Ensures section titles span the full window width correctly
 		pos = addSectionTitle(content, "Dungeon Randomization", pos, windowWidth);
 
 		pos = addCheckbox(content, "Random Floor Themes", KEY_RANDOM_FLOOR_THEMES,
-			false, pos, windowWidth, "Visual themes shuffle (cosmetic)");
+				false, pos, windowWidth, "Visual themes shuffle (cosmetic)");
 
 		pos = addCheckbox(content, "Random Enemy Spawns", KEY_RANDOM_ENEMY_SPAWNS,
-			false, pos, windowWidth, "Any enemy can spawn on any floor");
+				false, pos, windowWidth, "Any enemy can spawn on any floor");
 
 		pos = addCheckbox(content, "Random Boss Encounters", KEY_RANDOM_BOSS_ENCOUNTERS,
-			false, pos, windowWidth, "Bosses appear on random floors");
+				false, pos, windowWidth, "Bosses appear on random floors");
 
 		// Level size multiplier
 		OptionSlider levelSizeSlider = new OptionSlider(
-			"Level Size Range",
-			"0.5x",
-			"3.0x",
-			5,
-			30
-		) {
+				"Level Size Range",
+				"0.5x",
+				"3.0x",
+				5,
+				30) {
 			@Override
 			protected void onChange() {
 				float value = getSelectedValue() / 10f;
@@ -258,47 +269,47 @@ public class WndRandomizations extends Window {
 			}
 		};
 		// PHASE 2.5: Use helper method for config/SPDSettings abstraction
-		levelSizeSlider.setSelectedValue((int)(getFloat(KEY_RANDOM_LEVEL_SIZES, 1.0f) * 10));
+		levelSizeSlider.setSelectedValue((int) (getFloat(KEY_RANDOM_LEVEL_SIZES, 1.0f) * 10));
 		// WCAG 2.1 AAA: Platform-aware slider sizing
 		levelSizeSlider.setRect(0, pos, windowWidth - 4, sliderHeight);
 		content.add(levelSizeSlider);
+		sliderKeys.put(levelSizeSlider, KEY_RANDOM_LEVEL_SIZES);
 		pos = levelSizeSlider.bottom() + 3;
 
 		// === SECTION 3: Item Randomization ===
 		pos = addSectionTitle(content, "Item Randomization", pos, windowWidth);
 
 		pos = addCheckbox(content, "Random Drop Tables", KEY_RANDOM_DROP_TABLES,
-			false, pos, windowWidth, "Items drop from randomized pools");
+				false, pos, windowWidth, "Items drop from randomized pools");
 
 		pos = addCheckbox(content, "Random Enchants/Glyphs", KEY_RANDOM_ENCHANTS_GLYPHS,
-			false, pos, windowWidth, "Enchantments reroll each floor");
+				false, pos, windowWidth, "Enchantments reroll each floor");
 
-		pos = addCheckbox(content, "Random Consumable Effects", KEY_RANDOM_CONSUMABLE_EFFECTS,
-			false, pos, windowWidth, "Potion/scroll effects randomized");
+		pos = addCheckbox(content, "Shuffle Consumable Effects", KEY_SHUFFLE_CONSUMABLE_EFFECTS,
+				false, pos, windowWidth, "Potion/scroll effects shuffled");
 
 		pos = addCheckbox(content, "Shuffle Artifact Pool", KEY_SHUFFLE_ARTIFACTS,
-			false, pos, windowWidth, "Artifacts appear in different locations");
+				false, pos, windowWidth, "Artifacts appear in different locations");
 
 		pos = addCheckbox(content, "Shuffle Ring Pool", KEY_SHUFFLE_RINGS,
-			false, pos, windowWidth, "Rings appear in different locations");
+				false, pos, windowWidth, "Rings appear in different locations");
 
 		pos = addCheckbox(content, "Shuffle Weapon Types", KEY_SHUFFLE_WEAPON_TYPES,
-			false, pos, windowWidth, "Weapon types randomized across tiers");
+				false, pos, windowWidth, "Weapon types randomized across tiers");
 
 		// === SECTION 4: Mechanical Randomization ===
 		pos = addSectionTitle(content, "Mechanical Randomization", pos, windowWidth);
 
 		pos = addCheckbox(content, "Random Music Tracks", KEY_RANDOM_MUSIC_TRACKS,
-			false, pos, windowWidth, "Music tracks randomized (cosmetic)");
+				false, pos, windowWidth, "Music tracks randomized (cosmetic)");
 
 		// Hunger rate variance
 		OptionSlider hungerSlider = new OptionSlider(
-			"Hunger Rate Variance",
-			"0.0x",
-			"5.0x",
-			0,
-			50
-		) {
+				"Hunger Rate Variance",
+				"0.0x",
+				"5.0x",
+				0,
+				50) {
 			@Override
 			protected void onChange() {
 				float value = getSelectedValue() / 10f;
@@ -308,20 +319,20 @@ public class WndRandomizations extends Window {
 			}
 		};
 		// PHASE 2.5: Use helper method for config/SPDSettings abstraction
-		hungerSlider.setSelectedValue((int)(getFloat(KEY_RANDOM_HUNGER_RATE, 0.0f) * 10));
+		hungerSlider.setSelectedValue((int) (getFloat(KEY_RANDOM_HUNGER_RATE, 0.0f) * 10));
 		// WCAG 2.1 AAA: Platform-aware slider sizing
 		hungerSlider.setRect(0, pos, windowWidth - 4, sliderHeight);
 		content.add(hungerSlider);
+		sliderKeys.put(hungerSlider, KEY_RANDOM_HUNGER_RATE);
 		pos = hungerSlider.bottom() + 1;
 
 		// Surprise events frequency
 		OptionSlider eventsSlider = new OptionSlider(
-			"Surprise Events",
-			"None",
-			"Constant",
-			0,
-			3
-		) {
+				"Surprise Events",
+				"None",
+				"Constant",
+				0,
+				3) {
 			@Override
 			protected void onChange() {
 				// PHASE 2.5: Use helper method for config/SPDSettings abstraction
@@ -334,10 +345,11 @@ public class WndRandomizations extends Window {
 		// WCAG 2.1 AAA: Platform-aware slider sizing
 		eventsSlider.setRect(0, pos, windowWidth - 4, sliderHeight);
 		content.add(eventsSlider);
+		sliderKeys.put(eventsSlider, KEY_RANDOM_SURPRISE_EVENTS);
 		pos = eventsSlider.bottom() + 3;
 
 		pos = addCheckbox(content, "Lock Seed", KEY_LOCK_SEED,
-			false, pos, windowWidth, "Use same seed for reproducible chaos");
+				false, pos, windowWidth, "Use same seed for reproducible chaos");
 
 		pos += 4;
 
@@ -390,11 +402,12 @@ public class WndRandomizations extends Window {
 	// === FIX #4: TOOLTIP DEAD CODE ===
 	// BEFORE: Tooltip string parameter passed but never used (lines 294-310)
 	// PROBLEM: 18 tooltip strings defined but CheckBox has no tooltip mechanism
-	// AFTER: Implement tooltip attachment using Button's built-in hoverText() override
+	// AFTER: Implement tooltip attachment using Button's built-in hoverText()
+	// override
 	// WHY: CheckBox extends RedButton extends StyledButton extends Button,
-	//      which has built-in tooltip support via onHoverStart/onHoverEnd
+	// which has built-in tooltip support via onHoverStart/onHoverEnd
 	private float addCheckbox(Component parent, String label, String key, boolean defaultValue,
-	                          float pos, int width, final String tooltip) {
+			float pos, int width, final String tooltip) {
 		CheckBox cb = new CheckBox(label) {
 			@Override
 			protected void onClick() {
@@ -405,7 +418,8 @@ public class WndRandomizations extends Window {
 			}
 
 			// Override hoverText() to enable tooltip on hover
-			// Button.java automatically creates Tooltip component when this returns non-null
+			// Button.java automatically creates Tooltip component when this returns
+			// non-null
 			@Override
 			protected String hoverText() {
 				// Return the tooltip string if provided, otherwise no tooltip
@@ -418,18 +432,21 @@ public class WndRandomizations extends Window {
 		int checkboxHeight = AccessibilityConstants.getCheckBoxHeight();
 		cb.setRect(0, pos, windowWidth - 4, checkboxHeight);
 		parent.add(cb);
+		checkboxKeys.put(cb, key);
 		return cb.bottom() + 1;
 	}
 
 	// === FIX #3: MEMORY LEAK ===
-	// BEFORE: Each preset button click called GameScene.show(new WndRandomizations()) (lines 320-321)
+	// BEFORE: Each preset button click called GameScene.show(new
+	// WndRandomizations()) (lines 320-321)
 	// PROBLEM: Creates entire new window instead of updating existing one
-	//          - Memory leak: old window not properly disposed
-	//          - Performance: unnecessary full window recreation
-	//          - UX: jarring visual flicker
+	// - Memory leak: old window not properly disposed
+	// - Performance: unnecessary full window recreation
+	// - UX: jarring visual flicker
 	// AFTER: Update chaos level in-place without recreating window
 	// WHY: Only the chaos meter needs updating, not the entire UI
-	//      Settings are already persisted to SPDSettings, checkboxes/sliders read from there
+	// Settings are already persisted to SPDSettings, checkboxes/sliders read from
+	// there
 	private float addPresetButton(Component parent, String label, float pos, int width, Runnable action) {
 		int buttonHeight = AccessibilityConstants.getButtonHeight();
 		int buttonTextSize = AccessibilityConstants.getButtonTextSize();
@@ -440,9 +457,11 @@ public class WndRandomizations extends Window {
 				// FIX #3: Update chaos level in-place instead of recreating window
 				// This is sufficient because:
 				// 1. Preset methods already update SPDSettings
-				// 2. Checkboxes/sliders read current values from SPDSettings on next interaction
+				// 2. Checkboxes/sliders read current values from SPDSettings on next
+				// interaction
 				// 3. Only the chaos indicator needs immediate visual update
 				updateChaosLevel();
+				refreshAllUIValues();
 			}
 		};
 		btn.setRect((windowWidth - (windowWidth - 8)) / 2, pos, windowWidth - 8, buttonHeight);
@@ -460,19 +479,19 @@ public class WndRandomizations extends Window {
 
 		if (chaosPercent <= 20) {
 			label = "MILD";
-			color = 0x00FF00;  // Green (WCAG AAA compliant)
+			color = 0x00FF00; // Green (WCAG AAA compliant)
 		} else if (chaosPercent <= 40) {
 			label = "MODERATE";
-			color = 0xFFFF00;  // Yellow (WCAG AAA compliant)
+			color = 0xFFFF00; // Yellow (WCAG AAA compliant)
 		} else if (chaosPercent <= 60) {
 			label = "WILD";
-			color = 0xFFA500;  // Orange (WCAG AAA compliant)
+			color = 0xFFA500; // Orange (WCAG AAA compliant)
 		} else if (chaosPercent <= 85) {
 			label = "EXTREME";
-			color = 0xFF4444;  // Red-adjusted for WCAG AAA compliance
+			color = 0xFF4444; // Red-adjusted for WCAG AAA compliance
 		} else {
 			label = "MAXIMUM";
-			color = 0x8B0000;  // Dark Red for highest level
+			color = 0x8B0000; // Dark Red for highest level
 		}
 
 		// Format with text label for colorblind accessibility + color redundancy
@@ -488,29 +507,49 @@ public class WndRandomizations extends Window {
 
 		// Color score multiplier based on magnitude (green for low, red for high)
 		if (scoreMultiplier <= 1.5f) {
-			scoreMultiplierDisplay.hardlight(0x00FF00);  // Green
+			scoreMultiplierDisplay.hardlight(0x00FF00); // Green
 		} else if (scoreMultiplier <= 3.0f) {
-			scoreMultiplierDisplay.hardlight(0xFFFF00);  // Yellow
+			scoreMultiplierDisplay.hardlight(0xFFFF00); // Yellow
 		} else if (scoreMultiplier <= 6.0f) {
-			scoreMultiplierDisplay.hardlight(0xFFA500);  // Orange
+			scoreMultiplierDisplay.hardlight(0xFFA500); // Orange
 		} else {
-			scoreMultiplierDisplay.hardlight(0xFF4444);  // Red
+			scoreMultiplierDisplay.hardlight(0xFF4444); // Red
 		}
 
-		// Re-center after text change
 		chaosIndicator.setPos((windowWidth - chaosIndicator.width()) / 2, chaosIndicator.top());
 		scoreMultiplierDisplay.setPos((windowWidth - scoreMultiplierDisplay.width()) / 2, scoreMultiplierDisplay.top());
 	}
 
+	private void refreshAllUIValues() {
+		for (java.util.Map.Entry<CheckBox, String> entry : checkboxKeys.entrySet()) {
+			entry.getKey().checked(getBoolean(entry.getValue(), false));
+		}
+		for (java.util.Map.Entry<OptionSlider, String> entry : sliderKeys.entrySet()) {
+			OptionSlider slider = entry.getKey();
+			String key = entry.getValue();
+			if (key.equals(KEY_RANDOM_HERO_STATS_INTENSITY) || key.equals(KEY_RANDOM_SURPRISE_EVENTS)) {
+				slider.setSelectedValue(getInt(key, 0));
+			} else if (key.equals(KEY_RANDOM_LEVEL_SIZES) || key.equals(KEY_RANDOM_HUNGER_RATE)) {
+				slider.setSelectedValue((int) (getFloat(key, 1.0f) * 10));
+			}
+		}
+	}
+
 	/**
-	 * Calculates chaos level percentage using rebalanced integer-based weighting system.
-	 * PHASE 4: Uses 37 total chaos points distributed across 16 randomization features.
+	 * Calculates chaos level percentage using rebalanced integer-based weighting
+	 * system.
+	 * PHASE 4: Uses 37 total chaos points distributed across 16 randomization
+	 * features.
 	 *
 	 * New Point Values (from CHAOS_BALANCE_DESIGN_DOCUMENT.md):
-	 * - Hero: Random Class (2), Gear (2), Talent (2), Stats Low (3), Med (4), High (5) = max 11
-	 * - Dungeon: Themes (1), Enemy Types (4), Bosses (3), Level Size 0-3pts = max 11
-	 * - Items: Drop Tables (2), Enchants (1), Consumables (5), Artifacts (1), Rings (1), Weapons (2) = max 12
-	 * - Mechanical: Music (0.5), Hunger (1-3), Surprise (0-3) = max 6.5 → rounds to 6
+	 * - Hero: Random Class (2), Gear (2), Talent (2), Stats Low (3), Med (4), High
+	 * (5) = max 11
+	 * - Dungeon: Themes (1), Enemy Types (4), Bosses (3), Level Size 0-3pts = max
+	 * 11
+	 * - Items: Drop Tables (2), Enchants (1), Consumables (5), Artifacts (1), Rings
+	 * (1), Weapons (2) = max 12
+	 * - Mechanical: Music (0.5), Hunger (1-3), Surprise (0-3) = max 6.5 → rounds to
+	 * 6
 	 * - TOTAL MAX: 37 points
 	 *
 	 * @return Chaos percentage (0-100)
@@ -562,7 +601,7 @@ public class WndRandomizations extends Window {
 		if (getBoolean(KEY_RANDOM_ENCHANTS_GLYPHS, false)) {
 			totalPoints += 1;
 		}
-		if (getBoolean(KEY_RANDOM_CONSUMABLE_EFFECTS, false)) {
+		if (getBoolean(KEY_SHUFFLE_CONSUMABLE_EFFECTS, false)) {
 			totalPoints += 5; // KEY CHANGE: Highest weight (instant death potential)
 		}
 		if (getBoolean(KEY_SHUFFLE_ARTIFACTS, false)) {
@@ -592,7 +631,7 @@ public class WndRandomizations extends Window {
 
 		// Surprise events: mapped values (0=None, 1=Rare, 2=Common, 3=Constant)
 		int surpriseEvents = getInt(KEY_RANDOM_SURPRISE_EVENTS, 0);
-		totalPoints += surpriseEvents;  // 0-3 points
+		totalPoints += surpriseEvents; // 0-3 points
 
 		// Fixed max points: 37 total (from design document)
 		// Hero: 2+2+2+5 = 11 (max with intensity=2)
@@ -603,7 +642,8 @@ public class WndRandomizations extends Window {
 		int maxPoints = 37;
 
 		// Calculate percentage
-		if (maxPoints <= 0) return 0;
+		if (maxPoints <= 0)
+			return 0;
 		int percentage = (totalPoints * 100) / maxPoints;
 
 		// Clamp to 0-100 range
@@ -674,7 +714,7 @@ public class WndRandomizations extends Window {
 		if (getBoolean(KEY_RANDOM_ENCHANTS_GLYPHS, false)) {
 			mult *= 1.05f;
 		}
-		if (getBoolean(KEY_RANDOM_CONSUMABLE_EFFECTS, false)) {
+		if (getBoolean(KEY_SHUFFLE_CONSUMABLE_EFFECTS, false)) {
 			mult *= 1.60f; // HIGHEST MULTIPLIER - Most dangerous
 		}
 		if (getBoolean(KEY_SHUFFLE_ARTIFACTS, false)) {
@@ -723,11 +763,11 @@ public class WndRandomizations extends Window {
 	 */
 	private void applyMildChaos() {
 		resetAll();
-		putBoolean(KEY_RANDOM_HERO_CLASS, true);           // 2pt
-		putBoolean(KEY_RANDOM_STARTING_GEAR, true);        // 2pt
-		putBoolean(KEY_RANDOM_FLOOR_THEMES, true);         // 1pt
-		putBoolean(KEY_SHUFFLE_ARTIFACTS, true);           // 1pt
-		putBoolean(KEY_RANDOM_ENCHANTS_GLYPHS, true);      // 1pt
+		putBoolean(KEY_RANDOM_HERO_CLASS, true); // 2pt
+		putBoolean(KEY_RANDOM_STARTING_GEAR, true); // 2pt
+		putBoolean(KEY_RANDOM_FLOOR_THEMES, true); // 1pt
+		putBoolean(KEY_SHUFFLE_ARTIFACTS, true); // 1pt
+		putBoolean(KEY_RANDOM_ENCHANTS_GLYPHS, true); // 1pt
 		// Total: 7 points (19%)
 	}
 
@@ -736,19 +776,20 @@ public class WndRandomizations extends Window {
 	 * PHASE 4: Balanced for 35-45% win rate
 	 * Score Multiplier: ~2.12x
 	 *
-	 * Enabled: Hero Class, Starting Gear, Talent Tree, Floor Themes, Boss Encounters, Drop Tables, Enchants, Artifacts
+	 * Enabled: Hero Class, Starting Gear, Talent Tree, Floor Themes, Boss
+	 * Encounters, Drop Tables, Enchants, Artifacts
 	 * Total Points: 2+2+2+1+3+2+1+1 = 14
 	 */
 	private void applyModerateChaos() {
 		resetAll();
-		putBoolean(KEY_RANDOM_HERO_CLASS, true);           // 2pt
-		putBoolean(KEY_RANDOM_STARTING_GEAR, true);        // 2pt
-		putBoolean(KEY_RANDOM_TALENT_TREE, true);          // 2pt
-		putBoolean(KEY_RANDOM_FLOOR_THEMES, true);         // 1pt
-		putBoolean(KEY_RANDOM_BOSS_ENCOUNTERS, true);      // 3pt
-		putBoolean(KEY_RANDOM_DROP_TABLES, true);          // 2pt
-		putBoolean(KEY_RANDOM_ENCHANTS_GLYPHS, true);      // 1pt
-		putBoolean(KEY_SHUFFLE_ARTIFACTS, true);           // 1pt
+		putBoolean(KEY_RANDOM_HERO_CLASS, true); // 2pt
+		putBoolean(KEY_RANDOM_STARTING_GEAR, true); // 2pt
+		putBoolean(KEY_RANDOM_TALENT_TREE, true); // 2pt
+		putBoolean(KEY_RANDOM_FLOOR_THEMES, true); // 1pt
+		putBoolean(KEY_RANDOM_BOSS_ENCOUNTERS, true); // 3pt
+		putBoolean(KEY_RANDOM_DROP_TABLES, true); // 2pt
+		putBoolean(KEY_RANDOM_ENCHANTS_GLYPHS, true); // 1pt
+		putBoolean(KEY_SHUFFLE_ARTIFACTS, true); // 1pt
 		// Total: 14 points (38%)
 	}
 
@@ -757,26 +798,28 @@ public class WndRandomizations extends Window {
 	 * PHASE 4: Balanced for 15-25% win rate
 	 * Score Multiplier: ~3.21x
 	 *
-	 * Includes Moderate + Enemy Types, Weapon Shuffle, Hero Stats High, Surprise Events, Hunger Variance
-	 * Total Points: 2+2+2+1+4+3+2+1+1+2+2+1 = 23 (adjusted to 21 for better balance)
+	 * Includes Moderate + Enemy Types, Weapon Shuffle, Hero Stats High, Surprise
+	 * Events, Hunger Variance
+	 * Total Points: 2+2+2+1+4+3+2+1+1+2+2+1 = 23 (adjusted to 21 for better
+	 * balance)
 	 */
 	private void applyWildChaos() {
 		resetAll();
 		// Moderate base
-		putBoolean(KEY_RANDOM_HERO_CLASS, true);           // 2pt
-		putBoolean(KEY_RANDOM_STARTING_GEAR, true);        // 2pt
-		putBoolean(KEY_RANDOM_TALENT_TREE, true);          // 2pt
-		putBoolean(KEY_RANDOM_FLOOR_THEMES, true);         // 1pt
-		putBoolean(KEY_RANDOM_BOSS_ENCOUNTERS, true);      // 3pt
-		putBoolean(KEY_RANDOM_DROP_TABLES, true);          // 2pt
-		putBoolean(KEY_RANDOM_ENCHANTS_GLYPHS, true);      // 1pt
-		putBoolean(KEY_SHUFFLE_ARTIFACTS, true);           // 1pt
+		putBoolean(KEY_RANDOM_HERO_CLASS, true); // 2pt
+		putBoolean(KEY_RANDOM_STARTING_GEAR, true); // 2pt
+		putBoolean(KEY_RANDOM_TALENT_TREE, true); // 2pt
+		putBoolean(KEY_RANDOM_FLOOR_THEMES, true); // 1pt
+		putBoolean(KEY_RANDOM_BOSS_ENCOUNTERS, true); // 3pt
+		putBoolean(KEY_RANDOM_DROP_TABLES, true); // 2pt
+		putBoolean(KEY_RANDOM_ENCHANTS_GLYPHS, true); // 1pt
+		putBoolean(KEY_SHUFFLE_ARTIFACTS, true); // 1pt
 
 		// Wild additions
-		putBoolean(KEY_RANDOM_HERO_STATS, true);           // 5pt (high intensity)
-		putInt(KEY_RANDOM_HERO_STATS_INTENSITY, 2);        // High = 5pt total
-		putInt(KEY_RANDOM_SURPRISE_EVENTS, 2);             // 2pt
-		putFloat(KEY_RANDOM_HUNGER_RATE, 1.0f);            // 1pt
+		putBoolean(KEY_RANDOM_HERO_STATS, true); // 5pt (high intensity)
+		putInt(KEY_RANDOM_HERO_STATS_INTENSITY, 2); // High = 5pt total
+		putInt(KEY_RANDOM_SURPRISE_EVENTS, 2); // 2pt
+		putFloat(KEY_RANDOM_HUNGER_RATE, 1.0f); // 1pt
 		// Total: ~21 points (57%)
 	}
 
@@ -788,26 +831,26 @@ public class WndRandomizations extends Window {
 	 * Includes Wild + Random Enemy Types, Large Level Sizes, Random Consumables
 	 * Total Points: 31
 	 */
-	private void applyMaximumChaos() {  // Note: This is actually "Extreme" in design
+	private void applyMaximumChaos() { // Note: This is actually "Extreme" in design
 		resetAll();
 		// Wild base
-		putBoolean(KEY_RANDOM_HERO_CLASS, true);           // 2pt
-		putBoolean(KEY_RANDOM_STARTING_GEAR, true);        // 2pt
-		putBoolean(KEY_RANDOM_TALENT_TREE, true);          // 2pt
-		putBoolean(KEY_RANDOM_FLOOR_THEMES, true);         // 1pt
-		putBoolean(KEY_RANDOM_BOSS_ENCOUNTERS, true);      // 3pt
-		putBoolean(KEY_RANDOM_DROP_TABLES, true);          // 2pt
-		putBoolean(KEY_RANDOM_ENCHANTS_GLYPHS, true);      // 1pt
-		putBoolean(KEY_SHUFFLE_ARTIFACTS, true);           // 1pt
-		putInt(KEY_RANDOM_SURPRISE_EVENTS, 2);             // 2pt
-		putFloat(KEY_RANDOM_HUNGER_RATE, 1.0f);            // 1pt
+		putBoolean(KEY_RANDOM_HERO_CLASS, true); // 2pt
+		putBoolean(KEY_RANDOM_STARTING_GEAR, true); // 2pt
+		putBoolean(KEY_RANDOM_TALENT_TREE, true); // 2pt
+		putBoolean(KEY_RANDOM_FLOOR_THEMES, true); // 1pt
+		putBoolean(KEY_RANDOM_BOSS_ENCOUNTERS, true); // 3pt
+		putBoolean(KEY_RANDOM_DROP_TABLES, true); // 2pt
+		putBoolean(KEY_RANDOM_ENCHANTS_GLYPHS, true); // 1pt
+		putBoolean(KEY_SHUFFLE_ARTIFACTS, true); // 1pt
+		putInt(KEY_RANDOM_SURPRISE_EVENTS, 2); // 2pt
+		putFloat(KEY_RANDOM_HUNGER_RATE, 1.0f); // 1pt
 
 		// Extreme additions
-		putBoolean(KEY_RANDOM_HERO_STATS, true);           // 5pt (high intensity)
-		putInt(KEY_RANDOM_HERO_STATS_INTENSITY, 2);        // High = 5pt
-		putBoolean(KEY_RANDOM_ENEMY_SPAWNS, true);         // 4pt
-		putFloat(KEY_RANDOM_LEVEL_SIZES, 2.0f);            // 2pt (1.6x-2.6x range)
-		putBoolean(KEY_RANDOM_CONSUMABLE_EFFECTS, true);   // 5pt - EXTREME
+		putBoolean(KEY_RANDOM_HERO_STATS, true); // 5pt (high intensity)
+		putInt(KEY_RANDOM_HERO_STATS_INTENSITY, 2); // High = 5pt
+		putBoolean(KEY_RANDOM_ENEMY_SPAWNS, true); // 4pt
+		putFloat(KEY_RANDOM_LEVEL_SIZES, 2.0f); // 2pt (1.6x-2.6x range)
+		putBoolean(KEY_SHUFFLE_CONSUMABLE_EFFECTS, true); // 5pt - EXTREME
 		// Total: ~31 points (84%)
 	}
 
@@ -827,7 +870,7 @@ public class WndRandomizations extends Window {
 
 			config.randomization.randomDropTables = false;
 			config.randomization.randomEnchantsGlyphs = false;
-			config.randomization.randomConsumableEffects = false;
+			config.randomization.shuffleConsumableEffects = false;
 			config.randomization.shuffleArtifacts = false;
 			config.randomization.shuffleRings = false;
 			config.randomization.shuffleWeaponTypes = false;
@@ -850,7 +893,7 @@ public class WndRandomizations extends Window {
 
 			SPDSettings.put(KEY_RANDOM_DROP_TABLES, false);
 			SPDSettings.put(KEY_RANDOM_ENCHANTS_GLYPHS, false);
-			SPDSettings.put(KEY_RANDOM_CONSUMABLE_EFFECTS, false);
+			SPDSettings.put(KEY_SHUFFLE_CONSUMABLE_EFFECTS, false);
 			SPDSettings.put(KEY_SHUFFLE_ARTIFACTS, false);
 			SPDSettings.put(KEY_SHUFFLE_RINGS, false);
 			SPDSettings.put(KEY_SHUFFLE_WEAPON_TYPES, false);
@@ -872,22 +915,38 @@ public class WndRandomizations extends Window {
 		if (config != null) {
 			// Map SPDSettings keys to config.randomization fields
 			switch (key) {
-				case KEY_RANDOM_HERO_CLASS: return config.randomization.randomHeroClass;
-				case KEY_RANDOM_STARTING_GEAR: return config.randomization.randomStartingGear;
-				case KEY_RANDOM_TALENT_TREE: return config.randomization.randomTalentTree;
-				case KEY_RANDOM_HERO_STATS: return config.randomization.randomHeroStats;
-				case KEY_RANDOM_FLOOR_THEMES: return config.randomization.randomFloorThemes;
-				case KEY_RANDOM_ENEMY_SPAWNS: return config.randomization.randomEnemySpawns;
-				case KEY_RANDOM_BOSS_ENCOUNTERS: return config.randomization.randomBossEncounters;
-				case KEY_RANDOM_DROP_TABLES: return config.randomization.randomDropTables;
-				case KEY_RANDOM_ENCHANTS_GLYPHS: return config.randomization.randomEnchantsGlyphs;
-				case KEY_RANDOM_CONSUMABLE_EFFECTS: return config.randomization.randomConsumableEffects;
-				case KEY_SHUFFLE_ARTIFACTS: return config.randomization.shuffleArtifacts;
-				case KEY_SHUFFLE_RINGS: return config.randomization.shuffleRings;
-				case KEY_SHUFFLE_WEAPON_TYPES: return config.randomization.shuffleWeaponTypes;
-				case KEY_RANDOM_MUSIC_TRACKS: return config.randomization.randomMusicTracks;
-				case KEY_LOCK_SEED: return false; // Lock seed not in config yet
-				default: return defaultValue;
+				case KEY_RANDOM_HERO_CLASS:
+					return config.randomization.randomHeroClass;
+				case KEY_RANDOM_STARTING_GEAR:
+					return config.randomization.randomStartingGear;
+				case KEY_RANDOM_TALENT_TREE:
+					return config.randomization.randomTalentTree;
+				case KEY_RANDOM_HERO_STATS:
+					return config.randomization.randomHeroStats;
+				case KEY_RANDOM_FLOOR_THEMES:
+					return config.randomization.randomFloorThemes;
+				case KEY_RANDOM_ENEMY_SPAWNS:
+					return config.randomization.randomEnemySpawns;
+				case KEY_RANDOM_BOSS_ENCOUNTERS:
+					return config.randomization.randomBossEncounters;
+				case KEY_RANDOM_DROP_TABLES:
+					return config.randomization.randomDropTables;
+				case KEY_RANDOM_ENCHANTS_GLYPHS:
+					return config.randomization.randomEnchantsGlyphs;
+				case KEY_SHUFFLE_CONSUMABLE_EFFECTS:
+					return config.randomization.shuffleConsumableEffects;
+				case KEY_SHUFFLE_ARTIFACTS:
+					return config.randomization.shuffleArtifacts;
+				case KEY_SHUFFLE_RINGS:
+					return config.randomization.shuffleRings;
+				case KEY_SHUFFLE_WEAPON_TYPES:
+					return config.randomization.shuffleWeaponTypes;
+				case KEY_RANDOM_MUSIC_TRACKS:
+					return config.randomization.randomMusicTracks;
+				case KEY_LOCK_SEED:
+					return false; // Lock seed not in config yet
+				default:
+					return defaultValue;
 			}
 		}
 		return SPDSettings.getBoolean(key, defaultValue);
@@ -901,21 +960,50 @@ public class WndRandomizations extends Window {
 		if (config != null) {
 			// Map SPDSettings keys to config.randomization fields
 			switch (key) {
-				case KEY_RANDOM_HERO_CLASS: config.randomization.randomHeroClass = value; break;
-				case KEY_RANDOM_STARTING_GEAR: config.randomization.randomStartingGear = value; break;
-				case KEY_RANDOM_TALENT_TREE: config.randomization.randomTalentTree = value; break;
-				case KEY_RANDOM_HERO_STATS: config.randomization.randomHeroStats = value; break;
-				case KEY_RANDOM_FLOOR_THEMES: config.randomization.randomFloorThemes = value; break;
-				case KEY_RANDOM_ENEMY_SPAWNS: config.randomization.randomEnemySpawns = value; break;
-				case KEY_RANDOM_BOSS_ENCOUNTERS: config.randomization.randomBossEncounters = value; break;
-				case KEY_RANDOM_DROP_TABLES: config.randomization.randomDropTables = value; break;
-				case KEY_RANDOM_ENCHANTS_GLYPHS: config.randomization.randomEnchantsGlyphs = value; break;
-				case KEY_RANDOM_CONSUMABLE_EFFECTS: config.randomization.randomConsumableEffects = value; break;
-				case KEY_SHUFFLE_ARTIFACTS: config.randomization.shuffleArtifacts = value; break;
-				case KEY_SHUFFLE_RINGS: config.randomization.shuffleRings = value; break;
-				case KEY_SHUFFLE_WEAPON_TYPES: config.randomization.shuffleWeaponTypes = value; break;
-				case KEY_RANDOM_MUSIC_TRACKS: config.randomization.randomMusicTracks = value; break;
-				case KEY_LOCK_SEED: /* Lock seed not in config yet */ break;
+				case KEY_RANDOM_HERO_CLASS:
+					config.randomization.randomHeroClass = value;
+					break;
+				case KEY_RANDOM_STARTING_GEAR:
+					config.randomization.randomStartingGear = value;
+					break;
+				case KEY_RANDOM_TALENT_TREE:
+					config.randomization.randomTalentTree = value;
+					break;
+				case KEY_RANDOM_HERO_STATS:
+					config.randomization.randomHeroStats = value;
+					break;
+				case KEY_RANDOM_FLOOR_THEMES:
+					config.randomization.randomFloorThemes = value;
+					break;
+				case KEY_RANDOM_ENEMY_SPAWNS:
+					config.randomization.randomEnemySpawns = value;
+					break;
+				case KEY_RANDOM_BOSS_ENCOUNTERS:
+					config.randomization.randomBossEncounters = value;
+					break;
+				case KEY_RANDOM_DROP_TABLES:
+					config.randomization.randomDropTables = value;
+					break;
+				case KEY_RANDOM_ENCHANTS_GLYPHS:
+					config.randomization.randomEnchantsGlyphs = value;
+					break;
+				case KEY_SHUFFLE_CONSUMABLE_EFFECTS:
+					config.randomization.shuffleConsumableEffects = value;
+					break;
+				case KEY_SHUFFLE_ARTIFACTS:
+					config.randomization.shuffleArtifacts = value;
+					break;
+				case KEY_SHUFFLE_RINGS:
+					config.randomization.shuffleRings = value;
+					break;
+				case KEY_SHUFFLE_WEAPON_TYPES:
+					config.randomization.shuffleWeaponTypes = value;
+					break;
+				case KEY_RANDOM_MUSIC_TRACKS:
+					config.randomization.randomMusicTracks = value;
+					break;
+				case KEY_LOCK_SEED:
+					/* Lock seed not in config yet */ break;
 			}
 		} else {
 			SPDSettings.put(key, value);
@@ -929,9 +1017,12 @@ public class WndRandomizations extends Window {
 	private int getInt(String key, int defaultValue) {
 		if (config != null) {
 			switch (key) {
-				case KEY_RANDOM_HERO_STATS_INTENSITY: return config.randomization.randomHeroStatsIntensity;
-				case KEY_RANDOM_SURPRISE_EVENTS: return config.randomization.randomSurpriseEvents;
-				default: return defaultValue;
+				case KEY_RANDOM_HERO_STATS_INTENSITY:
+					return config.randomization.randomHeroStatsIntensity;
+				case KEY_RANDOM_SURPRISE_EVENTS:
+					return config.randomization.randomSurpriseEvents;
+				default:
+					return defaultValue;
 			}
 		}
 		return SPDSettings.getInt(key, defaultValue);
@@ -944,8 +1035,12 @@ public class WndRandomizations extends Window {
 	private void putInt(String key, int value) {
 		if (config != null) {
 			switch (key) {
-				case KEY_RANDOM_HERO_STATS_INTENSITY: config.randomization.randomHeroStatsIntensity = value; break;
-				case KEY_RANDOM_SURPRISE_EVENTS: config.randomization.randomSurpriseEvents = value; break;
+				case KEY_RANDOM_HERO_STATS_INTENSITY:
+					config.randomization.randomHeroStatsIntensity = value;
+					break;
+				case KEY_RANDOM_SURPRISE_EVENTS:
+					config.randomization.randomSurpriseEvents = value;
+					break;
 			}
 		} else {
 			SPDSettings.put(key, value);
@@ -959,9 +1054,12 @@ public class WndRandomizations extends Window {
 	private float getFloat(String key, float defaultValue) {
 		if (config != null) {
 			switch (key) {
-				case KEY_RANDOM_LEVEL_SIZES: return config.randomization.randomLevelSizes;
-				case KEY_RANDOM_HUNGER_RATE: return config.randomization.randomHungerRate;
-				default: return defaultValue;
+				case KEY_RANDOM_LEVEL_SIZES:
+					return config.randomization.randomLevelSizes;
+				case KEY_RANDOM_HUNGER_RATE:
+					return config.randomization.randomHungerRate;
+				default:
+					return defaultValue;
 			}
 		}
 		return SPDSettings.getFloat(key, defaultValue);
@@ -974,8 +1072,12 @@ public class WndRandomizations extends Window {
 	private void putFloat(String key, float value) {
 		if (config != null) {
 			switch (key) {
-				case KEY_RANDOM_LEVEL_SIZES: config.randomization.randomLevelSizes = value; break;
-				case KEY_RANDOM_HUNGER_RATE: config.randomization.randomHungerRate = value; break;
+				case KEY_RANDOM_LEVEL_SIZES:
+					config.randomization.randomLevelSizes = value;
+					break;
+				case KEY_RANDOM_HUNGER_RATE:
+					config.randomization.randomHungerRate = value;
+					break;
 			}
 		} else {
 			SPDSettings.put(key, value);

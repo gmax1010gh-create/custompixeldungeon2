@@ -107,6 +107,10 @@ public class IconResizer {
             saveImage(resized, desktopIconsDir + File.separator + filename);
             System.out.println("Created: " + filename + " (" + size + "x" + size + ")");
         }
+
+        // Create windows.ico from 256x256 icon
+        saveAsIco(icon256, desktopIconsDir + File.separator + "windows.ico");
+        System.out.println("Created: windows.ico (256x256)");
     }
 
     private static void createAndroidIcons(BufferedImage source, String projectRoot) throws IOException {
@@ -199,5 +203,54 @@ public class IconResizer {
         File file = new File(path);
         file.getParentFile().mkdirs();
         ImageIO.write(image, "png", file);
+    }
+
+    /**
+     * Saves a BufferedImage as a Windows ICO file.
+     * For simplicity, this wraps a single PNG image into the ICO container.
+     */
+    private static void saveAsIco(BufferedImage image, String path) throws IOException {
+        byte[] pngData;
+        try (java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream()) {
+            ImageIO.write(image, "png", baos);
+            pngData = baos.toByteArray();
+        }
+
+        File file = new File(path);
+        file.getParentFile().mkdirs();
+        
+        try (java.io.FileOutputStream fos = new java.io.FileOutputStream(file)) {
+            // ICO Header (6 bytes)
+            fos.write(new byte[]{0, 0}); // Reserved
+            fos.write(new byte[]{1, 0}); // Type (1 = Icon)
+            fos.write(new byte[]{1, 0}); // Count (1 image)
+
+            // ICO Directory Entry (16 bytes)
+            int width = image.getWidth();
+            int height = image.getHeight();
+            fos.write((byte) (width >= 256 ? 0 : width));
+            fos.write((byte) (height >= 256 ? 0 : height));
+            fos.write(0); // Color palette
+            fos.write(0); // Reserved
+            fos.write(new byte[]{1, 0}); // Color planes
+            fos.write(new byte[]{32, 0}); // Bits per pixel
+
+            // Size of image data
+            int size = pngData.length;
+            fos.write((byte) (size & 0xFF));
+            fos.write((byte) ((size >> 8) & 0xFF));
+            fos.write((byte) ((size >> 16) & 0xFF));
+            fos.write((byte) ((size >> 24) & 0xFF));
+
+            // Offset of image data (Header + Directory Entry = 22)
+            int offset = 22;
+            fos.write((byte) (offset & 0xFF));
+            fos.write((byte) ((offset >> 8) & 0xFF));
+            fos.write((byte) ((offset >> 16) & 0xFF));
+            fos.write((byte) ((offset >> 24) & 0xFF));
+
+            // Image data
+            fos.write(pngData);
+        }
     }
 }
