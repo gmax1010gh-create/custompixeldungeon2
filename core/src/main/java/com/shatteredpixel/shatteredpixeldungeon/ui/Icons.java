@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -62,6 +62,7 @@ public enum Icons {
 	RIGHTARROW,
 	CALENDAR,
 	CHEVRON,
+	SHUFFLE,
 
 	//misc larger icons, mainly used for buttons, tabs, and journal, spacing for 16x16
 	TARGET,
@@ -107,6 +108,7 @@ public enum Icons {
 	SLEEP,
 	ALERT,
 	LOST,
+	INVESTIGATE,
 	DEPTH,      //depth icons have three variants, for regular, seeded, daily, and daily replay runs
 	DEPTH_CHASM,
 	DEPTH_WATER,
@@ -128,18 +130,34 @@ public enum Icons {
 	LIBGDX,
 	ALEKS,
 	WATA,
+	PUMPKINVOLT,
 	CELESTI,
-	KRISTJAN,
+	LUMINE,
 	CUBE_CODE,
 	PURIGRO,
-	ARCNOR;
+	ARCNOR,
+	ALASTAIR,
+
+	/***********************
+	 * Any icons added after this point use Assets.Custom.CUSTOM_ICONS, instead of Assets.Interface.ICONS
+	 * This makes it easier for other devs to add new icons to Shattered without having to mess with
+	 * the base icons file, and manage changes to it from upstream
+	 ***********************/
+
+	;
 
 	public Image get() {
 		return get( this );
 	}
 	
 	public static Image get( Icons type ) {
-		Image icon = new Image( Assets.Interfaces.ICONS );
+		Image icon;
+		if (type.ordinal() <= ALASTAIR.ordinal()){
+			icon = new Image(Assets.Interfaces.ICONS);
+		} else {
+			icon = new Image(Assets.Custom.ICONS_CUSTOM);
+		}
+
 		switch (type) {
 
 			case ENTER:
@@ -223,6 +241,9 @@ public enum Icons {
 				break;
 			case CHEVRON:
 				icon.frame( icon.texture.uvRectBySize( 240, 16, 13, 10 ) );
+				break;
+			case SHUFFLE:
+				icon.frame(icon.texture.uvRectBySize( 240, 32, 15, 12 ) );
 				break;
 
 			case TARGET:
@@ -337,13 +358,16 @@ public enum Icons {
 				icon.frame( icon.texture.uvRectBySize( 0, 88, 7, 5 ) );
 				break;
 			case SLEEP:
-				icon.frame( icon.texture.uvRectBySize( 16, 80, 9, 8 ) );
+				icon.frame( icon.texture.uvRectBySize( 7, 88, 9, 8 ) );
 				break;
 			case ALERT:
-				icon.frame( icon.texture.uvRectBySize( 16, 88, 8, 8 ) );
+				icon.frame( icon.texture.uvRectBySize( 16, 80, 8, 8 ) );
 				break;
 			case LOST:
-				icon.frame( icon.texture.uvRectBySize( 24, 88, 8, 8 ) );
+				icon.frame( icon.texture.uvRectBySize( 24, 80, 8, 8 ) );
+				break;
+			case INVESTIGATE:
+				icon.frame( icon.texture.uvRectBySize( 16, 88, 8, 8 ) );
 				break;
 			case DEPTH:
 				icon.frame( icon.texture.uvRectBySize( 32 + runTypeOfsX(), 80 + runTypeOfsY(), 6, 7 ) );
@@ -403,13 +427,16 @@ public enum Icons {
 			case WATA:
 				icon.frame( icon.texture.uvRectBySize( 0, 112, 17, 12 ) );
 				break;
+			case PUMPKINVOLT:
+				icon.frame( icon.texture.uvRectBySize( 17, 112, 14, 15 ) );
+				break;
 
 			//large icons are scaled down to match game's size
 			case CELESTI:
 				icon.frame( icon.texture.uvRectBySize( 32, 96, 32, 32 ) );
 				icon.scale.set(PixelScene.align(0.49f));
 				break;
-			case KRISTJAN:
+			case LUMINE:
 				icon.frame( icon.texture.uvRectBySize( 64, 96, 32, 32 ) );
 				icon.scale.set(PixelScene.align(0.49f));
 				break;
@@ -423,6 +450,10 @@ public enum Icons {
 				break;
 			case CUBE_CODE:
 				icon.frame( icon.texture.uvRectBySize( 160, 96, 27, 30 ) );
+				icon.scale.set(PixelScene.align(0.49f));
+				break;
+			case ALASTAIR:
+				icon.frame( icon.texture.uvRectBySize( 192, 96, 32, 32 ) );
 				icon.scale.set(PixelScene.align(0.49f));
 				break;
 
@@ -442,7 +473,8 @@ public enum Icons {
 			return 0;
 		}
 	}
-	
+
+	//not actually icons, uses item sprites
 	public static Image get( HeroClass cl ) {
 		switch (cl) {
 			case WARRIOR:

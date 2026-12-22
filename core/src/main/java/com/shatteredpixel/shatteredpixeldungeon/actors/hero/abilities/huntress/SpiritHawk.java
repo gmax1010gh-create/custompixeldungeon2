@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -44,6 +44,7 @@ import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.MobSprite;
 import com.shatteredpixel.shatteredpixeldungeon.ui.HeroIcon;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
+import com.watabou.noosa.Camera;
 import com.watabou.noosa.TextureFilm;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.GameMath;
@@ -82,6 +83,16 @@ public class SpiritHawk extends ArmorAbility {
 	}
 
 	@Override
+	public void use(ClassArmor armor, Hero hero) {
+		HawkAlly hawk = getHawk();
+		//pan to hawk if it isn't on screen
+		if ((hawk != null) && !hawk.sprite.isVisible()){
+			Camera.main.panFollow(hawk.sprite, 5f);
+		}
+		super.use(armor, hero);
+	}
+
+	@Override
 	protected void activate(ClassArmor armor, Hero hero, Integer target) {
 		HawkAlly ally = getHawk();
 
@@ -90,6 +101,10 @@ public class SpiritHawk extends ArmorAbility {
 				return;
 			} else {
 				ally.directTocell(target);
+			}
+			//pan back to the hero if we panned to the ally
+			if (Camera.main.followTarget() == ally.sprite) {
+				Camera.main.panFollow(Dungeon.hero.sprite, 5f);
 			}
 		} else {
 			ArrayList<Integer> spawnPoints = new ArrayList<>();

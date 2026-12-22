@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -25,7 +25,6 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.ui.AccessibilityConstants;
 import com.shatteredpixel.shatteredpixeldungeon.ui.InventoryPane;
-import com.shatteredpixel.shatteredpixeldungeon.ui.ItemJournalButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 
@@ -38,14 +37,12 @@ public class WndUseItem extends WndInfoItem {
 	private static final float GAP	= 2;
 
 	public Window owner;
-	public Item item;
 
 	public WndUseItem( final Window owner, final Item item ) {
 		
 		super(item);
 
 		this.owner = owner;
-		this.item = item;
 
 		float y = height;
 		
@@ -79,10 +76,6 @@ public class WndUseItem extends WndInfoItem {
 			}
 			y = layoutButtons(buttons, width, y);
 
-			int iconSize = AccessibilityConstants.getInfoIconSize();
-			ItemJournalButton btn = new ItemJournalButton(item, this);
-			btn.setRect(width - iconSize, 0, iconSize, iconSize);
-			add(btn);
 		}
 
 		resize( width, (int)(y) );

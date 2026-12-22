@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -47,6 +47,14 @@ public class BuffIndicator extends Component {
 	
 	//transparent icon
 	public static final int NONE    = 127;
+
+	public static final int CUSTOM_THRESHOLD = 10_000;
+	public static final int CUST = CUSTOM_THRESHOLD; //shorthand that's quicker to use
+	/***********************
+	 * Buff icons added with spritesheet IDs beyond CUSTOM_THRESHOLD use Assets.Custom values
+	 * instead of ones in Assets.Interface. This makes it easier for other devs to add new buff icons
+	 * to Shattered without having to mess with the base icons file, and manage upstream changes
+	 ***********************/
 
 	//FIXME this is becoming a mess, should do a big cleaning pass on all of these
 	//and think about tinting options
@@ -149,7 +157,10 @@ public class BuffIndicator extends Component {
 
 	private boolean large = false;
 
-	public float firstRowWidth = -1;
+	//in some cases we want to limit some rows but not all by just reducing width
+	public float[] rowWidthLimits = new float[9]; //0 = no limit
+	//sometimes we also need to slightly lower a row, to avoid having to cut off width
+	public float[] rowHeightAdjusts = new float[9]; //0 = default adjust of 1
 	
 	public BuffIndicator( Char ch, boolean large ) {
 		super();
@@ -180,6 +191,7 @@ public class BuffIndicator extends Component {
 	}
 
 	private boolean buffsHidden = false;
+	public int maxBuffs = 14; //by default
 
 	@Override
 	protected void layout() {
@@ -228,33 +240,34 @@ public class BuffIndicator extends Component {
 			}
 		}
 
-		//TODO several aspects of the layout code have been a bit hackily changed to support 2 rows
-		// should clean this up
-		
 		//layout
-		int row = 0;
+		int row = 1;
+		float rowTop = 0;
 		int pos = 0;
-		float lastIconLeft = 0;
+		float lastIconRight = 0;
 		int total = 0;
 		for (BuffButton icon : buffButtons.values()){
-			if (total >= 14){ //buff bar supports a max of 14 buffs at once
+			if (total >= maxBuffs){
 				icon.visible = false;
 				continue;
 			}
 			icon.visible = true;
 
-			icon.topOffset = (row > 0 && !large) ? -1 : 0;
+			//offset is needed to handle adjusting oversized click boxes on multiple rows
+			icon.topOffset = (row > 1 && !large) ? -1 : 0;
 			icon.updateIcon();
 			//button areas are slightly oversized, especially on small buttons
-			icon.setRect(x + pos * (size + 1), y + row*(size+1)-icon.topOffset, size + 1, size + (large ? 0 : 5));
+			icon.setRect(x + pos * (size + 1), y + rowTop-icon.topOffset, size + 1, size + (large ? 0 : 5));
 			PixelScene.align(icon);
 			pos++;
 
-			lastIconLeft = icon.left();
+			lastIconRight = icon.right()-1;
 
-			if ((row+1)*(size+1) <= height
-					&& (pos * (size + 1) > width || (row == 0 && firstRowWidth != -1 && pos * (size + 1) > firstRowWidth))){
+			//if we're out of overall width but have more height, or this row has hits its limit
+			if ((rowTop+2*size+2 <= height && (pos * (size + 1) + size > width))
+					|| (rowWidthLimits[row] != 0 && pos * (size + 1) + size > rowWidthLimits[row])){
 				row++;
+				rowTop += size+1 + rowHeightAdjusts[row];
 				pos = 0;
 			}
 			total++;
@@ -262,15 +275,15 @@ public class BuffIndicator extends Component {
 
 		buffsHidden = false;
 		//squish buff icons together if there isn't enough room
-		float excessWidth = lastIconLeft - right();
+		float excessWidth = lastIconRight - right();
 
 		if (excessWidth > 0) {
 			//if multiple rows, only compress last row
 			ArrayList<BuffButton> buttons = new ArrayList<>();
-			float lastRowY = y + row*(size+1);
+			float lastRowY = PixelScene.align(y + rowTop);
 			int i = 1;
 			for (BuffButton button : buffButtons.values()){
-				if (i > 14){
+				if (i > maxBuffs){
 					button.visible = false;
 					buffsHidden = true;
 					continue;
@@ -282,12 +295,14 @@ public class BuffIndicator extends Component {
 			}
 
 			float leftAdjust = excessWidth/(buttons.size()-1);
+			//can't squish by more than 50%
+			if (leftAdjust >= size*0.48f) leftAdjust = size*0.5f;
 			float cumulativeAdjust = leftAdjust * (buttons.size()-1);
 
 			Collections.reverse(buttons);
 			for (BuffButton icon : buttons) {
 				icon.setPos(icon.left() - cumulativeAdjust, icon.top());
-				icon.visible = icon.left() <= right();
+				icon.visible = icon.right() <= right()+1;
 				if (!icon.visible) buffsHidden = true;
 				PixelScene.align(icon);
 				bringToFront(icon);

@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -69,6 +69,9 @@ public class Statistics {
 	public static boolean completedWithNoKilling = false;
 	public static boolean qualifiedForBossRemainsBadge = false;
 	public static boolean qualifiedForBossChallengeBadge = false;
+	public static boolean qualifiedForRandomVictoryBadge = false;
+
+	public static boolean vaultInjureWarned = false;
 	
 	public static boolean amuletObtained = false;
 	public static boolean gameWon = false;
@@ -111,6 +114,9 @@ public class Statistics {
 		qualifiedForNoKilling = false;
 		qualifiedForBossRemainsBadge = false;
 		qualifiedForBossChallengeBadge = false;
+		qualifiedForRandomVictoryBadge = GamesInProgress.randomizedClass;
+
+		vaultInjureWarned = false;
 		
 		amuletObtained = false;
 		gameWon = false;
@@ -154,6 +160,7 @@ public class Statistics {
 	private static final String NO_KILLING_QUALIFIED	= "qualifiedForNoKilling";
 	private static final String BOSS_REMAINS_QUALIFIED	= "qualifiedForBossRemainsBadge";
 	private static final String BOSS_CHALLENGE_QUALIFIED= "qualifiedForBossChallengeBadge";
+	private static final String RANDOM_VICTORY_QUALIFIED= "qualifiedForRandomVictory";
 	
 	private static final String AMULET          = "amuletObtained";
 	private static final String WON		        = "won";
@@ -199,6 +206,7 @@ public class Statistics {
 		bundle.put(NO_KILLING_QUALIFIED, qualifiedForNoKilling);
 		bundle.put(BOSS_REMAINS_QUALIFIED, qualifiedForBossRemainsBadge);
 		bundle.put(BOSS_CHALLENGE_QUALIFIED, qualifiedForBossChallengeBadge);
+		bundle.put(RANDOM_VICTORY_QUALIFIED, qualifiedForRandomVictoryBadge);
 		
 		bundle.put( AMULET,		amuletObtained );
 		bundle.put( WON,        gameWon );
@@ -227,14 +235,8 @@ public class Statistics {
 		treasureScore   = bundle.getInt( TRES_SCORE );
 		floorsExplored.clear();
 		for (int i = 1; i < 26; i++){
-			if (bundle.contains( FLR_EXPL+i )){
-				//we have this check to reduce an error with bad conversion specifically in v3.1-BETA-1.0
-				if (!Dungeon.bossLevel(i) && i <= deepestFloor){
-					floorsExplored.put(i, bundle.getFloat( FLR_EXPL+i ));
-				}
-			//pre-3.1 saves. The bundle key does have an underscore and is a boolean
-			} else if (bundle.contains( "flr_expl"+i )){
-				floorsExplored.put(i, bundle.getBoolean( "flr_expl"+i ) ? 1f : 0f);
+			if (bundle.contains( FLR_EXPL+i )) {
+				floorsExplored.put(i, bundle.getFloat(FLR_EXPL + i));
 			}
 		}
 		exploreScore    = bundle.getInt( EXPL_SCORE );
@@ -259,6 +261,7 @@ public class Statistics {
 		qualifiedForNoKilling = bundle.getBoolean( NO_KILLING_QUALIFIED );
 		qualifiedForBossRemainsBadge = bundle.getBoolean( BOSS_REMAINS_QUALIFIED );
 		qualifiedForBossChallengeBadge = bundle.getBoolean( BOSS_CHALLENGE_QUALIFIED );
+		qualifiedForRandomVictoryBadge = bundle.getBoolean( RANDOM_VICTORY_QUALIFIED );
 		
 		amuletObtained	= bundle.getBoolean( AMULET );
 		gameWon         = bundle.getBoolean( WON );

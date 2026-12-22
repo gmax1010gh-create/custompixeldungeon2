@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -33,9 +33,11 @@ public class Assets {
 
 	public static class Environment {
 		public static final String TERRAIN_FEATURES = "environment/terrain_features.png";
+		public static final String RAISED_TERRAIN = "environment/raised_terrain.png";
 
-		public static final String VISUAL_GRID = "environment/visual_grid.png";
-		public static final String WALL_BLOCKING = "environment/wall_blocking.png";
+		public static final String VISUAL_GRID          = "environment/visual_grid.png";
+		public static final String WALL_BLOCKING        = "environment/wall_blocking.png";
+		public static final String OCCLUSION_SHADOWS    = "environment/occlusion_shadows.png";
 
 		public static final String TILES_SEWERS = "environment/tiles_sewers.png";
 		public static final String TILES_PRISON = "environment/tiles_prison.png";
@@ -48,18 +50,21 @@ public class Assets {
 
 		public static final String WATER_SEWERS = "environment/water0.png";
 		public static final String WATER_PRISON = "environment/water1.png";
-		public static final String WATER_CAVES = "environment/water2.png";
-		public static final String WATER_CITY = "environment/water3.png";
-		public static final String WATER_HALLS = "environment/water4.png";
+		public static final String WATER_CAVES  = "environment/water2.png";
+		public static final String WATER_CITY   = "environment/water3.png";
+		public static final String WATER_HALLS  = "environment/water4.png";
 
-		public static final String WEAK_FLOOR = "environment/custom_tiles/weak_floor.png";
-		public static final String SEWER_BOSS = "environment/custom_tiles/sewer_boss.png";
-		public static final String PRISON_QUEST = "environment/custom_tiles/prison_quest.png";
-		public static final String PRISON_EXIT = "environment/custom_tiles/prison_exit.png";
-		public static final String CAVES_QUEST = "environment/custom_tiles/caves_quest.png";
-		public static final String CAVES_BOSS = "environment/custom_tiles/caves_boss.png";
-		public static final String CITY_BOSS = "environment/custom_tiles/city_boss.png";
-		public static final String HALLS_SP = "environment/custom_tiles/halls_special.png";
+		public static final String CARPET           = "environment/custom_tiles/carpet.png";
+		public static final String RAT_KING_ROOM    = "environment/custom_tiles/rat_king_room.png";
+		public static final String WEAK_FLOOR       = "environment/custom_tiles/weak_floor.png";
+		public static final String SEWER_BOSS       = "environment/custom_tiles/sewer_boss.png";
+		public static final String PRISON_QUEST     = "environment/custom_tiles/prison_quest.png";
+		public static final String PRISON_EXIT      = "environment/custom_tiles/prison_exit.png";
+		public static final String CAVES_QUEST      = "environment/custom_tiles/caves_quest.png";
+		public static final String CAVES_BOSS       = "environment/custom_tiles/caves_boss.png";
+		public static final String CITY_QUEST       = "environment/custom_tiles/city_quest.png";
+		public static final String CITY_BOSS        = "environment/custom_tiles/city_boss.png";
+		public static final String HALLS_SP         = "environment/custom_tiles/halls_special.png";
 	}
 
 	// TODO include other font assets here? Some are platform specific though...
@@ -95,7 +100,9 @@ public class Assets {
 
 		public static final String HERO_ICONS = "interfaces/hero_icons.png";
 
-		public static final String RADIAL_MENU = "interfaces/radial_menu.png";
+		public static final String RADIAL_MENU      = "interfaces/radial_menu.png";
+
+		public static final String CHANGE_ICONS    = "interfaces/change_icons.png";
 	}
 
 	// these points to resource bundles, not raw asset files
@@ -309,43 +316,60 @@ public class Assets {
 		public static final String GOLEM = "sprites/golem.png";
 		public static final String STATUE = "sprites/statue.png";
 		public static final String SUCCUBUS = "sprites/succubus.png";
-		public static final String SCORPIO = "sprites/scorpio.png";
-		public static final String FISTS = "sprites/yog_fists.png";
-		public static final String YOG = "sprites/yog.png";
-		public static final String LARVA = "sprites/larva.png";
-		public static final String GHOST = "sprites/ghost.png";
-		public static final String MAKER = "sprites/wandmaker.png";
-		public static final String TROLL = "sprites/blacksmith.png";
-		public static final String IMP = "sprites/demon.png";
-		public static final String RATKING = "sprites/ratking.png";
-		public static final String BEE = "sprites/bee.png";
-		public static final String MIMIC = "sprites/mimic.png";
+		public static final String SCORPIO  = "sprites/scorpio.png";
+		public static final String FISTS    = "sprites/yog_fists.png";
+		public static final String YOG      = "sprites/yog.png";
+		public static final String LARVA    = "sprites/larva.png";
+		public static final String GHOST    = "sprites/ghost.png";
+		public static final String MAKER    = "sprites/wandmaker.png";
+		public static final String TROLL    = "sprites/blacksmith.png";
+		public static final String IMP      = "sprites/imp.png";
+		public static final String RATKING  = "sprites/ratking.png";
+		public static final String BEE      = "sprites/bee.png";
+		public static final String MIMIC    = "sprites/mimic.png";
 		public static final String ROT_LASH = "sprites/rot_lasher.png";
 		public static final String ROT_HEART = "sprites/rot_heart.png";
 		public static final String GUARD = "sprites/guard.png";
 		public static final String WARDS = "sprites/wards.png";
 		public static final String GUARDIAN = "sprites/guardian.png";
-		public static final String SLIME = "sprites/slime.png";
-		public static final String SNAKE = "sprites/snake.png";
-		public static final String NECRO = "sprites/necromancer.png";
-		public static final String GHOUL = "sprites/ghoul.png";
-		public static final String RIPPER = "sprites/ripper.png";
-		public static final String SPAWNER = "sprites/spawner.png";
-		public static final String DM100 = "sprites/dm100.png";
-		public static final String PYLON = "sprites/pylon.png";
-		public static final String DM200 = "sprites/dm200.png";
-		public static final String LOTUS = "sprites/lotus.png";
-		public static final String NINJA_LOG = "sprites/ninja_log.png";
-		public static final String SPIRIT_HAWK = "sprites/spirit_hawk.png";
-		public static final String RED_SENTRY = "sprites/red_sentry.png";
-		public static final String CRYSTAL_WISP = "sprites/crystal_wisp.png";
+		public static final String SLIME    = "sprites/slime.png";
+		public static final String SNAKE    = "sprites/snake.png";
+		public static final String NECRO    = "sprites/necromancer.png";
+		public static final String GHOUL    = "sprites/ghoul.png";
+		public static final String RIPPER   = "sprites/ripper.png";
+		public static final String SPAWNER  = "sprites/spawner.png";
+		public static final String DM100    = "sprites/dm100.png";
+		public static final String PYLON    = "sprites/pylon.png";
+		public static final String DM200    = "sprites/dm200.png";
+		public static final String LOTUS    = "sprites/lotus.png";
+		public static final String NINJA_LOG        = "sprites/ninja_log.png";
+		public static final String SPIRIT_HAWK      = "sprites/spirit_hawk.png";
+		public static final String SENTRY           = "sprites/sentry.png";
+		public static final String CRYSTAL_WISP     = "sprites/crystal_wisp.png";
 		public static final String CRYSTAL_GUARDIAN = "sprites/crystal_guardian.png";
-		public static final String CRYSTAL_SPIRE = "sprites/crystal_spire.png";
-		public static final String GNOLL_GUARD = "sprites/gnoll_guard.png";
-		public static final String GNOLL_SAPPER = "sprites/gnoll_sapper.png";
-		public static final String GNOLL_GEOMANCER = "sprites/gnoll_geomancer.png";
-		public static final String FUNGAL_SPINNER = "sprites/fungal_spinner.png";
-		public static final String FUNGAL_SENTRY = "sprites/fungal_sentry.png";
-		public static final String FUNGAL_CORE = "sprites/fungal_core.png";
+		public static final String CRYSTAL_SPIRE    = "sprites/crystal_spire.png";
+		public static final String GNOLL_GUARD      = "sprites/gnoll_guard.png";
+		public static final String GNOLL_SAPPER     = "sprites/gnoll_sapper.png";
+		public static final String GNOLL_GEOMANCER  = "sprites/gnoll_geomancer.png";
+		public static final String FUNGAL_SPINNER   = "sprites/fungal_spinner.png";
+		public static final String FUNGAL_SENTRY    = "sprites/fungal_sentry.png";
+		public static final String FUNGAL_CORE      = "sprites/fungal_core.png";
+		public static final String VAULT_TOKENS_DOOR= "sprites/vault_tokens_door.png";
+		public static final String VAULT_MIRROR     = "sprites/vault_mirror.png";
+		public static final String VAULT_BOSS_ELEMENTAL= "sprites/vault_boss_elemental.png";
+	}
+
+	public static class Custom {
+		public static final String ITEMS_CUSTOM = "custom/items_custom.png";
+		public static final String ITEM_ICONS_CUSTOM = "custom/item_icons_custom.png";
+		public static final String ICONS_CUSTOM = "custom/icons_custom.png";
+		public static final String BADGES_CUSTOM = "custom/badges_custom.png";
+		public static final String CHANGE_ICONS_CUSTOM = "custom/change_icons_custom.png";
+		public static final String TALENT_ICONS_CUSTOM = "custom/talent_icons_custom.png";
+		public static final String HERO_ICONS_CUSTOM = "custom/hero_icons_custom.png";
+		public static final String BUFFS_SMALL_CUSTOM  = "custom/buffs_custom.png";
+		public static final String BUFFS_LARGE_CUSTOM = "custom/large_buffs_custom.png";
+
+		public static final String CUSTOM_MESSAGES   = "messages/custom/custom";
 	}
 }

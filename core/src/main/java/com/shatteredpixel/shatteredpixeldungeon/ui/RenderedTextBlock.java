@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
+import com.shatteredpixel.shatteredpixeldungeon.messages.ArabicUtils;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Languages;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
@@ -62,7 +63,11 @@ public class RenderedTextBlock extends Component {
 	public static final int LEFT_ALIGN = 1;
 	public static final int CENTER_ALIGN = 2;
 	public static final int RIGHT_ALIGN = 3;
+
 	private int alignment = LEFT_ALIGN;
+
+	//set when Arabic characters are detected
+	public boolean rightToLeft = false;
 
 	public RenderedTextBlock(int size) {
 		this.size = size;
@@ -73,13 +78,23 @@ public class RenderedTextBlock extends Component {
 		text(text);
 	}
 
-	public void text(String text) {
+	public void text(String text){
+		//we persist the text here before editing it for displaying
 		this.text = text;
+
+		//if text contains Arabic characters, we need to perform various conversions on it
+		if (text != null && ArabicUtils.containsARChars(text)) {
+			rightToLeft = true;
+			text = ArabicUtils.convertTextBlockForDisplay(text);
+		} else {
+			rightToLeft = false;
+		}
 
 		if (text != null && !text.equals("")) {
 
-			tokens = Game.platform.splitforTextBlock(text, multiline);
-
+			//if we're RTL we have to split on words because of word reversing
+			tokens = Game.platform.splitforTextBlock(text, multiline || rightToLeft);
+			
 			build();
 		}
 	}
@@ -144,7 +159,7 @@ public class RenderedTextBlock extends Component {
 			} else if (str.equals(" ")) {
 				words.add(SPACE);
 			} else {
-				RenderedText word = new RenderedText(str, size);
+				RenderedText word = new RenderedText(str, size, ArabicUtils.containsARChars(str));
 
 				if (!obeyGlobalCustomColor) {
 					// Default look: white fill, black border; only apply highlights/explicit color
@@ -397,6 +412,16 @@ public class RenderedTextBlock extends Component {
 						text.x += width() - lineWidth;
 						PixelScene.align(text);
 					}
+				}
+			}
+		}
+
+		if (rightToLeft){
+			for (ArrayList<RenderedText> line : lines) {
+				for (RenderedText text : line) {
+					float ofs = text.x - this.x;
+					text.x = this.x + this.width() - ofs - text.width();
+					PixelScene.align(text);
 				}
 			}
 		}

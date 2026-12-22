@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -247,7 +247,7 @@ public class SPDSettings extends GameSettings {
 	}
 
 	public static int brightness() {
-		return getInt(KEY_BRIGHTNESS, 0, -1, 1);
+		return getInt( KEY_BRIGHTNESS, 0, -2, 2 );
 	}
 
 	public static void visualGrid(int value) {
@@ -389,10 +389,8 @@ public class SPDSettings extends GameSettings {
 		put(KEY_SYSTEMFONT, value);
 	}
 
-	public static boolean systemFont() {
-		return getBoolean(KEY_SYSTEMFONT,
-				(language() == Languages.CHI_SMPL || language() == Languages.CHI_TRAD
-						|| language() == Languages.KOREAN || language() == Languages.JAPANESE));
+	public static boolean systemFont(){
+		return getBoolean(KEY_SYSTEMFONT, Languages.requiresSmoothFont(language()));
 	}
 
 	public static void vibration(boolean value) {
@@ -421,6 +419,7 @@ public class SPDSettings extends GameSettings {
 
 	public static final String KEY_SUPPORT_NAGGED = "support_nagged";
 	public static final String KEY_VICTORY_NAGGED = "victory_nagged";
+	public static final String KEY_VAULT_INJURE_WARNS = "vault_injure_warns";
 
 	public static void intro(boolean value) {
 		put(KEY_INTRO, value);
@@ -478,7 +477,15 @@ public class SPDSettings extends GameSettings {
 		return getBoolean(KEY_VICTORY_NAGGED, false);
 	}
 
-	// Input
+	public static void vaultInjureWarns( int value ) {
+		put( KEY_VAULT_INJURE_WARNS, value );
+	}
+
+	public static int vaultInjureWarns() {
+		return getInt(KEY_VAULT_INJURE_WARNS, 0);
+	}
+
+	//Input
 
 	public static final String KEY_CONTROLLER_SENS = "controller_sens";
 	public static final String KEY_MOVE_SENS = "move_sens";
@@ -512,8 +519,10 @@ public class SPDSettings extends GameSettings {
 		put(KEY_NEWS, value);
 	}
 
-	public static boolean news() {
-		return getBoolean(KEY_NEWS, true);
+	public static boolean newsDefault = true;
+
+	public static boolean news(){
+		return getBoolean(KEY_NEWS, newsDefault);
 	}
 
 	public static void updates(boolean value) {

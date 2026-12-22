@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -73,6 +73,7 @@ public class QuickSlotButton extends Button {
 		instance = new QuickSlotButton[QuickSlot.SIZE];
 
 		lastTarget = null;
+		targetingSlot = -1;
 	}
 	
 	@Override
@@ -85,7 +86,7 @@ public class QuickSlotButton extends Button {
 				if (!Dungeon.hero.isAlive() || !Dungeon.hero.ready){
 					return;
 				}
-				if (targetingSlot == slotNum) {
+				if (targetingSlot == slotNum && lastTarget != null) {
 					int cell = autoAim(lastTarget, select(slotNum));
 
 					if (cell != -1){
@@ -150,6 +151,7 @@ public class QuickSlotButton extends Button {
 		add( slot );
 		
 		crossB = Icons.TARGET.get();
+		crossB.hardlight(0xFFD400); //slightly golden yellow
 		crossB.visible = false;
 		add( crossB );
 		
@@ -271,7 +273,7 @@ public class QuickSlotButton extends Button {
 
 	public static void set(int slotNum, Item item){
 		Dungeon.quickslot.setSlot( slotNum , item );
-		refresh();
+		Item.updateQuickslot();
 
 		//Remember if the player adds the waterskin as one of their first actions.
 		if (Statistics.duration + Actor.now() <= 10){
@@ -349,6 +351,9 @@ public class QuickSlotButton extends Button {
 
 	//FIXME: this is currently very expensive, should either optimize ballistica or this, or both
 	public static int autoAim(Char target, Item item){
+		if (Dungeon.hero == null || target == null){
+			return -1;
+		}
 
 		//first try to directly target
 		if (item.targetingPos(Dungeon.hero, target.pos) == target.pos) {
@@ -388,7 +393,9 @@ public class QuickSlotButton extends Button {
 	}
 	
 	public static void target( Char target ) {
-		if (target != null && target.alignment != Char.Alignment.ALLY) {
+		if (target != null
+				&& target.alignment != Char.Alignment.ALLY
+				&& !Char.hasProp(target, Char.Property.OBJECT)) {
 			lastTarget = target;
 			
 			TargetHealthIndicator.instance.target( target );

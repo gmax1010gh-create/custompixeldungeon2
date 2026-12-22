@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -43,6 +43,7 @@ import com.watabou.noosa.Camera;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.Image;
 import com.watabou.noosa.NinePatch;
+import com.watabou.noosa.audio.Sample;
 import com.watabou.noosa.particles.Emitter;
 import com.watabou.noosa.ui.Component;
 import com.watabou.utils.ColorMath;
@@ -61,9 +62,9 @@ public class StatusPane extends Component {
 	private int lastTier = 0;
 	private String lastThemeId;  // Track theme for live updates
 
-	private Image rawShielding;
-	private Image shieldedHP;
+	private Image shieldHP;
 	private Image hp;
+	private Image Dot; //a visual darkening over HP and shield that shows total incoming DOT
 	private BitmapText hpText;
 	private Button heroInfoOnBar;
 
@@ -85,11 +86,15 @@ public class StatusPane extends Component {
 
 	private boolean large;
 
+	//potentially extends the hero portrait space to avoid some cutouts
+	public static float heroPaneExtraWidth = 0;
+	private NinePatch heroPaneCutout;
 	//potentially shrinks and/or repositions the hp bar to avoid some cutouts
 	public static int hpBarMaxWidth = 50;
 	private Image hpCutout;
-	//potentially cuts off the top row of the the buff indicator to avoid some cutouts
-	public static float buffBarTopRowMaxWidth = 50;
+	//potentially adjusts the row(s) of the the buff indicator to avoid some cutouts
+	public static float[] buffBarRowMaxWidths;
+	public static float[] buffBarRowAdjusts;
 
 	public StatusPane( boolean large ){
 		super();
@@ -102,11 +107,28 @@ public class StatusPane extends Component {
 		else        bg = new NinePatch( asset, 0,  0, 82, 38, 32, 0, 5, 0 );
 		add( bg );
 
+		heroPaneCutout = new NinePatch(asset, 0, 0, 5, 36, 4, 0, 0, 0);
+		heroPaneCutout.visible = false;
+		add(heroPaneCutout);
+
 		hpCutout = new Image(asset, 90, 0, 12, 9);
 		hpCutout.visible = false;
 		add(hpCutout);
 
 		heroInfo = new Button(){
+			@Override
+			protected void onPointerDown() {
+				Sample.INSTANCE.play( Assets.Sounds.CLICK );
+				bg.brightness(1.2f);
+				heroPaneCutout.brightness(1.2f);
+			}
+
+			@Override
+			protected void onPointerUp() {
+				bg.resetColor();
+				heroPaneCutout.resetColor();
+			}
+
 			@Override
 			protected void onClick () {
 				Camera.main.panTo( Dungeon.hero.sprite.center(), 5f );
@@ -133,24 +155,38 @@ public class StatusPane extends Component {
 		compass = new Compass( Statistics.amuletObtained ? Dungeon.level.entrance() : Dungeon.level.exit() );
 		add( compass );
 
-		if (large)  rawShielding = new Image(asset, 0, 112, 128, 9);
-		else        rawShielding = new Image(asset, 0, 44, 50, 4);
-		rawShielding.alpha(0.5f);
-		add(rawShielding);
-
-		if (large)  shieldedHP = new Image(asset, 0, 112, 128, 9);
-		else        shieldedHP = new Image(asset, 0, 44, 50, 4);
-		add(shieldedHP);
+		if (large)  shieldHP = new Image(asset, 0, 112, 128, 9);
+		else        shieldHP = new Image(asset, 0, 44, 50, 4);
+		add(shieldHP);
 
 		if (large)  hp = new Image(asset, 0, 103, 128, 9);
 		else        hp = new Image(asset, 0, 40, 50, 4);
 		add( hp );
+
+		if (large)  Dot = new Image(asset, 0, 103, 128, 9);
+		else        Dot = new Image(asset, 0, 40, 50, 4);
+		Dot.hardlight(0, 0, 0);
+		Dot.alpha(0.25f);
+		add( Dot );
 
 		hpText = new BitmapText(PixelScene.pixelFont);
 		hpText.alpha(0.6f);
 		add(hpText);
 
 		heroInfoOnBar = new Button(){
+			@Override
+			protected void onPointerDown() {
+				Sample.INSTANCE.play( Assets.Sounds.CLICK );
+				bg.brightness(1.2f);
+				heroPaneCutout.brightness(1.2f);
+			}
+
+			@Override
+			protected void onPointerUp() {
+				bg.resetColor();
+				heroPaneCutout.resetColor();
+			}
+
 			@Override
 			protected void onClick () {
 				Camera.main.panTo( Dungeon.hero.sprite.center(), 5f );
@@ -195,7 +231,9 @@ public class StatusPane extends Component {
 
 		height = large ? 39 : 38;
 
-		bg.x = x;
+		float heroPaneWidth = 30 + heroPaneExtraWidth;
+
+		bg.x = x + heroPaneExtraWidth;
 		bg.y = y;
 		if (large)  bg.size( 160, bg.height ); //HP bars must be 128px wide atm
 		else        bg.size(hpBarMaxWidth+32, bg.height ); //default max right is 50px health bar + 32
@@ -204,7 +242,7 @@ public class StatusPane extends Component {
 		avatar.y = bg.y - avatar.height / 2f + 16;
 		PixelScene.align(avatar);
 
-		heroInfo.setRect( x, y, 30, large ? 40 : 36 );
+		heroInfo.setRect( x, y, heroPaneWidth, large ? 40 : 36 );
 
 		compass.x = avatar.x + avatar.width / 2f - compass.origin.x;
 		compass.y = avatar.y + avatar.height / 2f - compass.origin.y;
@@ -214,8 +252,8 @@ public class StatusPane extends Component {
 			exp.x = x + 30;
 			exp.y = y + 30;
 
-			hp.x = shieldedHP.x = rawShielding.x = x + 30;
-			hp.y = shieldedHP.y = rawShielding.y = y + 19;
+			hp.x = shieldHP.x = Dot.x = x + 30;
+			hp.y = shieldHP.y = Dot.y = y + 19;
 
 			hpText.x = hp.x + (128 - hpText.width())/2f;
 			hpText.y = hp.y + 1;
@@ -227,7 +265,8 @@ public class StatusPane extends Component {
 
 			heroInfoOnBar.setRect(heroInfo.right(), y + 19, 130, 20);
 
-			buffs.setRect(x + 31, y, 128, 16);
+			//little extra for 14th buff
+			buffs.setRect(x + 31, y, 142, 16);
 
 			busy.x = x + bg.width + 1;
 			busy.y = y + bg.height - 9;
@@ -238,7 +277,14 @@ public class StatusPane extends Component {
 			exp.x = x+2;
 			exp.y = y+30;
 
-			float hpleft = x + 30;
+			if (heroPaneExtraWidth > 0){
+				heroPaneCutout.visible = true;
+				heroPaneCutout.x = x;
+				heroPaneCutout.y = y;
+				heroPaneCutout.size(heroPaneExtraWidth+4, heroPaneCutout.height);
+			}
+
+			float hpleft = x + heroPaneWidth;
 			if (hpBarMaxWidth < 82){
 				//the class variable assumes the left of the bar can't move, but we can inset it 9px
 				int hpWidth = (int)hpBarMaxWidth;
@@ -250,12 +296,11 @@ public class StatusPane extends Component {
 					hpCutout.y = y;
 				}
 				hp.frame(50-hpWidth, 40, 50, 4);
-				shieldedHP.frame(50-hpWidth, 44, 50, 4);
-				rawShielding.frame(50-hpWidth, 44, 50, 4);
+				shieldHP.frame(50-hpWidth, 44, 50, 4);
 			}
 
-			hp.x = shieldedHP.x = rawShielding.x = hpleft;
-			hp.y = shieldedHP.y = rawShielding.y = y + 2;
+			hp.x = shieldHP.x = Dot.x = hpleft;
+			hp.y = shieldHP.y = Dot.y = y + 2;
 
 			hpText.scale.set(PixelScene.align(0.5f));
 			hpText.x = hp.x + 1;
@@ -271,8 +316,13 @@ public class StatusPane extends Component {
 
 			heroInfoOnBar.setRect(heroInfo.right(), y, 50, 9);
 
-			buffs.firstRowWidth = buffBarTopRowMaxWidth;
-			buffs.setRect( x + 31, y + 8, 50, 15 );
+			if (buffBarRowMaxWidths != null){
+				buffs.rowWidthLimits = buffBarRowMaxWidths;
+			}
+			if (buffBarRowAdjusts != null){
+				buffs.rowHeightAdjusts = buffBarRowAdjusts;
+			}
+			buffs.setRect( x + heroPaneWidth + 1, y + 8, 55, 16 );
 
 			busy.x = x + 1;
 			busy.y = y + 37;
@@ -312,6 +362,7 @@ public class StatusPane extends Component {
 
 		int health = Dungeon.hero.HP;
 		int shield = Dungeon.hero.shielding();
+		int incomingDOT = Dungeon.hero.incomingDOT();
 		int max = Dungeon.hero.HT;
 
 		if (!Dungeon.hero.isAlive()) {
@@ -327,14 +378,21 @@ public class StatusPane extends Component {
 			avatar.resetColor();
 		}
 
-		hp.scale.x = Math.max( 0, (health-shield)/(float)max);
-		shieldedHP.scale.x = health/(float)max;
+		float healthPercent = health/(float)max;
+		float shieldPercent = shield/(float)max;
+		float DOTPercent    = incomingDOT/(float)max;
 
-		if (shield > health) {
-			rawShielding.scale.x = Math.min(1, shield / (float) max);
-		} else {
-			rawShielding.scale.x = 0;
+		if (healthPercent + shieldPercent > 1f){
+			float excess = healthPercent + shieldPercent;
+			healthPercent /= excess;
+			shieldPercent /= excess;
+			DOTPercent    /= excess;
 		}
+
+		hp.scale.x = healthPercent;
+		shieldHP.scale.x = healthPercent + shieldPercent;
+		Dot.scale.x = Math.min(DOTPercent, shieldHP.scale.x);
+		Dot.x = shieldHP.x + shieldHP.width() - Dot.width();
 
 		if (oldHP != health || oldShield != shield || oldMax != max){
 			if (shield <= 0) {
@@ -358,7 +416,7 @@ public class StatusPane extends Component {
 			expText.x = hp.x + (128 - expText.width())/2f;
 
 		} else {
-			exp.scale.x = (17 / exp.width) * Dungeon.hero.exp / Dungeon.hero.maxExp();
+			exp.scale.x = ((17 + heroPaneExtraWidth) / exp.width) * Dungeon.hero.exp / Dungeon.hero.maxExp();
 			expText.text(Dungeon.hero.exp + "/" + Dungeon.hero.maxExp());
 		}
 
@@ -378,7 +436,7 @@ public class StatusPane extends Component {
 			} else {
 				level.text( Integer.toString( lastLvl ) );
 				level.measure();
-				level.x = x + 25.5f - level.width() / 2f;
+				level.x = x + heroPaneExtraWidth + 25.5f - level.width() / 2f;
 				level.y = y + 31.0f - level.baseLine() / 2f;
 			}
 			PixelScene.align(level);
@@ -400,9 +458,10 @@ public class StatusPane extends Component {
 	public void alpha( float value ){
 		value = GameMath.gate(0, value, 1f);
 		bg.alpha(value);
+		heroPaneCutout.alpha(value);
+		hpCutout.alpha(value);
 		avatar.alpha(value);
-		rawShielding.alpha(0.5f*value);
-		shieldedHP.alpha(value);
+		shieldHP.alpha(value);
 		hp.alpha(value);
 		hpText.alpha(0.6f*value);
 		exp.alpha(value);

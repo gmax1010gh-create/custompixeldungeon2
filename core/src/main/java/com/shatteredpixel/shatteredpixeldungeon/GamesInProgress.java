@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -42,7 +42,8 @@ public class GamesInProgress {
 	public static int curSlot;
 
 	public static HeroClass selectedClass;
-
+	public static boolean randomizedClass = false;
+	
 	private static final String GAME_FOLDER = "game%d";
 	private static final String CUSTOM_GAME_FOLDER = "custom_game%d";
 	private static final String RANDOMIZER_GAME_FOLDER = "randomizer_game%d";
@@ -123,7 +124,7 @@ public class GamesInProgress {
 
 				Bundle bundle = FileUtils.bundleFromFile(gameFile(slot));
 
-				if (bundle.getInt("version") < ShatteredPixelDungeon.v2_4_2) {
+				if (bundle.getInt( "version" ) < ShatteredPixelDungeon.v3_1_1) {
 					info = null;
 				} else {
 

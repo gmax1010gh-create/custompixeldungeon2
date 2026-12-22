@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,7 +21,6 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.journal;
 
-import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Foliage;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.SacrificialFire;
@@ -36,7 +35,6 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.ImpShopkeeper;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.RatKing;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Shopkeeper;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Wandmaker;
-import com.shatteredpixel.shatteredpixeldungeon.items.EquipableItem;
 import com.shatteredpixel.shatteredpixeldungeon.items.Generator;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.LostBackpack;
@@ -376,8 +374,7 @@ public class Notes {
 		TEXT,
 		DEPTH,
 		ITEM_TYPE,
-		SPECIFIC_ITEM,
-		ITEM //for pre-3.1 save conversion
+		SPECIFIC_ITEM
 	}
 
 	public static class CustomRecord extends Record {
@@ -465,8 +462,8 @@ public class Notes {
 				case SPECIFIC_ITEM:
 					Item item = (Item) Reflection.newInstance(itemClass);
 					if (item.isIdentified() && item.icon != -1) {
-						Image secondIcon = new Image(Assets.Sprites.ITEM_ICONS);
-						secondIcon.frame(ItemSpriteSheet.Icons.film.get(item.icon));
+						Image secondIcon = new Image(ItemSpriteSheet.Icons.getTex(item.icon));
+						secondIcon.frame(ItemSpriteSheet.Icons.getFrame(item.icon));
 						return secondIcon;
 					}
 					return null;
@@ -524,15 +521,6 @@ public class Notes {
 
 			if (bundle.contains(ITEM_CLASS)) {
 				itemClass = bundle.getClass(ITEM_CLASS);
-				if (type == CustomType.ITEM){
-					//prior to v3.1 specific item notes and item type notes were the same
-					//we assume notes are for a specific item if they're for an equipment
-					if (EquipableItem.class.isAssignableFrom(itemClass)){
-						type = CustomType.SPECIFIC_ITEM;
-					} else {
-						type = CustomType.ITEM_TYPE;
-					}
-				}
 			}
 
 			title = bundle.getString(TITLE);

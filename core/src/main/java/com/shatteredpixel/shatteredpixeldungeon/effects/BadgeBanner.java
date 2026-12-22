@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -53,18 +53,25 @@ public class BadgeBanner extends Image {
 	private float time;
 	
 	private static TextureFilm atlas;
+	private static TextureFilm custAtlas;
 	
 	public static ArrayList<BadgeBanner> showing = new ArrayList<>();
 	
 	private BadgeBanner( int index ) {
-		
-		super( Assets.Interfaces.BADGES );
-		
-		if (atlas == null) {
-			atlas = new TextureFilm( texture, SIZE, SIZE );
+		super();
+		if (index < Badges.CUSTOM_THRESHOLD){
+			texture( Assets.Interfaces.BADGES );
+			if (atlas == null) {
+				atlas = new TextureFilm( texture, SIZE, SIZE );
+			}
+			setup(index);
+		} else {
+			texture( Assets.Custom.BADGES_CUSTOM );
+			if (custAtlas == null) {
+				custAtlas = new TextureFilm( texture, SIZE, SIZE );
+			}
+			setup(index - Badges.CUSTOM_THRESHOLD);
 		}
-		
-		setup(index);
 	}
 	
 	public void setup( int index ){
@@ -206,13 +213,23 @@ public class BadgeBanner extends Image {
 	public static boolean isShowingBadges(){
 		return !showing.isEmpty();
 	}
-	
+
 	public static Image image( int index ) {
-		Image image = new Image( Assets.Interfaces.BADGES );
-		if (atlas == null) {
-			atlas = new TextureFilm( image.texture, 16, 16 );
+		if (index < Badges.CUSTOM_THRESHOLD) {
+			Image image = new Image(Assets.Interfaces.BADGES);
+			if (atlas == null) {
+				atlas = new TextureFilm(image.texture, 16, 16);
+			}
+			image.frame(atlas.get(index));
+			return image;
+		} else {
+			Image image = new Image(Assets.Custom.BADGES_CUSTOM);
+			if (custAtlas == null) {
+				custAtlas = new TextureFilm(image.texture, 16, 16);
+			}
+			image.frame(custAtlas.get(index - Badges.CUSTOM_THRESHOLD));
+			return image;
 		}
-		image.frame( atlas.get( index ) );
-		return image;
+
 	}
 }

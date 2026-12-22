@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -31,9 +31,11 @@ import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.bags.Bag;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.CorpseDust;
+import com.shatteredpixel.shatteredpixeldungeon.items.quest.EscapeCrystal;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
 import com.shatteredpixel.shatteredpixeldungeon.items.trinkets.Trinket;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.ui.QuickSlotButton;
@@ -91,6 +93,15 @@ public enum Rankings {
 			rec.version = "v" + m.group();
 		} else {
 			rec.version = "";
+		}
+
+		EscapeCrystal crystal = Dungeon.hero.belongings.getItem(EscapeCrystal.class);
+		EscapeCrystal tempStore = new EscapeCrystal(); //yes we just use a second crystal to store current belongings lmao
+		if (crystal != null){
+			crystal.detachAll(Dungeon.hero.belongings.backpack);
+			tempStore.storeHeroBelongings(Dungeon.hero);
+			crystal.restoreHeroBelongings(Dungeon.hero, null);
+			tempStore.collect();
 		}
 
 		DateFormat format = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT);
@@ -169,6 +180,10 @@ public enum Rankings {
 		}
 		
 		save();
+
+		if (crystal != null){
+			tempStore.restoreHeroBelongings(Dungeon.hero, null);
+		}
 	}
 
 	private int score( boolean win ) {
@@ -183,6 +198,8 @@ public enum Rankings {
 			Statistics.progressScore = Math.min(Statistics.progressScore, 50_000);
 
 			if (Statistics.heldItemValue == 0) {
+				//note that if we died in the vault, we expect that pre-vault invent has been
+				// temporarily restored, vault invent. does not count for score.
 				for (Item i : Dungeon.hero.belongings) {
 					Statistics.heldItemValue += i.value();
 					if (i instanceof CorpseDust && Statistics.deepestFloor >= 10){
@@ -272,14 +289,19 @@ public enum Rankings {
 					}
 				}
 			}
-			if (!(item instanceof Trinket) && !Dungeon.quickslot.contains(item)) {
+			if (!(item instanceof Trinket)
+					&& !(item instanceof EscapeCrystal)
+					&& !Dungeon.quickslot.contains(item)) {
 				belongings.backpack.items.remove(item);
 			}
 		}
 
 		//remove all buffs (ones tied to equipment will be re-applied)
 		for(Buff b : Dungeon.hero.buffs()){
-			Dungeon.hero.remove(b);
+			//except Duelist's melee weapon charge buff
+			if (!(b instanceof MeleeWeapon.Charger)) {
+				Dungeon.hero.remove(b);
+			}
 		}
 
 		rec.gameData.put( HERO, Dungeon.hero );
@@ -451,6 +473,13 @@ public enum Rankings {
 
 		} catch (IOException e) {
 		}
+	}
+
+	//clears all loaded data
+	public void unload(){
+		records = null;
+		lastRecord = totalNumber = wonNumber = 0;
+		latestDaily = null;
 	}
 	
 	public static class Record implements Bundlable {

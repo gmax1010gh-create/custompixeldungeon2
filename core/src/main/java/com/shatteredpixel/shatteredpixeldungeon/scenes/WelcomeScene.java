@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -35,9 +35,9 @@ import com.shatteredpixel.shatteredpixeldungeon.journal.Document;
 import com.shatteredpixel.shatteredpixeldungeon.journal.Journal;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
-import com.shatteredpixel.shatteredpixeldungeon.ui.TitleBackground;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.ui.StyledButton;
+import com.shatteredpixel.shatteredpixeldungeon.ui.TitleBackground;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndError;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndHardNotification;
 import com.watabou.glwrap.Blending;
@@ -54,7 +54,7 @@ import java.util.Collections;
 
 public class WelcomeScene extends PixelScene {
 
-	private static final int LATEST_UPDATE = 859;
+	private static final int LATEST_UPDATE = ShatteredPixelDungeon.v4_0_0;
 
 	// used so that the game does not keep showing the window forever if cleaning
 	// fails
@@ -196,12 +196,9 @@ public class WelcomeScene extends PixelScene {
 			} else {
 				message = Messages.get(this, "patch_intro");
 				message += "\n";
-				// message += "\n" + Messages.get(this, "patch_balance");
 				message += "\n" + Messages.get(this, "patch_bugfixes");
 				message += "\n" + Messages.get(this, "patch_translations");
-
 			}
-
 		} else {
 			message = Messages.get(this, "what_msg");
 		}
@@ -243,20 +240,6 @@ public class WelcomeScene extends PixelScene {
 			Badges.loadGlobal();
 			Journal.loadGlobal();
 
-			// pre-unlock Cleric for those who already have a win
-			if (previousVersion <= ShatteredPixelDungeon.v2_5_4) {
-				if (Badges.isUnlocked(Badges.Badge.VICTORY) && !Badges.isUnlocked(Badges.Badge.UNLOCK_CLERIC)) {
-					Badges.unlock(Badges.Badge.UNLOCK_CLERIC);
-				}
-			}
-
-			if (previousVersion <= ShatteredPixelDungeon.v2_4_2) {
-				// Dwarf King's final journal entry changed, set it as un-read
-				if (Document.HALLS_KING.isPageRead(Document.KING_ATTRITION)) {
-					Document.HALLS_KING.unreadPage(Document.KING_ATTRITION);
-				}
-			}
-
 			try {
 				Rankings.INSTANCE.load();
 				for (Rankings.Record rec : Rankings.INSTANCE.records.toArray(new Rankings.Record[0])) {
@@ -287,10 +270,6 @@ public class WelcomeScene extends PixelScene {
 				Game.reportException(new RuntimeException("Rankings Updating Failed!", e));
 			}
 			Dungeon.daily = Dungeon.dailyReplay = false;
-
-			if (previousVersion <= ShatteredPixelDungeon.v2_4_2) {
-				Document.ADVENTURERS_GUIDE.findPage(Document.GUIDE_ALCHEMY);
-			}
 
 			Badges.saveGlobal(true);
 			Journal.saveGlobal(true);

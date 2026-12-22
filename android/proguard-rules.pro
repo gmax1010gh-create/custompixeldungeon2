@@ -225,6 +225,7 @@
 # LibGDX skin reflection (used in text fields)
 -keep class com.badlogic.gdx.graphics.Color { *; }
 -keep class com.badlogic.gdx.scenes.scene2d.ui.TextField$TextFieldStyle { *; }
+-keepnames class com.badlogic.gdx.scenes.scene2d.ui.TextField { *; }
 
 # LibGDX controllers
 -keep class com.badlogic.gdx.controllers.android.AndroidControllers { *; }
@@ -261,8 +262,9 @@
     public void storeInBundle(com.watabou.utils.Bundle);
 }
 
-# Keep Script subclasses for OpenGL shader reflection
--keep class * extends com.watabou.glscripts.Script
+# Keep Gizmo and Script subclasses for reflection (SPD v4.0.4)
+-keep class * extends com.watabou.noosa.Gizmo { *; }
+-keep class * extends com.watabou.glscripts.Script { *; }
 
 # ============================================================================
 # SECTION 11: REQUIRED KEEP RULES - LUAJ SCRIPTING

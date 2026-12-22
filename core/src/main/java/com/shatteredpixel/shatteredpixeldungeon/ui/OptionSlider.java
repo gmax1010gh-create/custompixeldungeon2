@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
+import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Chrome;
 import com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeConfig;
 import com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager;
@@ -29,6 +30,7 @@ import com.watabou.input.PointerEvent;
 import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.NinePatch;
 import com.watabou.noosa.PointerArea;
+import com.watabou.noosa.audio.Sample;
 import com.watabou.noosa.ui.Component;
 import com.watabou.utils.GameMath;
 import com.watabou.utils.PointF;
@@ -160,6 +162,14 @@ public abstract class OptionSlider extends Component {
 		}
 	}
 
+	public void enable( boolean value ) {
+		active = value;
+		title.alpha( value ? 1.0f : 0.3f );
+		minTxt.alpha( value ? 1.0f : 0.3f );
+		maxTxt.alpha( value ? 1.0f : 0.3f );
+		sliderNode.alpha( value ? 1.0f : 0.3f );
+	}
+
 	@Override
 	protected void createChildren() {
 		super.createChildren();
@@ -194,6 +204,7 @@ public abstract class OptionSlider extends Component {
 				sliderNode.x = GameMath.gate(sliderBG.x - 2, p.x - sliderNode.width() / 2,
 						sliderBG.x + sliderBG.width() - 2);
 				sliderNode.brightness(1.5f);
+				Sample.INSTANCE.play( Assets.Sounds.CLICK );
 			}
 
 			@Override
@@ -277,7 +288,7 @@ public abstract class OptionSlider extends Component {
 		boolean shouldUseSmallText = false;
 		if (isInCustomizerScene()) {
 			shouldUseSmallText = true;
-		} else if (title.width() > 0.7f * width) {
+		} else if (title.width() > 0.6f * width) {
 			shouldUseSmallText = true;
 		}
 

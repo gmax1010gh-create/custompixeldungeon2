@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -28,43 +28,41 @@ import com.shatteredpixel.shatteredpixeldungeon.items.quest.DwarfToken;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite;
-import com.shatteredpixel.shatteredpixeldungeon.ui.AccessibilityConstants;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 
-public class WndImp extends Window {
+public class WndImpOld extends Window {
 	
 	private static final int WIDTH      = 120;
+	private static final int BTN_HEIGHT = 20;
 	private static final int GAP        = 2;
 
-	public WndImp( final Imp imp, final DwarfToken tokens ) {
-
+	public WndImpOld( final Imp imp, final DwarfToken tokens ) {
+		
 		super();
-
+		
 		IconTitle titlebar = new IconTitle();
 		titlebar.icon( new ItemSprite( tokens.image(), null ) );
 		titlebar.label( Messages.titleCase( tokens.name() ) );
-		titlebar.setSize( WIDTH, titlebar.height() );
-		titlebar.setPos( 0, 0 );
+		titlebar.setRect( 0, 0, WIDTH, 0 );
 		add( titlebar );
-
+		
 		RenderedTextBlock message = PixelScene.renderTextBlock( Messages.get(this, "message"), 6 );
 		message.maxWidth(WIDTH);
 		message.setPos(0, titlebar.bottom() + GAP);
 		add( message );
-
-		int btnHeight = AccessibilityConstants.getButtonHeight();
+		
 		RedButton btnReward = new RedButton( Messages.get(this, "reward") ) {
 			@Override
 			protected void onClick() {
 				takeReward( imp, tokens, Imp.Quest.reward );
 			}
 		};
-		btnReward.setRect( 0, message.top() + message.height() + GAP, WIDTH, btnHeight );
+		btnReward.setRect( 0, message.top() + message.height() + GAP, WIDTH, BTN_HEIGHT );
 		add( btnReward );
-
+		
 		resize( WIDTH, (int)btnReward.bottom() );
 	}
 	
@@ -84,6 +82,6 @@ public class WndImp extends Window {
 		
 		imp.flee();
 		
-		Imp.Quest.complete();
+		Imp.Quest.oldComplete();
 	}
 }

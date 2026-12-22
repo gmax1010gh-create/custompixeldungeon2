@@ -4,6 +4,17 @@ All notable changes to Custom Pixel Dungeon 2 will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Updated Shattered Pixel Dungeon base from v3.2.4 (`875`) to v4.0.4 (`937`)
+  - Merged upstream gameplay, content (including the Vault quest, new enchantments, and the Skeleton Key artifact / Worn Key rename), UI, asset, and translation updates
+  - Upgraded libGDX to `1.14.2` and bumped `appVersionCode` to `937` / `appVersionName` to `2.3.0`
+  - Kept AGP `8.11.1`, Gradle `8.14.3`, Java `17`, and Firebase/mod/customizer/randomizer support
+  - Raised Android `compileSdk` to `36` (required by `androidx.core:1.17.0`) while keeping `targetSdk` at `35` and `minSdk` at `23`
+  - Updated Android and Desktop crash handling to match v4.0.4 (`AndroidCrashHandler` and `DesktopCrashHandler`, plus `appDevEmail`)
+  - Removed deprecated `NoosaScriptNoLighting` usages in favor of `NoosaScript.get()` while preserving `Visual.isGlobalInvert()` and custom theme/fog support
+  - Commented out hardcoded Windows `org.gradle.java.home` in `gradle.properties` for cross-platform and CI builds
+
 ### Added
 
 - Separate save files for Randomizer mode

@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -30,7 +30,6 @@ import android.os.Bundle;
 import android.view.ViewConfiguration;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
-
 import com.badlogic.gdx.Files;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
@@ -64,12 +63,14 @@ public class AndroidLauncher extends AndroidApplication {
 		try {
 			GdxNativesLoader.load();
 			FreeType.initFreeType();
-		} catch (Exception e) {
-			AndroidMissingNativesHandler.error = e;
-			Intent intent = new Intent(this, AndroidMissingNativesHandler.class);
+		} catch (Exception e){
+			GdxNativesLoader.disableNativesLoading = true;
+			Intent intent = new Intent(this, AndroidCrashHandler.class);
+			intent.putExtra(AndroidCrashHandler.EXCEPTION, e);
+			intent.putExtra(AndroidCrashHandler.TYPE, AndroidCrashHandler.TYPE_NATIVES);
 			startActivity(intent);
 			finish();
-			return;
+			//let initialization continue for a moment so that we can set up things libGDX expects to be set up
 		}
 
 		// there are some things we only need to set up on first launch
@@ -88,11 +89,39 @@ public class AndroidLauncher extends AndroidApplication {
 				Game.versionCode = 0;
 			}
 
+			String installer;
+			try {
+				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R){
+					installer = getPackageManager().getInstallSourceInfo(getPackageName()).getInstallingPackageName();
+				} else {
+					installer = getPackageManager().getInstallerPackageName(getPackageName());
+				}
+				if (installer == null) installer = "???";
+			} catch (Exception e) {
+				installer = "???";
+			}
+
 			Gdx.app = this;
 			// Configure update checking URL for Android
 			// Uses the same URL as desktop for simplicity
 			Updates.setCheckUrl(
 					"https://raw.githubusercontent.com/gmax1010gh-create/custompixeldungeon2/main/version.json");
+
+			//if we were installed by Google Play, then crash normally for automated reports
+			if (!installer.equals("com.android.vending")){
+				Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+					@Override
+					public void uncaughtException(Thread t, Throwable e) {
+						Intent intent = new Intent(AndroidLauncher.this, AndroidCrashHandler.class);
+						intent.putExtra(AndroidCrashHandler.EXCEPTION, e);
+						intent.putExtra(AndroidCrashHandler.TYPE, AndroidCrashHandler.TYPE_CRASH);
+						startActivity(intent);
+						finish();
+						android.os.Process.killProcess(android.os.Process.myPid());
+						System.exit(10);
+					}
+				});
+			}
 
 			FileUtils.setDefaultFileProperties(Files.FileType.Local, "");
 
@@ -111,14 +140,20 @@ public class AndroidLauncher extends AndroidApplication {
 		// a new way
 		// (API added in Android 13, functionality enforced in Android 16)
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-			getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT,
-					new OnBackInvokedCallback() {
+			//we post this to a runnable so that it's delayed and overrides
+			// default GDX back handling, which only sends a key down event
+			runnables.add(new Runnable() {
+				@Override
+				public void run() {
+					getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, new OnBackInvokedCallback() {
 						@Override
 						public void onBackInvoked() {
 							KeyEvent.addKeyEvent(new KeyEvent(Input.Keys.BACK, true));
 							KeyEvent.addKeyEvent(new KeyEvent(Input.Keys.BACK, false));
 						}
 					});
+				}
+			});
 		}
 
 		AndroidApplicationConfiguration config = new AndroidApplicationConfiguration();
@@ -157,6 +192,7 @@ public class AndroidLauncher extends AndroidApplication {
 		super.onResume();
 	}
 
+	@SuppressLint("GestureBackNavigation")
 	@Override
 	public void onBackPressed() {
 		// do nothing, game should catch all back presses

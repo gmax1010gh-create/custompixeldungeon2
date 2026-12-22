@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -77,6 +77,8 @@ public class Food extends Item {
 			Catalog.countUse(getClass());
 			
 			satisfy(hero);
+			Talent.onFoodEaten(hero, energy, this);
+			onEatFX(hero);
 			GLog.i( Messages.get(this, "eat_msg") );
 			
 			hero.sprite.operate( hero.pos );
@@ -85,8 +87,6 @@ public class Food extends Item {
 			eatSFX();
 			
 			hero.spend( eatingTime() );
-
-			Talent.onFoodEaten(hero, energy, this);
 			
 			Statistics.foodEaten++;
 			Badges.validateFoodEaten();
@@ -124,6 +124,10 @@ public class Food extends Item {
 		}
 
 		Buff.affect(hero, Hunger.class).satisfy(foodVal);
+	}
+
+	protected void onEatFX(Hero hero){
+		//do nothing by default
 	}
 	
 	@Override
