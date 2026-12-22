@@ -426,7 +426,14 @@ public abstract class Wand extends Item {
 	}
 
 	public void updateLevel() {
-		maxCharges = Math.min( initialCharges() + level(), 10 );
+		int baseMax = Math.min( initialCharges() + level(), 10 );
+		float chargeMult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.WAND_CHARGES, 0.1f, 10.0f);
+		if (chargeMult != 1.0f) {
+			maxCharges = Math.max(1, Math.min(40, Math.round(baseMax * chargeMult)));
+		} else {
+			maxCharges = baseMax;
+		}
 		curCharges = Math.min( curCharges, maxCharges );
 	}
 	
@@ -486,7 +493,12 @@ public abstract class Wand extends Item {
 			}
 		}
 		
-		curCharges -= cursed ? 1 : chargesPerCast();
+		if (com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.WAND_INFINITE_CHARGES)) {
+			curCharges = maxCharges;
+		} else {
+			curCharges -= cursed ? 1 : chargesPerCast();
+		}
 
 		//remove magic charge at a higher priority, if we are benefiting from it are and not the
 		//wand that just applied it
@@ -548,18 +560,24 @@ public abstract class Wand extends Item {
 		//+0: 66.67% (2/3)
 		//+1: 26.67% (4/15)
 		//+2: 6.67%  (1/15)
+		float upgMult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.UPGRADE_CHANCE, 0.1f, 10.0f);
 		int n = 0;
-		if (Random.Int(3) == 0) {
+		if (Random.Float() < Math.min(1f, (1f / 3f) * upgMult)) {
 			n++;
-			if (Random.Int(5) == 0){
+			if (Random.Float() < Math.min(1f, 0.2f * upgMult)){
 				n++;
 			}
 		}
+		n += com.shatteredpixel.shatteredpixeldungeon.Customizations.getInt(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.BONUS_ITEM_UPGRADE_LEVEL, 0, 5);
 		level(n);
-		curCharges += n;
+		curCharges = Math.min(maxCharges, curCharges + n);
 		
 		//30% chance to be cursed
-		if (Random.Float() < 0.3f) {
+		boolean curseFree = com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.CURSE_FREE_LOOT);
+		if (!curseFree && Random.Float() < 0.3f) {
 			cursed = true;
 		}
 
@@ -850,6 +868,8 @@ public abstract class Wand extends Item {
 			if (Regeneration.regenOn()) {
 				float chargeToGain = (1f / turnsToCharge);
 				chargeToGain *= RingOfEnergy.rechargeSpeedMultiplier(target);
+				chargeToGain *= com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+						com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.WAND_RECHARGE, 0.1f, 10.0f);
 
 				if (target instanceof Hero
 						&& ((Hero) target).heroClass != HeroClass.CLERIC

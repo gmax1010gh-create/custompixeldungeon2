@@ -288,6 +288,11 @@ public class Potion extends Item {
 		}
 	}
 	
+	public static float customEffectMultiplier() {
+		return com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.POTION_EFFECT, 0.1f, 10.0f);
+	}
+
 	protected void drink( Hero hero ) {
 		
 		detach( hero.belongings.backpack );
@@ -321,6 +326,16 @@ public class Potion extends Item {
 				Dungeon.level.pressCell( cell );
 			}
 			shatter( cell );
+
+			if (!anonymous && com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.INFINITE_CONSUMABLES)
+					&& Dungeon.hero != null && Dungeon.hero.belongings != null) {
+				Item refund = duplicate();
+				if (refund != null) {
+					refund.quantity(1);
+					refund.collect(Dungeon.hero.belongings.backpack);
+				}
+			}
 
 			if (!anonymous && (mustThrowPots.contains(getClass()) || canThrowPots.contains(getClass()) || this instanceof Brew)) {
 				Catalog.countUse(getClass());

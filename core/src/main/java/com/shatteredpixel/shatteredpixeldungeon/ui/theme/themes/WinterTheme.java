@@ -33,77 +33,69 @@ public class WinterTheme extends ThemeConfig {
                 .description("Chilly atmosphere with falling snow. (Auto-applied Dec-Feb)")
                 .holidayTheme(true)
 
-                // Cool Blue Windows
-                .windowBg(0xE6001122) // Dark blue bg
-                .windowBorder(0xFF88CCFF) // Light Blue
-                .windowShadow(0x66000022)
-                .windowTitleBg(0xFF003355)
-                .windowTitleText(0xFFFFFFFF) // White
+                // Frosty glacier-blue chrome tints (calibrated for hardlight)
+                .windowBg(0xFF6282A4)
+                .windowBorder(0xFF99DDFF)
+                .windowShadow(0x66081830)
+                .windowTitleBg(0xFF567EA8)
+                .windowTitleText(0xFFEEF8FF)
 
-                // Blue Buttons
-                .buttonBg(0xFF003355)
-                .buttonBgPressed(0xFF004477)
-                .buttonBgDisabled(0xFF001122)
-                .buttonText(0xFF88CCFF)
-                .buttonTextDisabled(0xFF446688)
-                .buttonBorder(0xFF88CCFF)
-                .styledButtonBg(0xFF003355)
-                .styledButtonIcon(0xFF88CCFF)
+                .buttonBg(0xFF6B94BA)
+                .buttonBgPressed(0xFF88B4DC)
+                .buttonBgDisabled(0xFF3E5874)
+                .buttonText(0xFFCCF0FF)
+                .buttonTextDisabled(0xFF6688AA)
+                .buttonBorder(0xFF99DDFF)
+                .styledButtonBg(0xFF6B94BA)
+                .styledButtonIcon(0xFFCCF0FF)
 
-                // Cool HUD
-                .hudHealthBar(0xFFFF4444) // Red (contrast)
-                .hudHealthBarBg(0xFF660000)
-                .hudExpBar(0xFF44FFFF) // Cyan
-                .hudExpBarBg(0xFF004444)
-                .hudShieldBar(0xFFFFFFFF) // White
-                .hudLevelText(0xFF88CCFF)
-                .hudDepthText(0xFF88CCFF)
-                .toolbarBg(0xE6001122)
-                .toolbarSlotBg(0xFF003355)
-                .toolbarSlotBorder(0xFF88CCFF)
+                .hudHealthBar(0xFFFF5555)
+                .hudHealthBarBg(0xFF661818)
+                .hudExpBar(0xFF66FFFF)
+                .hudExpBarBg(0xFF184C5C)
+                .hudShieldBar(0xFFFFFFFF)
+                .hudLevelText(0xFFAADDFF)
+                .hudDepthText(0xFFAADDFF)
+                .toolbarBg(0xFF6282A4)
+                .toolbarSlotBg(0xFF6B94BA)
+                .toolbarSlotBorder(0xFF99DDFF)
                 .toolbarDangerMode(0xFFFF4444)
-                .inventoryBg(0xE6001122)
-                .inventorySlotBg(0xFF003355)
-                .inventorySlotBorder(0xFF88CCFF)
-                .inventoryGoldText(0xFFFFFF88) // Pale Yellow
+                .inventoryBg(0xFF6282A4)
+                .inventorySlotBg(0x99486E92)
+                .inventorySlotBorder(0xFF99DDFF)
+                .inventoryGoldText(0xFFFFFF99)
 
-                // World rendering
-                .fogOfWarColor(0x88001133) // Dark blue tint
-                .fogOfWarAlpha(0.5f)
-                .shadowColor(0x66000022)
-                .levelBgTint(0xFFEEFFFF) // Cool blue tint
-                .levelBgBrightness(1.1f) // Brighter (snow reflection)
+                .fogOfWarColor(0x990A182B)
+                .fogOfWarAlpha(0.58f)
+                .shadowColor(0x66081830)
+                .levelBgTint(0xFFEEFFFF)
+                .levelBgBrightness(1.08f)
 
-                // Text colors
                 .textPrimary(0xFFFFFFFF)
-                .textSecondary(0xFFAACCEE)
-                .textPositive(0xFF44FFFF)
-                .textNegative(0xFFFF4444)
-                .textWarning(0xFFFFCC00)
-                .textHighlight(0xFF88CCFF)
-                .textTitle(0xFFFFFFFF)
+                .textSecondary(0xFFBBDDFF)
+                .textPositive(0xFF66FFFF)
+                .textNegative(0xFFFF5555)
+                .textWarning(0xFFFFDD66)
+                .textHighlight(0xFF99DDFF)
+                .textTitle(0xFFCCEEFF)
 
-                // Tabs
-                .tabBg(0xFF003355)
-                .tabBgSelected(0xFF004477)
-                .tabBorder(0xFF88CCFF)
-                .tabIcon(0xFF88AADD)
+                .tabBg(0xFF587A9C)
+                .tabBgSelected(0xFF76A0C8)
+                .tabBorder(0xFF99DDFF)
+                .tabIcon(0xFF99BBEE)
                 .tabIconSelected(0xFFFFFFFF)
 
-                // Sliders
-                .sliderBg(0xFF003355)
-                .sliderFg(0xFF88CCFF)
-                .sliderKnob(0xFFFFFFFF)
-                .checkboxBg(0xFF003355)
-                .checkboxChecked(0xFF88CCFF)
+                .sliderBg(0xFF1E3650)
+                .sliderFg(0xFF99DDFF)
+                .sliderKnob(0xFFEEF8FF)
+                .checkboxBg(0xFF6B94BA)
+                .checkboxChecked(0xFF99DDFF)
 
-                // Quick bag
-                .quickBagBg(0xE6001122)
-                .quickBagSlotBg(0xFF003355)
-                .quickBagSlotBorder(0xFF88CCFF)
+                .quickBagBg(0xFF6282A4)
+                .quickBagSlotBg(0x99486E92)
+                .quickBagSlotBorder(0xFF99DDFF)
 
-                // Effects
-                .enableSnowfall(true) // Let it snow!
+                .enableSnowfall(true)
         );
     }
 }

@@ -430,7 +430,14 @@ public class SkeletonKey extends Artifact {
 	public class keyRecharge extends ArtifactBuff {
 		@Override
 		public boolean act() {
-			if (charge < chargeCap
+			if (!cursed && target.buff(MagicImmune.class) == null
+					&& (com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+							com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ARTIFACT_INFINITE_CHARGES)
+						|| com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+							com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.INFINITE_KEYS))) {
+				charge = chargeCap;
+				partialCharge = 0;
+			} else if (charge < chargeCap
 					&& !cursed
 					&& target.buff(MagicImmune.class) == null
 					&& Regeneration.regenOn()) {
@@ -443,7 +450,8 @@ public class SkeletonKey extends Artifact {
 					partialCharge --;
 					charge ++;
 
-					if (charge == chargeCap){
+					if (charge >= chargeCap){
+						charge = chargeCap;
 						partialCharge = 0;
 					}
 				}
@@ -634,6 +642,10 @@ public class SkeletonKey extends Artifact {
 		}
 
 		public void processExcessKeys(){
+			if (com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.INFINITE_KEYS)) {
+				return;
+			}
 			int keysNeeded = ironKeysNeeded[Dungeon.depth];
 			boolean removed = false;
 			if (keysNeeded >= 0) {

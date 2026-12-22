@@ -25,6 +25,7 @@ import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Chrome;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
+import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
@@ -165,13 +166,32 @@ public class InterlevelScene extends PixelScene {
 				break;
 		}
 
-		// flush the texture cache whenever moving between regions, helps reduce memory
-		// load
+		// Apply Custom Mode FPS cap / VSync on level transition
+		com.shatteredpixel.shatteredpixeldungeon.windows.WndPerformance.applyRuntimePerformanceSettings();
+
+		// flush the texture cache whenever moving between regions (or every floor when configured)
 		int region = (int) Math.ceil(loadingDepth / 5f);
-		if (region != lastRegion) {
+		boolean clearEveryFloor = SPDSettings.customMode()
+				&& com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.shouldClearCacheOnFloorChange();
+		if (region != lastRegion || clearEveryFloor) {
 			TextureCache.clear();
 			TitleBackground.reset();
 			lastRegion = region;
+			if (SPDSettings.customMode()
+					&& com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.isPerfLoggingEnabled()) {
+				Runtime rt = Runtime.getRuntime();
+				long usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024L * 1024L);
+				long maxMb = rt.maxMemory() / (1024L * 1024L);
+				com.shatteredpixel.shatteredpixeldungeon.utils.GLog.i(
+						"[Perf] Floor " + loadingDepth + " cache cleared | Heap " + usedMb + "/" + maxMb + "MB");
+			}
+		} else if (SPDSettings.customMode()
+				&& com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.isPerfLoggingEnabled()) {
+			Runtime rt = Runtime.getRuntime();
+			long usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024L * 1024L);
+			long maxMb = rt.maxMemory() / (1024L * 1024L);
+			com.shatteredpixel.shatteredpixeldungeon.utils.GLog.i(
+					"[Perf] Floor " + loadingDepth + " transition | Heap " + usedMb + "/" + maxMb + "MB");
 		}
 
 		int loadingCenter = 400;

@@ -34,78 +34,70 @@ public class LunarNewYearTheme extends ThemeConfig {
             .description("恭喜發財 (Auto-applied Jan 21 - Feb 20)")
             .holidayTheme(true)
 
-            // Deep red and gold windows for traditional prosperity symbolism
-            .windowBg(0xE6AA0000)              // Deep lucky red background
-            .windowBorder(0xFFFFDD00)          // Bright gold border for prosperity
-            .windowShadow(0x88550000)          // Deep red shadow
-            .windowTitleBg(0xFFCC0000)         // Bright crimson title bar
-            .windowTitleText(0xFFFFDD00)       // Gold text on red
+            // Lucky crimson & gold chrome tints (calibrated for hardlight)
+            .windowBg(0xFFBB5852)
+            .windowBorder(0xFFFFDD33)
+            .windowShadow(0x88440808)
+            .windowTitleBg(0xFFCC5544)
+            .windowTitleText(0xFFFFEE55)
 
-            // Red and gold buttons for festive feel
-            .buttonBg(0xFFDD0000)              // Bright red buttons
-            .buttonBgPressed(0xFFFF0000)
-            .buttonBgDisabled(0xFF880000)
-            .buttonText(0xFFFFDD00)
-            .buttonTextDisabled(0xFFEEDD00)
-            .buttonBorder(0xFFFFDD00)
-            .styledButtonBg(0xFFDD0000)
-            .styledButtonIcon(0xFFFFDD00)
+            .buttonBg(0xFFCC5A4E)
+            .buttonBgPressed(0xFFE67060)
+            .buttonBgDisabled(0xFF7A3530)
+            .buttonText(0xFFFFEE55)
+            .buttonTextDisabled(0xFFCCAA44)
+            .buttonBorder(0xFFFFDD33)
+            .styledButtonBg(0xFFCC5A4E)
+            .styledButtonIcon(0xFFFFEE55)
 
-            // Red and gold HUD for traditional celebration atmosphere
-            .hudHealthBar(0xFFFF0000)          // Bright red for life energy
-            .hudHealthBarBg(0xFF660000)
-            .hudExpBar(0xFFFFDD00)             // Gold for prosperity/advancement
-            .hudExpBarBg(0xFF885500)
-            .hudShieldBar(0xFFFFEEDD)          // Light gold for protection
-            .hudLevelText(0xFFFFDD00)
-            .hudDepthText(0xFFFFDD00)
-            .toolbarBg(0xE6AA0000)
-            .toolbarSlotBg(0xFFDD0000)
-            .toolbarSlotBorder(0xFFFFDD00)
-            .toolbarDangerMode(0xFFFF0000)
-            .inventoryBg(0xE6AA0000)
-            .inventorySlotBg(0xFFDD0000)
-            .inventorySlotBorder(0xFFFFDD00)
-            .inventoryGoldText(0xFFFFDD00)
+            .hudHealthBar(0xFFFF3333)
+            .hudHealthBarBg(0xFF661111)
+            .hudExpBar(0xFFFFDD33)
+            .hudExpBarBg(0xFF775511)
+            .hudShieldBar(0xFFFFEEDD)
+            .hudLevelText(0xFFFFEE55)
+            .hudDepthText(0xFFFFEE55)
+            .toolbarBg(0xFFBB5852)
+            .toolbarSlotBg(0xFFCC5A4E)
+            .toolbarSlotBorder(0xFFFFDD33)
+            .toolbarDangerMode(0xFFFF2222)
+            .inventoryBg(0xFFBB5852)
+            .inventorySlotBg(0x99993B32)
+            .inventorySlotBorder(0xFFFFDD33)
+            .inventoryGoldText(0xFFFFEE44)
 
-            // Warm reddish-gold fog for festive, warm atmosphere
-            .fogOfWarColor(0x88DD8800)
-            .fogOfWarAlpha(0.35f)
-            .shadowColor(0x88550000)
-            .levelBgTint(0xFFFFEEDD)           // Warm gold-tinted background
+            .fogOfWarColor(0x99240C08)
+            .fogOfWarAlpha(0.58f)
+            .shadowColor(0x88440808)
+            .levelBgTint(0xFFFFEEDD)
             .levelBgBrightness(1.05f)
 
-            // Gold and red text for celebration atmosphere
             .textPrimary(0xFFFFFFFF)
             .textSecondary(0xFFFFEEDD)
-            .textPositive(0xFFFFDD00)
-            .textNegative(0xFFFF0000)
-            .textWarning(0xFFFFDD00)
-            .textHighlight(0xFFFFDD00)
-            .textTitle(0xFFFFDD00)
+            .textPositive(0xFFFFEE44)
+            .textNegative(0xFFFF5544)
+            .textWarning(0xFFFFDD33)
+            .textHighlight(0xFFFFEE55)
+            .textTitle(0xFFFFDD33)
 
-            // Red and gold tabs
-            .tabBg(0xFFDD0000)
-            .tabBgSelected(0xFFFF0000)
-            .tabBorder(0xFFFFDD00)
-            .tabIcon(0xFFFFDD00)
-            .tabIconSelected(0xFFFFFFDD)
+            .tabBg(0xFFB54E46)
+            .tabBgSelected(0xFFD6685C)
+            .tabBorder(0xFFFFDD33)
+            .tabIcon(0xFFFFDD33)
+            .tabIconSelected(0xFFFFFFAA)
 
-            // Gold sliders with red track
-            .sliderBg(0xFF880000)
-            .sliderFg(0xFFFFDD00)
-            .sliderKnob(0xFFFFDD00)
-            .checkboxBg(0xFFDD0000)
-            .checkboxChecked(0xFFFFDD00)
+            .sliderBg(0xFF551A16)
+            .sliderFg(0xFFFFDD33)
+            .sliderKnob(0xFFFFEE55)
+            .checkboxBg(0xFFCC5A4E)
+            .checkboxChecked(0xFFFFEE55)
 
-            // Red and gold quick bags
-            .quickBagBg(0xE6AA0000)
-            .quickBagSlotBg(0xFFDD0000)
-            .quickBagSlotBorder(0xFFFFDD00)
+            .quickBagBg(0xFFBB5852)
+            .quickBagSlotBg(0x99993B32)
+            .quickBagSlotBorder(0xFFFFDD33)
 
-            // Festive particle effects
-            .enableSnowfall(false)  // Lunar New Year typically not snowy
-            .particleMultiplier(1.5f)  // Slightly enhanced particles for fireworks effect
+            .enableSnowfall(false)
+            .particleMultiplier(1.5f)
         );
     }
 }

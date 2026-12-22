@@ -41,6 +41,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Awareness;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Barrier;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Berserk;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bless;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Blindness;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Charm;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Combo;
@@ -256,17 +257,26 @@ public class Hero extends Char {
 	public Hero() {
 		super();
 
-		HP = HT = Math.round(20 * com.shatteredpixel.shatteredpixeldungeon.Customizations.heroHealthMultiplier());
 		STR = STARTING_STR;
 
-		// Apply customizer settings if flagged
-		if (com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getBoolean("apply_customizer_start", false)) {
-			STR = com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getInt("customizer_strength", STARTING_STR);
-			lvl = com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getInt("customizer_level", 1);
-			// Optionally set experience gain multiplier as a static/global for use in exp
-			// logic
-			com.shatteredpixel.shatteredpixeldungeon.SPDSettings.put("current_exp_gain_multiplier",
-					com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getFloat("customizer_exp_mult", 1.0f));
+		// Apply custom starting level and strength directly in Custom Mode
+		if (com.shatteredpixel.shatteredpixeldungeon.Customizations.isActiveCustomGameplay()) {
+			int customStr = com.shatteredpixel.shatteredpixeldungeon.Customizations.getInt(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.HERO_STARTING_STRENGTH, 1, 30);
+			int customLvl = com.shatteredpixel.shatteredpixeldungeon.Customizations.getInt(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.HERO_STARTING_LEVEL, 1, 30);
+			STR = customStr;
+			if (customLvl > 1) {
+				lvl = customLvl;
+				attackSkill = 10 + (lvl - 1);
+				defenseSkill = 5 + (lvl - 1);
+			}
+		}
+
+		HP = HT = Math.max(1,
+				Math.round((20 + 5 * (lvl - 1)) * com.shatteredpixel.shatteredpixeldungeon.Customizations.heroHealthMultiplier()));
+		if (CustomizerSettings.getBooleanSafe(CustomizerSettings.KEY_ONE_HP, false)) {
+			HP = HT = 1;
 		}
 
 		belongings = new Belongings(this);
@@ -285,22 +295,20 @@ public class Hero extends Char {
 			HT += buff(ElixirOfMight.HTBoost.class).boost();
 		}
 
-		// Apply customization health multiplier
-		HT = Math.max(1,
-				Math.round(HT * com.shatteredpixel.shatteredpixeldungeon.Customizations.heroHealthMultiplier()));
-
-		// Apply custom run health multiplier
-		// FIX Bug #1: Added null check for customRunConfig to prevent NPE
-		if (com.shatteredpixel.shatteredpixeldungeon.Dungeon.isCustomRun()
+		// Apply customization / custom run health multiplier (single pass, no double-stacking)
+		float customHealth = com.shatteredpixel.shatteredpixeldungeon.Customizations.heroHealthMultiplier();
+		if (Math.abs(customHealth - 1.0f) > 0.001f) {
+			HT = Math.max(1, Math.round(HT * customHealth));
+		} else if (com.shatteredpixel.shatteredpixeldungeon.Dungeon.isCustomRun()
 				&& com.shatteredpixel.shatteredpixeldungeon.Dungeon.customRunConfig != null) {
 			HT = Math.max(1,
 					Math.round(HT
 							* com.shatteredpixel.shatteredpixeldungeon.Dungeon.customRunConfig.hero.healthMultiplier));
 		}
 
-		// PHASE 5: Enforce One HP Challenge mode
+		// Enforce One HP Challenge mode
 		if (CustomizerSettings.getBooleanSafe(CustomizerSettings.KEY_ONE_HP, false)) {
-			HT = 1; // Hard cap on max HP in One HP challenge
+			HT = 1;
 		}
 
 		if (boostHP) {
@@ -455,10 +463,11 @@ public class Hero extends Char {
 				|| (tier == 4 && armorAbility == null)) {
 			return 0;
 		} else if (lvl >= Talent.tierLevelThresholds[tier + 1]) {
-			return Talent.tierLevelThresholds[tier + 1] - Talent.tierLevelThresholds[tier] - talentPointsSpent(tier)
-					+ bonusTalentPoints(tier);
+			return Math.max(0, Talent.tierLevelThresholds[tier + 1] - Talent.tierLevelThresholds[tier]
+					- talentPointsSpent(tier) + bonusTalentPoints(tier));
 		} else {
-			return 1 + lvl - Talent.tierLevelThresholds[tier] - talentPointsSpent(tier) + bonusTalentPoints(tier);
+			return Math.max(0, 1 + lvl - Talent.tierLevelThresholds[tier] - talentPointsSpent(tier)
+					+ bonusTalentPoints(tier));
 		}
 	}
 
@@ -477,9 +486,14 @@ public class Hero extends Char {
 			bonus += 2;
 		}
 
-		// FIX H-4: Apply Customizer talent bonus only at level 2+ (System 3.5)
+		// Apply Customizer talent bonus at level 2+ (clamped so total stars remain >= 0)
 		if (lvl >= 2) {
-			bonus += com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.getTalentBonus();
+			int customBonus = com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.getTalentBonus();
+			int baseTierTotal = Talent.tierLevelThresholds[tier + 1] - Talent.tierLevelThresholds[tier];
+			if (baseTierTotal + bonus + customBonus < 0) {
+				customBonus = -(baseTierTotal + bonus);
+			}
+			bonus += customBonus;
 		}
 
 		return bonus;
@@ -634,14 +648,8 @@ public class Hero extends Char {
 		}
 
 		// Apply custom hero accuracy multiplier
-		// Read from snapshotted settings (via Customizations) or SPDSettings
-		Float accOverride = com.shatteredpixel.shatteredpixeldungeon.Customizations
-				.overrideFloat("custom_hero_accuracy");
-		if (accOverride != null) {
-			accuracy *= accOverride;
-		} else {
-			accuracy *= SPDSettings.getFloat("custom_hero_accuracy", 1.0f);
-		}
+		accuracy *= com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.HERO_ACCURACY, 0.1f, 5.0f);
 
 		if (!RingOfForce.fightingUnarmed(this)) {
 			return Math.max(1, Math.round(attackSkill * accuracy * wep.accuracyFactor(this, target)));
@@ -694,14 +702,8 @@ public class Hero extends Char {
 		}
 
 		// Apply custom hero evasion multiplier
-		// Read from snapshotted settings (via Customizations) or SPDSettings
-		Float evaOverride = com.shatteredpixel.shatteredpixeldungeon.Customizations
-				.overrideFloat("custom_hero_evasion");
-		if (evaOverride != null) {
-			evasion *= evaOverride;
-		} else {
-			evasion *= SPDSettings.getFloat("custom_hero_evasion", 1.0f);
-		}
+		evasion *= com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.HERO_EVASION, 0.1f, 5.0f);
 
 		return Math.max(1, Math.round(evasion));
 	}
@@ -760,6 +762,13 @@ public class Hero extends Char {
 			dr += buff(HoldFast.class).armorBonus();
 		}
 
+		// Apply custom hero defense (DR) multiplier
+		float defMult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.HERO_DEFENSE_MULTIPLIER, 0.1f, 5.0f);
+		if (Math.abs(defMult - 1.0f) > 0.001f) {
+			dr = Math.max(0, Math.round(dr * defMult));
+		}
+
 		return dr;
 	}
 
@@ -783,11 +792,11 @@ public class Hero extends Char {
 			}
 		}
 
-		// Apply customization attack strength multiplier
-		dmg = Math.round(dmg * com.shatteredpixel.shatteredpixeldungeon.Customizations.heroAttackStrength());
-
-		// Apply custom run damage multiplier
-		if (com.shatteredpixel.shatteredpixeldungeon.Dungeon.isCustomRun()
+		// Apply customization / custom run attack strength multiplier (single pass, no double-stacking)
+		float customAtk = com.shatteredpixel.shatteredpixeldungeon.Customizations.heroAttackStrength();
+		if (Math.abs(customAtk - 1.0f) > 0.001f) {
+			dmg = Math.round(dmg * customAtk);
+		} else if (com.shatteredpixel.shatteredpixeldungeon.Dungeon.isCustomRun()
 				&& com.shatteredpixel.shatteredpixeldungeon.Dungeon.customRunConfig != null) {
 			dmg = Math.round(
 					dmg * com.shatteredpixel.shatteredpixeldungeon.Dungeon.customRunConfig.hero.damageMultiplier);
@@ -849,16 +858,11 @@ public class Hero extends Char {
 
 		speed = AscensionChallenge.modifyHeroSpeed(speed);
 
-		// Apply customization speed multiplier
-		speed *= com.shatteredpixel.shatteredpixeldungeon.Customizations.heroSpeedMultiplier();
-
-		// FIX Bug H-8: Apply customizer animation speed multiplier setting
-		float animSpeed = com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getFloat("custom_mech_animation_speed",
-				1.0f);
-		speed *= animSpeed;
-
-		// Apply custom run speed multiplier
-		if (com.shatteredpixel.shatteredpixeldungeon.Dungeon.isCustomRun()
+		// Apply customization / custom run speed multiplier (single pass, no double-stacking; animation speed is visual-only in CharSprite)
+		float customSpeed = com.shatteredpixel.shatteredpixeldungeon.Customizations.heroSpeedMultiplier();
+		if (Math.abs(customSpeed - 1.0f) > 0.001f) {
+			speed *= customSpeed;
+		} else if (com.shatteredpixel.shatteredpixeldungeon.Dungeon.isCustomRun()
 				&& com.shatteredpixel.shatteredpixeldungeon.Dungeon.customRunConfig != null) {
 			speed *= com.shatteredpixel.shatteredpixeldungeon.Dungeon.customRunConfig.hero.speedMultiplier;
 		}
@@ -944,6 +948,8 @@ public class Hero extends Char {
 		}
 	}
 
+	private float turnAccumulator = 0f;
+
 	@Override
 	public void spend(float time) {
 		super.spend(time);
@@ -952,6 +958,14 @@ public class Hero extends Char {
 	@Override
 	public void spendConstant(float time) {
 		super.spendConstant(time);
+		if (time > 0f) {
+			turnAccumulator += time;
+			int wholeTurns = (int) turnAccumulator;
+			if (wholeTurns > 0) {
+				Dungeon.turnCount += wholeTurns;
+				turnAccumulator -= wholeTurns;
+			}
+		}
 	}
 
 	public void spendAndNextConstant(float time) {
@@ -968,13 +982,39 @@ public class Hero extends Char {
 
 	@Override
 	public boolean act() {
-		// PHASE 5: Check Time Trial limit
-		int timeTrialLimit = com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.getIntClamped(
-				com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.KEY_TIME_TRIAL,
-				0, 0, Integer.MAX_VALUE);
-		if (timeTrialLimit > 0 && Dungeon.turnCount >= timeTrialLimit) {
-			GLog.n("Time Trial limit exceeded! (" + Dungeon.turnCount + "/" + timeTrialLimit + " turns)");
+		// No-Save Mode: resuming an exited single-session run ends the run immediately
+		if (Dungeon.noSaveViolated) {
+			Dungeon.noSaveViolated = false;
+			GLog.n("No-Save Mode: Exiting the session ended your run!");
 			Dungeon.fail(this);
+			reallyDie(this);
+			return false;
+		}
+
+		// Permablind Challenge: ensure blindness stays permanently active
+		if (CustomizerSettings.getBooleanSafe(CustomizerSettings.KEY_PERMABLIND, false)
+				&& buff(Blindness.class) == null) {
+			Buff.affect(this, Blindness.class, Float.POSITIVE_INFINITY);
+		}
+
+		// Real-time Time Trial limit (1h / 2h / 4h / 8h via gameStartTime)
+		long timeTrialLimitSec = CustomizerSettings.getTimeTrialLimitSeconds();
+		if (timeTrialLimitSec > 0 && Dungeon.gameStartTime > 0) {
+			long elapsedSec = (System.currentTimeMillis() - Dungeon.gameStartTime) / 1000L;
+			if (elapsedSec >= timeTrialLimitSec) {
+				GLog.n("Time Trial limit exceeded! (" + (elapsedSec / 60) + " min elapsed)");
+				Dungeon.fail(this);
+				reallyDie(this);
+				return false;
+			}
+		}
+
+		// Turn Limit challenge enforcement (1000 / 2500 / 5000 / 10000 actual turns)
+		int turnLimit = CustomizerSettings.getTurnLimitTurns();
+		if (turnLimit > 0 && Dungeon.turnCount >= turnLimit) {
+			GLog.n("Turn Limit exceeded! (" + Dungeon.turnCount + "/" + turnLimit + " turns)");
+			Dungeon.fail(this);
+			reallyDie(this);
 			return false;
 		}
 
@@ -2008,6 +2048,7 @@ public class Hero extends Char {
 	}
 
 	private boolean walkingToVisibleTrapInFog = false;
+	private int lastWarnedTrapCell = -1;
 
 	private boolean getCloser(final int target) {
 
@@ -2082,6 +2123,20 @@ public class Hero extends Char {
 			if (buff(GreaterHaste.class) != null) {
 				delay = 0;
 			}
+
+			// Path-Finding Warning: warn once and stop before stepping onto a visible active trap
+			if (CustomizerSettings.isPathfindWarningEnabled()
+					&& !flying
+					&& Dungeon.level.traps.get(step) != null
+					&& Dungeon.level.traps.get(step).visible
+					&& Dungeon.level.traps.get(step).active
+					&& lastWarnedTrapCell != step) {
+				lastWarnedTrapCell = step;
+				GLog.w("Warning: Trap ahead! Tap again to step onto it.");
+				interrupt();
+				return false;
+			}
+			lastWarnedTrapCell = -1;
 
 			if (Dungeon.level.pit[step] && !Dungeon.level.solid[step]
 					&& (!flying || buff(Levitation.class) != null && buff(Levitation.class).detachesWithinDelay(delay / speed()))){
@@ -2217,11 +2272,9 @@ public class Hero extends Char {
 
 		// xp granted by ascension challenge is only for on-exp gain effects
 		if (source != AscensionChallenge.class) {
-			// Apply experience gain multiplier if starting from CustomizerScene
-			if (SPDSettings.getBoolean("apply_customizer_start", false)) {
-				float expMultiplier = SPDSettings.getFloat("custom_hero_exp_gain_multiplier", 1.0f);
-				exp = Math.round(exp * expMultiplier);
-			}
+			float expMultiplier = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.HERO_EXP_GAIN_MULTIPLIER, 0.1f, 5.0f);
+			exp = Math.round(exp * expMultiplier);
 			this.exp += exp;
 		}
 		float percent = exp / (float) maxExp();
@@ -2460,45 +2513,45 @@ public class Hero extends Char {
 			}
 		}
 
+		// Ironman Mode: strict permadeath disables all Ankhs and revives
+		boolean ironman = CustomizerSettings.getBooleanSafe(CustomizerSettings.KEY_IRONMAN_MODE, false);
+		int resMode = ironman ? 0 : CustomizerSettings.getResurrectionMode();
+
+		// MODE 0: DISABLED (or Ironman) - No revives allowed
+		if (resMode == 0) {
+			Actor.fixTime();
+			super.die(cause);
+			applyDeathPenalty();
+			reallyDie(cause);
+			return;
+		}
+
+		// MODE 2: GUARANTEED - Always resurrect immediately, even without an Ankh
+		if (resMode == 2) {
+			interrupt();
+			resurrectHero(ankh);
+			return;
+		}
+
 		if (ankh != null) {
 			interrupt();
 
-			// Check customizer resurrection mode
-			int resMode = CustomizerSettings.getResurrectionMode();
-
-			// MODE 0: DISABLED - Ankh doesn't work at all
-			if (resMode == 0) {
-				// Don't use ankh, proceed to death
-				Actor.fixTime();
-				super.die(cause);
-				applyDeathPenalty(); // FIX H-5: Apply death penalty
-				reallyDie(cause);
-				return;
-			}
-
-			// MODE 3: LIMITED - Check resurrection count
+			// MODE 3: LIMITED - Check resurrection count (up to 3 revives per run)
 			if (resMode == 3) {
 				if (Dungeon.resurrectionCount >= 3) {
 					GLog.w("The Ankh has no power left... you have died.");
 					Actor.fixTime();
 					super.die(cause);
-					applyDeathPenalty(); // FIX H-5: Apply death penalty
+					applyDeathPenalty();
 					reallyDie(cause);
 					return;
 				}
-				// Increment resurrection count
 				Dungeon.resurrectionCount++;
 			}
 
-			// MODE 2: GUARANTEED - Always resurrect immediately (skip normal ankh logic)
-			if (resMode == 2) {
-				resurrectHero(ankh);
-				return;
-			}
-
-			// MODE 1: NORMAL - Use vanilla ankh behavior
+			// MODE 1 (NORMAL) & MODE 3 (LIMITED): vanilla ankh behavior with Full HP / Death Penalty / Infinite Ankh support
 			if (ankh.isBlessed()) {
-				this.HP = HT / 4;
+				this.HP = CustomizerSettings.shouldFullHPResurrect() ? HT : Math.max(1, HT / 4);
 
 				PotionOfHealing.cure(this);
 				Buff.prolong(this, Invulnerability.class, Invulnerability.DURATION);
@@ -2507,10 +2560,14 @@ public class Hero extends Char {
 				GameScene.flash(0x80FFFF40);
 				Sample.INSTANCE.play(Assets.Sounds.TELEPORT);
 				GLog.w(Messages.get(this, "revive"));
+				applyRevivePenalty();
 				Statistics.ankhsUsed++;
 				Catalog.countUse(Ankh.class);
 
-				ankh.detach(belongings.backpack);
+				if (!com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+						com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.INFINITE_ANKH)) {
+					ankh.detach(belongings.backpack);
+				}
 
 				for (Char ch : Actor.chars()) {
 					if (ch instanceof DriedRose.GhostHero) {
@@ -2549,13 +2606,12 @@ public class Hero extends Char {
 
 		Actor.fixTime();
 		super.die(cause);
-		applyDeathPenalty(); // FIX H-5: Apply death penalty
+		applyDeathPenalty();
 		reallyDie(cause);
 	}
 
 	/**
-	 * FIX Bug H-5: Apply death penalty based on customizer settings
-	 * Called when hero dies permanently (no ankh or resurrection disabled)
+	 * Apply death penalty on permanent death.
 	 */
 	private void applyDeathPenalty() {
 		int penalty = CustomizerSettings.getDeathPenalty();
@@ -2563,119 +2619,99 @@ public class Hero extends Char {
 			case 0: // NO PENALTY
 				GLog.p("You have died.");
 				break;
-
 			case 1: // EQUIPMENT LOSS
-				// Drop all equipped items
-				if (belongings.weapon != null) {
-					belongings.weapon.doDrop(this);
-					belongings.weapon = null;
-				}
-				if (belongings.armor != null) {
-					belongings.armor.doDrop(this);
-					belongings.armor = null;
-				}
-				if (belongings.artifact != null) {
-					belongings.artifact.doDrop(this);
-					belongings.artifact = null;
-				}
-				if (belongings.misc != null) {
-					belongings.misc.doDrop(this);
-					belongings.misc = null;
-				}
-				if (belongings.ring != null) {
-					belongings.ring.doDrop(this);
-					belongings.ring = null;
-				}
+				dropEquippedItems();
 				GLog.w("You have died, and your equipment was lost!");
 				break;
-
 			case 2: // GOLD LOSS
-				int goldLoss = Statistics.goldCollected / 4; // Lose 25% of collected gold
+				int goldLoss = Statistics.goldCollected / 4;
 				Dungeon.gold = Math.max(0, Dungeon.gold - goldLoss);
 				GLog.w("You have died, and lost " + goldLoss + " gold!");
 				break;
-
 			case 3: // EXPERIENCE LOSS
-				int expLoss = exp / 4; // Lose 25% of current XP
+				int expLoss = exp / 4;
 				exp = Math.max(0, exp - expLoss);
 				GLog.w("You have died, and lost " + expLoss + " experience!");
 				break;
 		}
 	}
 
-	/**
-	 * Customizer resurrection handler with configurable HP and penalties
-	 */
-	private void resurrectHero(Ankh ankh) {
-		// Determine HP restoration
-		if (CustomizerSettings.shouldFullHPResurrect()) {
-			this.HP = HT;
-		} else {
-			this.HP = HT / 2;
-		}
-
-		// Cure debuffs and add invulnerability
-		PotionOfHealing.cure(this);
-		Buff.prolong(this, Invulnerability.class, Invulnerability.DURATION);
-
-		// Visual and audio effects
-		SpellSprite.show(this, SpellSprite.ANKH);
-		GameScene.flash(0x80FFFF40);
-		Sample.INSTANCE.play(Assets.Sounds.TELEPORT);
-
-		// Apply death penalty
+	private void applyRevivePenalty() {
 		int penalty = CustomizerSettings.getDeathPenalty();
 		switch (penalty) {
-			case 0: // NO PENALTY
-				GLog.p("The Ankh glows brightly as you are brought back to life!");
+			case 0:
 				break;
-
-			case 1: // EQUIPMENT LOSS
-				// Drop all equipped items
-				if (belongings.weapon != null) {
-					belongings.weapon.doDrop(this);
-					belongings.weapon = null;
-				}
-				if (belongings.armor != null) {
-					belongings.armor.doDrop(this);
-					belongings.armor = null;
-				}
-				if (belongings.artifact != null) {
-					belongings.artifact.doDrop(this);
-					belongings.artifact = null;
-				}
-				if (belongings.misc != null) {
-					belongings.misc.doDrop(this);
-					belongings.misc = null;
-				}
-				if (belongings.ring != null) {
-					belongings.ring.doDrop(this);
-					belongings.ring = null;
-				}
+			case 1:
+				dropEquippedItems();
 				GLog.w("You have been revived, but your equipment was lost!");
 				break;
-
-			case 2: // GOLD LOSS
-				int goldLoss = Statistics.goldCollected / 4; // Lose 25% of collected gold
+			case 2:
+				int goldLoss = Math.max(Dungeon.gold, Statistics.goldCollected) / 4;
 				Dungeon.gold = Math.max(0, Dungeon.gold - goldLoss);
 				GLog.w("You have been revived, but lost " + goldLoss + " gold!");
 				break;
-
-			case 3: // EXPERIENCE LOSS
-				int expLoss = exp / 4; // Lose 25% of current XP
+			case 3:
+				int expLoss = exp / 4;
 				exp = Math.max(0, exp - expLoss);
 				GLog.w("You have been revived, but lost " + expLoss + " experience!");
 				break;
 		}
+	}
 
-		// Update statistics and catalog
-		Statistics.ankhsUsed++;
-		Catalog.countUse(Ankh.class);
+	private void dropEquippedItems() {
+		if (belongings.weapon != null) {
+			belongings.weapon.doDrop(this);
+			belongings.weapon = null;
+		}
+		if (belongings.armor != null) {
+			belongings.armor.doDrop(this);
+			belongings.armor = null;
+		}
+		if (belongings.artifact != null) {
+			belongings.artifact.doDrop(this);
+			belongings.artifact = null;
+		}
+		if (belongings.misc != null) {
+			belongings.misc.doDrop(this);
+			belongings.misc = null;
+		}
+		if (belongings.ring != null) {
+			belongings.ring.doDrop(this);
+			belongings.ring = null;
+		}
+	}
 
-		// Remove ankh from inventory
-		ankh.detach(belongings.backpack);
+	/**
+	 * Customizer guaranteed resurrection handler (works with or without an Ankh).
+	 */
+	private void resurrectHero(Ankh ankh) {
+		this.HP = CustomizerSettings.shouldFullHPResurrect() ? HT : Math.max(1, HT / 2);
 
-		// Check for ghost hero
+		PotionOfHealing.cure(this);
+		Buff.prolong(this, Invulnerability.class, Invulnerability.DURATION);
+
+		SpellSprite.show(this, SpellSprite.ANKH);
+		GameScene.flash(0x80FFFF40);
+		Sample.INSTANCE.play(Assets.Sounds.TELEPORT);
+
+		if (CustomizerSettings.getDeathPenalty() == 0) {
+			GLog.p(ankh != null
+					? "The Ankh glows brightly as you are brought back to life!"
+					: "A mysterious force brings you back to life!");
+		} else {
+			applyRevivePenalty();
+		}
+
+		Dungeon.resurrectionCount++;
+		if (ankh != null) {
+			Statistics.ankhsUsed++;
+			Catalog.countUse(Ankh.class);
+			if (!com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.INFINITE_ANKH)) {
+				ankh.detach(belongings.backpack);
+			}
+		}
+
 		for (Char ch : Actor.chars()) {
 			if (ch instanceof DriedRose.GhostHero) {
 				((DriedRose.GhostHero) ch).sayAnhk();
@@ -2780,8 +2816,8 @@ public class Hero extends Char {
 
 		super.move(step, travelling);
 
-		// AUTO-PICKUP SYSTEM (Phase 2.4 - Customizer)
-		if (travelling && Dungeon.customizerActive) {
+		// AUTO-PICKUP SYSTEM (active whenever custom gameplay is enabled)
+		if (travelling && com.shatteredpixel.shatteredpixeldungeon.Customizations.isActiveCustomGameplay()) {
 			performAutoPickup();
 		}
 
@@ -2858,10 +2894,13 @@ public class Hero extends Char {
 				Buff.affect(this, Hunger.class).affectHunger(-4);
 			} else if (Dungeon.level.distance(pos, doorCell) <= 1) {
 				boolean hasKey = true;
+				boolean infiniteKeys = com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+						com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.INFINITE_KEYS);
 				if (Dungeon.branch != 0){
 					hasKey = false; //keys currently do not work in sub-floors
 				} else if (door == Terrain.LOCKED_DOOR) {
-					hasKey = Notes.remove(new IronKey(Dungeon.depth));
+					IronKey key = new IronKey(Dungeon.depth);
+					hasKey = infiniteKeys ? (Notes.keyCount(key) > 0) : Notes.remove(key);
 					if (hasKey) {
 						if (keyUseTrack != null){
 							keyUseTrack.processIronLockOpened();
@@ -2873,7 +2912,8 @@ public class Hero extends Char {
 					Level.set(doorCell, Terrain.DOOR);
 					GLog.i( Messages.get(SkeletonKey.class, "force_lock"));
 				} else if (door == Terrain.CRYSTAL_DOOR) {
-					hasKey = Notes.remove(new CrystalKey(Dungeon.depth));
+					CrystalKey key = new CrystalKey(Dungeon.depth);
+					hasKey = infiniteKeys ? (Notes.keyCount(key) > 0) : Notes.remove(key);
 					if (hasKey) {
 						if (keyUseTrack != null){
 							keyUseTrack.processCrystalLockOpened();
@@ -2883,7 +2923,8 @@ public class Hero extends Char {
 						CellEmitter.get(doorCell).start(Speck.factory(Speck.DISCOVER), 0.025f, 20);
 					}
 				} else {
-					hasKey = Notes.remove(new WornKey(Dungeon.depth));
+					WornKey key = new WornKey(Dungeon.depth);
+					hasKey = infiniteKeys ? (Notes.keyCount(key) > 0) : Notes.remove(key);
 					if (hasKey) {
 						Level.set(doorCell, Terrain.UNLOCKED_EXIT);
 					}
@@ -2910,17 +2951,21 @@ public class Hero extends Char {
 				Buff.affect(this, Hunger.class).affectHunger(-4);
 			} else if (Dungeon.level.distance(pos, heap.pos) <= 1){
 				boolean hasKey = true;
+				boolean infiniteKeys = com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+						com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.INFINITE_KEYS);
 				if (heap.type == Type.SKELETON || heap.type == Type.REMAINS) {
 					Sample.INSTANCE.play( Assets.Sounds.BONES );
 				} else if (heap.type == Type.LOCKED_CHEST){
 					//keys currently do not work in sub-floors
-					hasKey = Dungeon.branch == 0 && Notes.remove(new GoldenKey(Dungeon.depth));
+					GoldenKey key = new GoldenKey(Dungeon.depth);
+					hasKey = Dungeon.branch == 0 && (infiniteKeys ? (Notes.keyCount(key) > 0) : Notes.remove(key));
 					if (hasKey && keyUseTrack != null){
 						keyUseTrack.processGoldLockOpened();
 					}
 				} else if (heap.type == Type.CRYSTAL_CHEST){
 					//keys currently do not work in sub-floors
-					hasKey = Dungeon.branch == 0 && Notes.remove(new CrystalKey(Dungeon.depth));
+					CrystalKey key = new CrystalKey(Dungeon.depth);
+					hasKey = Dungeon.branch == 0 && (infiniteKeys ? (Notes.keyCount(key) > 0) : Notes.remove(key));
 					if (hasKey && keyUseTrack != null){
 						keyUseTrack.processCrystalLockOpened();
 					}
@@ -3176,42 +3221,45 @@ public class Hero extends Char {
 	 * Phase 2.4 - Auto-Pickup System
 	 */
 	private void performAutoPickup() {
-		// Get the heap at hero's current position
 		Heap heap = Dungeon.level != null ? Dungeon.level.heaps.get(pos) : null;
-
 		if (heap == null || heap.isEmpty()) {
-			return; // No items to pick up
+			return;
 		}
 
-		// FIX Bug H-3: Only auto-pickup when not in combat (no visible enemies)
+		// Only auto-pickup when not in combat (no visible enemies)
 		if (visibleEnemies() > 0) {
-			return; // Don't auto-pickup during combat
+			return;
 		}
 
-		// Get auto-pickup mode
-		int autoPickupValue = SPDSettings
-				.getInt(com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.KEY_AUTO_PICKUP, 0);
-		com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.AutoPickupMode mode = com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.AutoPickupMode
-				.fromInt(autoPickupValue);
+		int autoPickupValue = com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.getAutoPickupModeValue();
+		com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.AutoPickupMode mode =
+				com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.AutoPickupMode.fromInt(autoPickupValue);
+		if (mode == com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.AutoPickupMode.DISABLED) {
+			return;
+		}
 
-		// Check if we should auto-pickup this item
-		Item topItem = heap.peek();
-		if (topItem != null && shouldAutoPickup(topItem, mode)) {
-			// FIX Hu-4: Check if heap is safe to pick up (not a chest, not for sale, not on
-			// trap, etc.)
-			if (heap.type == Heap.Type.HEAP && Dungeon.level.traps.get(pos) == null) {
-				try {
-					// Attempt to pick up the item
-					Item item = heap.peek();
-					if (item != null) {
-						if (item.doPickUp(this)) {
-							heap.pickUp();
-						}
-						// If inventory is full, doPickUp returns false and item stays on ground
-					}
-				} catch (Exception e) {
-					// Silently fail - don't crash game if pickup fails
+		// Only pick up safe ground heaps (not chests, shops, or tiles with active traps)
+		if (heap.type != Heap.Type.HEAP || Dungeon.level.traps.get(pos) != null) {
+			return;
+		}
+
+		Item item = heap.peek();
+		if (item != null && shouldAutoPickup(item, mode)) {
+			// Respect No Items Challenge before collecting
+			int noItemsMode = com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.getNoItemsMode();
+			if (noItemsMode > 0 && !item.unique && !(item instanceof Key)) {
+				return;
+			}
+			try {
+				// Collect directly without calling spendAndNext() mid-move
+				if (item.collect(belongings.backpack)) {
+					heap.pickUp();
+					GameScene.pickUp(item, pos);
+					Sample.INSTANCE.play(Assets.Sounds.ITEM);
+					GLog.i("Auto-picked up: " + item.name());
 				}
+			} catch (Exception e) {
+				// Silently ignore if pickup cannot complete
 			}
 		}
 	}
@@ -3236,10 +3284,10 @@ public class Hero extends Char {
 				return item instanceof com.shatteredpixel.shatteredpixeldungeon.items.Gold ||
 						item instanceof com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion ||
 						item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll ||
-						item instanceof com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
+						item instanceof com.shatteredpixel.shatteredpixeldungeon.items.food.Food ||
+						item instanceof Dewdrop;
 
 			case ALL:
-				// Pickup everything except quest items, artifacts in use, etc.
 				return !(item.unique && item.isIdentified());
 
 			default:
@@ -3247,11 +3295,12 @@ public class Hero extends Char {
 		}
 	}
 
-	// ===== PHASE 3 TIER 4: QUALITY OF LIFE SYSTEMS =====
+	// ===== QUALITY OF LIFE SYSTEMS =====
 
 	/**
-	 * System 3.9A: Auto-Equip Better Gear
-	 * Automatically equips superior weapons and armor when found
+	 * Auto-Equip Better Gear:
+	 * Only equips identified, uncursed weapons/armor strictly stronger by effective score (tier * 2 + level).
+	 * Never unequips Mage's Staff or armor bearing a Broken Seal.
 	 */
 	private void checkAutoEquip() {
 		if (!com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.isAutoEquipEnabled()) {
@@ -3262,53 +3311,67 @@ public class Hero extends Char {
 			return;
 		}
 
-		// Check backpack for better equipment
 		for (Item item : belongings.backpack.items.toArray(new Item[0])) {
-			if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon) {
-				com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon w = (com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon) item;
-				// Check if this weapon is better and we can use it
-				if (w.STRReq() <= STR()) {
-					// Check if current weapon is also a melee weapon to compare tiers
-					if (belongings.weapon == null ||
-							(belongings.weapon instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon
-									&&
-									w.tier > ((com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon) belongings.weapon).tier)) {
-
-						// Unequip and collect current weapon
-						if (belongings.weapon != null) {
-							Item oldWeapon = (Item) belongings.weapon;
-							belongings.weapon = null;
-							if (!oldWeapon.collect()) {
-								Dungeon.level.drop(oldWeapon, pos);
-							}
+			if (item instanceof MeleeWeapon) {
+				MeleeWeapon w = (MeleeWeapon) item;
+				if (!w.isIdentified() || w.cursed || w.STRReq() > STR()) {
+					continue;
+				}
+				// Never replace the Mage's Staff
+				if (belongings.weapon instanceof MagesStaff) {
+					continue;
+				}
+				boolean shouldEquip = false;
+				if (belongings.weapon == null) {
+					shouldEquip = true;
+				} else if (belongings.weapon instanceof MeleeWeapon) {
+					MeleeWeapon cur = (MeleeWeapon) belongings.weapon;
+					int candidateScore = w.tier * 2 + w.level();
+					int currentScore = cur.tier * 2 + cur.level();
+					shouldEquip = !cur.cursed && candidateScore > currentScore;
+				}
+				if (shouldEquip) {
+					if (belongings.weapon != null) {
+						if (!belongings.weapon.doUnequip(this, false, false)) {
+							continue;
 						}
-						// FIX Bug H-1: Check inventory space before auto-equipping
-						if (item.detach(belongings.backpack) != null) {
-							belongings.weapon = w;
-							w.activate(this);
-							GLog.p("Auto-equipped: " + w.name());
-						}
+					}
+					if (w.detach(belongings.backpack) != null) {
+						belongings.weapon = w;
+						w.activate(this);
+						GLog.p("Auto-equipped: " + w.name());
+						Item.updateQuickslot();
 					}
 				}
 			} else if (item instanceof Armor) {
 				Armor a = (Armor) item;
-				// Check if this armor is better and we can use it
-				if (a.STRReq() <= STR()) {
-					if (belongings.armor == null || a.tier > belongings.armor.tier) {
-						// Unequip and collect current armor
-						if (belongings.armor != null) {
-							Armor oldArmor = belongings.armor;
-							belongings.armor = null;
-							if (!oldArmor.collect()) {
-								Dungeon.level.drop(oldArmor, pos);
-							}
+				if (!a.isIdentified() || a.cursed || a.STRReq() > STR()) {
+					continue;
+				}
+				// Never replace armor carrying the Warrior's Broken Seal
+				if (belongings.armor != null && belongings.armor.checkSeal() != null) {
+					continue;
+				}
+				boolean shouldEquip = false;
+				if (belongings.armor == null) {
+					shouldEquip = true;
+				} else {
+					Armor cur = belongings.armor;
+					int candidateScore = a.tier * 2 + a.level();
+					int currentScore = cur.tier * 2 + cur.level();
+					shouldEquip = !cur.cursed && candidateScore > currentScore;
+				}
+				if (shouldEquip) {
+					if (belongings.armor != null) {
+						if (!belongings.armor.doUnequip(this, false, false)) {
+							continue;
 						}
-						// FIX Bug H-1: Check inventory space before auto-equipping
-						if (item.detach(belongings.backpack) != null) {
-							belongings.armor = a;
-							a.activate(this);
-							GLog.p("Auto-equipped: " + a.name());
-						}
+					}
+					if (a.detach(belongings.backpack) != null) {
+						belongings.armor = a;
+						a.activate(this);
+						GLog.p("Auto-equipped: " + a.name());
+						Item.updateQuickslot();
 					}
 				}
 			}
@@ -3316,41 +3379,32 @@ public class Hero extends Char {
 	}
 
 	/**
-	 * System 3.9B: Auto-Dew Vial Usage
-	 * Automatically uses dew vials when health is low
+	 * Auto-Use Waterskin:
+	 * Automatically drinks from the hero's Waterskin when HP drops below 50%.
 	 */
 	private void checkAutoDew() {
 		if (!com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.isAutoDewEnabled()) {
 			return;
 		}
 
-		// Only use if below 75% health
-		if (HP >= HT * 0.75f) {
+		if (HP >= HT * 0.5f || belongings == null) {
 			return;
 		}
 
-		if (belongings == null || belongings.backpack == null) {
-			return;
-		}
-
-		// Search for dew vial (check class name to avoid import issues)
-		for (Item item : belongings.backpack.items.toArray(new Item[0])) {
-			// FIX Bug H-7: Null check before accessing item
-			if (item != null && item.getClass().getSimpleName().equals("DewVial")) {
-				// Calculate HP restoration
-				int hpGain = HT - HP;
-				HP = HT;
-				if (item.detach(belongings.backpack) != null) { // Verify detach succeeded
-					GLog.p("Auto-used dew vial! Restored " + hpGain + " HP.");
-				}
-				return; // Only use one at a time
+		com.shatteredpixel.shatteredpixeldungeon.items.Waterskin waterskin =
+				belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.Waterskin.class);
+		if (waterskin != null && waterskin.actions(this).contains("DRINK")) {
+			int preHP = HP;
+			waterskin.execute(this, "DRINK");
+			if (HP > preHP) {
+				GLog.p("Auto-drank from Waterskin!");
 			}
 		}
 	}
 
 	/**
-	 * System 3.9C: Quick-Slot Auto-Refill
-	 * Automatically refills quick slots with appropriate items
+	 * Quick-Slot Auto-Refill:
+	 * Refills depleted placeholder quickslots with matching items searched across all bags.
 	 */
 	private void checkQuickslotRefill() {
 		if (!com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.isQuickslotRefillEnabled()) {
@@ -3361,38 +3415,15 @@ public class Hero extends Char {
 			return;
 		}
 
-		// Check each quick slot
 		for (int i = 0; i < com.shatteredpixel.shatteredpixeldungeon.QuickSlot.SIZE; i++) {
 			Item slotItem = Dungeon.quickslot.getItem(i);
-
-			// If slot is empty or item is depleted, refill it
-			if (slotItem == null || slotItem.quantity() <= 0) {
-				// FIX Bug H-6: Use exact class matching instead of instanceof
-				// If we have a reference item, find the exact same class
-				Class<?> targetClass = (slotItem != null) ? slotItem.getClass() : null;
-
-				if (targetClass != null) {
-					// Try to find exact same class
-					for (Item item : belongings.backpack.items) {
-						if (item != null && item.getClass() == targetClass) {
-							Dungeon.quickslot.setSlot(i, item);
-							GLog.p("Auto-refilled quick slot " + (i + 1));
-							break;
-						}
-					}
-				} else {
-					// Fallback: find any consumable type (backwards compatibility)
-					for (Item item : belongings.backpack.items) {
-						if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.MissileWeapon
-								||
-								item instanceof com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion ||
-								item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll ||
-								item instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand) {
-
-							Dungeon.quickslot.setSlot(i, item);
-							GLog.p("Auto-refilled quick slot " + (i + 1));
-							break;
-						}
+			if (slotItem != null && slotItem.quantity() <= 0) {
+				Class<?> targetClass = slotItem.getClass();
+				for (Item item : belongings.getAllItems(Item.class)) {
+					if (item != null && item.getClass() == targetClass && item.quantity() > 0) {
+						Dungeon.quickslot.setSlot(i, item);
+						GLog.p("Auto-refilled quick slot " + (i + 1) + ": " + item.name());
+						break;
 					}
 				}
 			}

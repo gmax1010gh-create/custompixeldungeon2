@@ -193,6 +193,11 @@ public abstract class Scroll extends Item {
 		}
 	}
 	
+	public static float customEffectMultiplier() {
+		return com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.SCROLL_EFFECT, 0.1f, 10.0f);
+	}
+
 	public abstract void doRead();
 
 	public void readAnimation() {

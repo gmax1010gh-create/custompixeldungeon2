@@ -59,15 +59,26 @@ public abstract class DamageWand extends Wand{
 			}
 			Sample.INSTANCE.play(Assets.Sounds.HIT_STRONG, 0.75f, 1.2f);
 		}
+		float mult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.WAND_DAMAGE, 0.1f, 10.0f);
+		if (mult != 1.0f && dmg > 0) {
+			dmg = Math.max(1, Math.round(dmg * mult));
+		}
 		return dmg;
 	}
 
 	@Override
 	public String statsDesc() {
+		float mult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.WAND_DAMAGE, 0.1f, 10.0f);
 		if (levelKnown)
-			return Messages.get(this, "stats_desc", min(), max());
+			return Messages.get(this, "stats_desc",
+					Math.max(1, Math.round(min() * mult)),
+					Math.max(1, Math.round(max() * mult)));
 		else
-			return Messages.get(this, "stats_desc", min(0), max(0));
+			return Messages.get(this, "stats_desc",
+					Math.max(1, Math.round(min(0) * mult)),
+					Math.max(1, Math.round(max(0) * mult)));
 	}
 
 	@Override

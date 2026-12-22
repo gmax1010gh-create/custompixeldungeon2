@@ -82,6 +82,10 @@ public abstract class Trap implements Bundlable {
 	}
 
 	public Trap hide() {
+		if (com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getBoolean(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.TRAPS_ALWAYS_VISIBLE, false)) {
+			return reveal();
+		}
 		if (canBeHidden) {
 			visible = false;
 			GameScene.updateMap(pos);
@@ -100,6 +104,12 @@ public abstract class Trap implements Bundlable {
 			Dungeon.level.discover(pos);
 			Bestiary.setSeen(getClass());
 			Bestiary.countEncounter(getClass());
+			// If hero triggered this trap directly and No Trap Damage is enabled, skip trap activation
+			if (Dungeon.hero != null && Dungeon.hero.pos == pos
+					&& com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getBoolean(
+							com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.HERO_NO_TRAP_DAMAGE, false)) {
+				return;
+			}
 			activate();
 		}
 	}

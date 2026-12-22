@@ -562,6 +562,17 @@ public class VaultLevel extends CityLevel {
 		return Reflection.newInstance(cls);
 	}
 
+	/**
+	 * Returns custom Vault stealth difficulty multiplier (0.5x easier stealth to 2.0x harder stealth).
+	 * Scales guard detection sensitivity and stealth patrol speed on v4.0.4 Vault floors.
+	 */
+	public static float stealthDifficultyMultiplier() {
+		float val = com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.VAULT_STEALTH_DIFFICULTY, 1.0f);
+		if (Float.isNaN(val) || Float.isInfinite(val)) return 1.0f;
+		return Math.max(0.25f, Math.min(3.0f, val));
+	}
+
 	@Override
 	public void rollForChampion(Mob m) {
 		//no champions on this level

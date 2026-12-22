@@ -35,6 +35,13 @@ public class Blindness extends FlavourBuff {
 	
 	@Override
 	public void detach() {
+		// In Permablind challenge, Blindness cannot be cured while hero is alive
+		if (target == Dungeon.hero && target != null && target.isAlive()
+				&& com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getBoolean(
+						com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.MECH_PERMABLIND, false)) {
+			postpone(Float.POSITIVE_INFINITY);
+			return;
+		}
 		super.detach();
 		Dungeon.observe();
 	}
@@ -46,7 +53,11 @@ public class Blindness extends FlavourBuff {
 
 	@Override
 	public float iconFadePercent() {
-		return Math.max(0, (DURATION - visualcooldown()) / DURATION);
+		float cd = visualcooldown();
+		if (Float.isInfinite(cd) || cd > DURATION * 100f) {
+			return 0f;
+		}
+		return Math.max(0, (DURATION - cd) / DURATION);
 	}
 
 }

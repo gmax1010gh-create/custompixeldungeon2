@@ -366,13 +366,17 @@ abstract public class MissileWeapon extends Weapon {
 		//+0: 75% (3/4)
 		//+1: 20% (4/20)
 		//+2: 5%  (1/20)
+		float upgMult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.UPGRADE_CHANCE, 0.1f, 10.0f);
 		int n = 0;
-		if (Random.Int(4) == 0) {
+		if (Random.Float() < Math.min(1f, 0.25f * upgMult)) {
 			n++;
-			if (Random.Int(5) == 0) {
+			if (Random.Float() < Math.min(1f, 0.20f * upgMult)) {
 				n++;
 			}
 		}
+		n += com.shatteredpixel.shatteredpixeldungeon.Customizations.getInt(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.BONUS_ITEM_UPGRADE_LEVEL, 0, 5);
 		level(n);
 
 		//we use a separate RNG here so that variance due to things like parchment scrap
@@ -381,11 +385,15 @@ abstract public class MissileWeapon extends Weapon {
 
 			//30% chance to be cursed
 			//10% chance to be enchanted
+			boolean curseFree = com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.CURSE_FREE_LOOT);
+			float enchMult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ENCHANT_CHANCE, 0.0f, 10.0f);
 			float effectRoll = Random.Float();
-			if (effectRoll < 0.3f * ParchmentScrap.curseChanceMultiplier()) {
+			if (!curseFree && effectRoll < 0.3f * ParchmentScrap.curseChanceMultiplier()) {
 				enchant(Enchantment.randomCurse());
 				cursed = true;
-			} else if (effectRoll >= 1f - (0.1f * ParchmentScrap.enchantChanceMultiplier())){
+			} else if (effectRoll >= 1f - Math.min(1f, 0.1f * ParchmentScrap.enchantChanceMultiplier() * enchMult)){
 				enchant();
 			}
 
@@ -468,6 +476,9 @@ abstract public class MissileWeapon extends Weapon {
 		if (Dungeon.hero != null) {
 			usages *= RingOfSharpshooting.durabilityMultiplier( Dungeon.hero );
 		}
+
+		usages *= com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.WEAPON_DURABILITY, 0.1f, 10.0f);
 
 		if (enchantment instanceof Crystal){
 			usages = Math.min(usages/2f, 30); //cannot exceed 30 uses with crystal enchant

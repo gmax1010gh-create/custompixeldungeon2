@@ -451,14 +451,20 @@ public class InventoryPane extends Component {
 		}
 	}
 
+	private float lastHudOpacity = -1f;
+
 	@Override
 	public synchronized void update() {
 		super.update();
-		// apply tint reactively if theme changed
+		// apply tint/opacity reactively if theme or HUD opacity changed
 		String curThemeId = ThemeManager.getTheme().themeId;
-		if (!curThemeId.equals(lastThemeId)){
+		float hudOpacity = com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.getHUDOpacity();
+		if (lastThemeId == null || !curThemeId.equals(lastThemeId)){
 			lastThemeId = curThemeId;
 			applyThemeTint();
+		} else if (Math.abs(hudOpacity - lastHudOpacity) > 0.005f) {
+			lastHudOpacity = hudOpacity;
+			bg.alpha(hudOpacity);
 		}
 
 		if (lastEnabled != (Dungeon.hero.ready || !Dungeon.hero.isAlive())) {
@@ -492,10 +498,18 @@ public class InventoryPane extends Component {
 	private void applyThemeTint(){
 		bg.resetColor();
 		ThemeConfig theme = ThemeManager.getTheme();
-		bg.hardlight(theme.inventoryBg);
-		goldTxt.hardlight(theme.inventoryGoldText);
-		energyTxt.hardlight(theme.hudExpBar);
-		promptTxt.hardlight(theme.textPrimary);
+		if (theme.isDefault()) {
+			goldTxt.hardlight(Window.TITLE_COLOR);
+			energyTxt.hardlight(0x44CCFF);
+			promptTxt.hardlight(Window.TITLE_COLOR);
+		} else {
+			bg.hardlight(theme.inventoryBg);
+			goldTxt.hardlight(theme.inventoryGoldText);
+			energyTxt.hardlight(theme.hudExpBar);
+			promptTxt.hardlight(theme.textPrimary);
+		}
+		lastHudOpacity = com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.getHUDOpacity();
+		bg.alpha(lastHudOpacity);
 	}
 
 	private Image bagIcon(Bag bag ) {

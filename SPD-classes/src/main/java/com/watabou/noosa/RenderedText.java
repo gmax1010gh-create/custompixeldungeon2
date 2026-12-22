@@ -77,6 +77,16 @@ public class RenderedText extends Image {
 
 		measure();
 	}
+
+	public RenderedText(String text, int size, boolean renderOverlapping, int borderColor, Integer fillColor){
+		this.text = text;
+		this.size = size;
+		this.renderOverlapping = renderOverlapping;
+		this.borderColor = borderColor;
+		this.fillColor = fillColor;
+
+		measure();
+	}
 	
 	public void text( String text ){
 		this.text = text;
@@ -120,6 +130,8 @@ public class RenderedText extends Image {
 
 		if (renderOverlapping) {
 			overlayFont = Game.platform.getFont(size, text, true, false, borderColor, fillColor);
+		} else {
+			overlayFont = null;
 		}
 		if (font != null){
 			GlyphLayout glyphs = new GlyphLayout( font, text);
@@ -176,8 +188,16 @@ public class RenderedText extends Image {
 				float rt = rm;
 				float gt = gm;
 				float bt = bm;
-				//want to draw the bottom layer as all-black
-				rm = gm = bm = 0;
+				// Bottom pass draws the outline/border. Match borderColor so white-bordered
+				// black text stays legible on Arabic/combining scripts instead of turning black.
+				int brgb = borderColor & 0xFFFFFF;
+				if (brgb == 0) {
+					rm = gm = bm = 0;
+				} else {
+					rm = ((brgb >> 16) & 0xFF) / 255f;
+					gm = ((brgb >> 8) & 0xFF) / 255f;
+					bm = (brgb & 0xFF) / 255f;
+				}
 				font.draw(textRenderer, text, 0, 0);
 				rm = rt;
 				gm = gt;

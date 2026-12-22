@@ -255,7 +255,9 @@ public class TitleBackground extends Component {
 		super.update();
 
 		float scale = height / 450f;
-		float shift = Game.elapsed * SCROLL_SPEED * scale;
+		float speed = com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.shouldReduceMotion()
+				? 0f : SCROLL_SPEED;
+		float shift = Game.elapsed * speed * scale;
 
 		if (width <= height){
 			shift /= 1.5f;

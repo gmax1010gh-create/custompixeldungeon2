@@ -202,6 +202,23 @@ public abstract class PlatformSupport {
 		return getFont(size, text, flipped, border, borderColor, null);
 	}
 
+	// Returns total number of cached BitmapFonts across all generators
+	public int getCachedFontCount() {
+		if (fonts == null) return 0;
+		int total = 0;
+		for (HashMap<Integer, BitmapFont> map : fonts.values()) {
+			if (map != null) total += map.size();
+		}
+		return total;
+	}
+
+	// Safely clears accumulated custom-color fonts between scenes (before new UI is constructed)
+	public void reloadGeneratorsIfOversized(int maxFonts) {
+		if (getCachedFontCount() > maxFonts) {
+			reloadGenerators();
+		}
+	}
+
 	// New overload that allows specifying border and fill (glyph) colors.
 	// If fillColor is null, the default white fill is used and tinting via hardlight applies as usual.
 	public BitmapFont getFont(int size, String text, boolean flipped, boolean border, int borderColor, Integer fillColor) {
@@ -211,18 +228,12 @@ public abstract class PlatformSupport {
 			return null;
 		}
 
-		int key = size;
-		if (border) {
-			key += Short.MAX_VALUE; // base offset for bordered fonts
-			// incorporate border color into key to avoid cache collisions; only RGB matters
-			int rgb = borderColor & 0xFFFFFF;
-			key ^= (rgb * 31);
-		}
-		if (fillColor != null){
-			int frgb = fillColor & 0xFFFFFF;
-			key ^= (frgb * 131);
-		}
-		if (flipped) key = -key;
+		// Use explicit sentinel (-1) when border is disabled or fillColor is null so
+		// black fill (0x000000) never collides with null fill (default white), especially
+		// on v4.0.4 Arabic borderless overlay fonts.
+		int borderKey = border ? (borderColor & 0xFFFFFF) : -1;
+		int fillKey = (fillColor != null) ? (fillColor & 0xFFFFFF) : -1;
+		int key = java.util.Objects.hash(size, flipped, border, borderKey, fillKey);
 		if (!fonts.get(generator).containsKey(key)) {
 			FreeTypeFontGenerator.FreeTypeFontParameter parameters = new FreeTypeFontGenerator.FreeTypeFontParameter();
 			parameters.size = size;
@@ -255,12 +266,12 @@ public abstract class PlatformSupport {
 			parameters.hinting = FreeTypeFontGenerator.Hinting.None;
 			parameters.spaceX = -(int) parameters.borderWidth;
 			parameters.incremental = true;
-			parameters.characters = "�";
+			parameters.characters = "\uFFFD";
 			parameters.packer = packer;
 
 			try {
 				BitmapFont font = generator.generateFont(parameters);
-				font.getData().missingGlyph = font.getData().getGlyph('�');
+				font.getData().missingGlyph = font.getData().getGlyph('\uFFFD');
 				fonts.get(generator).put(key, font);
 			} catch ( Exception e ){
 				Game.reportException(e);

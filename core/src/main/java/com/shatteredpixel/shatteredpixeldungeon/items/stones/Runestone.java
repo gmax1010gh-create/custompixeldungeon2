@@ -58,6 +58,15 @@ public abstract class Runestone extends Item {
 				Talent.onRunestoneUsed(curUser, cell, getClass());
 			}
 			activate(cell);
+			if (!anonymous && com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.INFINITE_STONES)
+					&& Dungeon.hero != null && Dungeon.hero.belongings != null) {
+				Item refund = duplicate();
+				if (refund != null) {
+					refund.quantity(1);
+					refund.collect(Dungeon.hero.belongings.backpack);
+				}
+			}
 			if (Actor.findChar(cell) == null) Dungeon.level.pressCell( cell );
 			Invisibility.dispel();
 		}

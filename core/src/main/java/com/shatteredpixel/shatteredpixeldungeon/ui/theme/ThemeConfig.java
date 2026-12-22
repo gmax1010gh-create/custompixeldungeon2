@@ -246,6 +246,27 @@ public abstract class ThemeConfig {
     }
 
     /**
+     * True if this is the unmodified Default theme.
+     */
+    public boolean isDefault() {
+        return "default".equals(themeId);
+    }
+
+    /**
+     * Returns 3 representative ARGB swatch colors (window chrome, button, accent/title) for UI previews.
+     */
+    public int[] getSwatchColors() {
+        if (isDefault()) {
+            return new int[] { 0xFF6B5B4A, 0xFF8C7A66, 0xFFFFFF44 };
+        }
+        return new int[] {
+            0xFF000000 | (windowBg & 0x00FFFFFF),
+            0xFF000000 | (buttonBg & 0x00FFFFFF),
+            0xFF000000 | (textTitle & 0x00FFFFFF)
+        };
+    }
+
+    /**
      * Builder pattern for constructing themes with sensible defaults
      */
     public static class ThemeBuilder {

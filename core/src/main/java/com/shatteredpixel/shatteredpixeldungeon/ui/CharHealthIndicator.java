@@ -21,15 +21,22 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
+import com.shatteredpixel.shatteredpixeldungeon.Customizations;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
+import com.watabou.noosa.BitmapText;
 
 public class CharHealthIndicator extends HealthBar {
 	
 	private static final int HEIGHT = 1;
 	
 	private Char target;
+	private BitmapText numericLabel;
+	private int lastHP = -1;
+	private int lastHT = -1;
 	
 	public CharHealthIndicator( Char c ){
 		target = c;
@@ -40,21 +47,55 @@ public class CharHealthIndicator extends HealthBar {
 	protected void createChildren() {
 		super.createChildren();
 		height = HEIGHT;
+
+		numericLabel = new BitmapText(PixelScene.pixelFont);
+		numericLabel.scale.set(0.45f);
+		numericLabel.visible = false;
+		add(numericLabel);
 	}
 	
 	@Override
 	public void update() {
 		super.update();
 		
-		if (target != null && target.isAlive() && target.isActive() && target.sprite.visible) {
+		if (target != null && target.isAlive() && target.isActive() && target.sprite != null && target.sprite.visible) {
 			CharSprite sprite = target.sprite;
 			width = sprite.width()*(4/6f);
 			x = sprite.x + sprite.width()/6f;
 			y = sprite.y - 2;
 			level( target );
-			visible = target.HP < target.HT || target.shielding() > 0 || target.incomingDOT() > 0;
+
+			boolean damagedOrStatus = target.HP < target.HT || target.shielding() > 0 || target.incomingDOT() > 0;
+			int mode = Customizations.isActiveCustomGameplay() ? CustomizerSettings.getEnemyHealthBarMode() : 0;
+			boolean isObject = Char.hasProp(target, Char.Property.OBJECT);
+
+			if (mode == 2 && !isObject) {
+				// Always show bar for living non-object characters
+				visible = true;
+				if (numericLabel != null) numericLabel.visible = false;
+			} else if (mode == 3 && !isObject) {
+				// Always show bar + numeric HP/HT readout
+				visible = true;
+				if (numericLabel != null) {
+					if (target.HP != lastHP || target.HT != lastHT) {
+						lastHP = target.HP;
+						lastHT = target.HT;
+						numericLabel.text(target.HP + "/" + target.HT);
+						numericLabel.measure();
+					}
+					numericLabel.x = x + (width - numericLabel.width()) / 2f;
+					numericLabel.y = y - numericLabel.height() - 1;
+					PixelScene.align(numericLabel);
+					numericLabel.visible = true;
+				}
+			} else {
+				// 0 = Vanilla, 1 = After Hit (show when damaged or affected by shield/DOT)
+				visible = damagedOrStatus;
+				if (numericLabel != null) numericLabel.visible = false;
+			}
 		} else {
 			visible = false;
+			if (numericLabel != null) numericLabel.visible = false;
 		}
 	}
 	
@@ -64,6 +105,8 @@ public class CharHealthIndicator extends HealthBar {
 		} else {
 			target = null;
 		}
+		lastHP = -1;
+		lastHT = -1;
 	}
 	
 	public Char target() {

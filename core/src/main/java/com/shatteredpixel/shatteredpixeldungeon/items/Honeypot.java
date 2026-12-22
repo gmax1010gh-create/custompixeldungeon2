@@ -90,7 +90,14 @@ public class Honeypot extends Item {
 			super.onThrow( cell );
 		} else {
 			Catalog.countUse(getClass());
-			Dungeon.level.drop(shatter( null, cell ), cell);
+			Item result = shatter( null, cell );
+			Dungeon.level.drop(result, cell);
+			if (result instanceof ShatteredPot
+					&& com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.INFINITE_CONSUMABLES)
+					&& Dungeon.hero != null && Dungeon.hero.belongings != null) {
+				new Honeypot().collect(Dungeon.hero.belongings.backpack);
+			}
 		}
 	}
 	
@@ -119,6 +126,11 @@ public class Honeypot extends Item {
 			Bee bee = new Bee();
 			bee.spawn( Dungeon.scalingDepth() );
 			bee.setPotInfo( pos, owner );
+			float honeyMult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.HONEYPOT_EFFECT, 0.1f, 10.0f);
+			if (honeyMult != 1.0f) {
+				bee.HT = Math.max(1, Math.round(bee.HT * honeyMult));
+			}
 			bee.HP = bee.HT;
 			bee.pos = newPos;
 			

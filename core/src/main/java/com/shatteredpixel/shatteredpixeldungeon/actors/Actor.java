@@ -39,18 +39,10 @@ public abstract class Actor implements Bundlable {
 	public static final float TICK	= 1f;
 
 	/**
-	 * Returns the animation tick modified by customizer settings.
-	 * Higher animation speed = shorter tick = faster acting
-	 * Default: 1.0x (normal speed)
-	 * Range: 0.5x (slow) to 3.0x (fast)
+	 * Animation speed is applied visually in CharSprite without altering actor turn economy.
 	 */
 	public static float modifiedTick() {
-		float animSpeed = com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.getAnimationSpeed();
-		// FIX Bug A-1: Guard against division by zero / negative values
-		if (animSpeed <= 0f) {
-			animSpeed = 1.0f; // Fallback to normal speed
-		}
-		return TICK / animSpeed;
+		return TICK;
 	}
 
 	private float time;

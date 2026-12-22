@@ -83,7 +83,7 @@ public class Window extends Group implements Signal.Listener<KeyEvent> {
 			}
 		};
 		blocker.camera = PixelScene.uiCamera;
-		blocker.blockLevel = PointerArea.NEVER_BLOCK;
+		blocker.blockLevel = PointerArea.ALWAYS_BLOCK;
 		add( blocker );
 		
 		this.chrome = chrome;
@@ -135,9 +135,21 @@ public class Window extends Group implements Signal.Listener<KeyEvent> {
 	// Reapply chrome tint based on current theme
 	private void applyThemeChromeTint(){
 		chrome.resetColor();
-		// Apply window background color from current theme
 		ThemeConfig theme = ThemeManager.getTheme();
-		chrome.hardlight(theme.windowBg);
+		if (theme != null && !"default".equals(theme.themeId)) {
+			// Guard against near-black colors turning chrome pitch black under multiplicative hardlight
+			int rgb = theme.windowBg & 0x00FFFFFF;
+			int r = (rgb >> 16) & 0xFF;
+			int g = (rgb >> 8) & 0xFF;
+			int b = rgb & 0xFF;
+			if (r + g + b < 96) {
+				r = Math.min(255, r + 64);
+				g = Math.min(255, g + 64);
+				b = Math.min(255, b + 64);
+				rgb = (r << 16) | (g << 8) | b;
+			}
+			chrome.hardlight(rgb);
+		}
 	}
 
 	@Override

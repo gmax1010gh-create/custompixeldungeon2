@@ -43,7 +43,9 @@ public class ScrollOfRecharging extends Scroll {
 	public void doRead() {
 
 		detach(curUser.belongings.backpack);
-		Buff.affect(curUser, Recharging.class, Recharging.DURATION);
+		float mult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.SCROLL_EFFECT, 0.1f, 10.0f);
+		Buff.affect(curUser, Recharging.class, Recharging.DURATION * mult);
 		charge(curUser);
 
 		Sample.INSTANCE.play( Assets.Sounds.READ );

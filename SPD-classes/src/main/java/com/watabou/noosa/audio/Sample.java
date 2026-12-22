@@ -38,6 +38,61 @@ public enum Sample {
 	private boolean enabled = true;
 	private float globalVolume = 1f;
 
+	// Cached custom audio settings (eliminates reflection on every SFX play)
+	private static final String UI_CLICK_ASSET = "sounds/click.mp3";
+	private boolean customSettingsLoaded = false;
+	private boolean customModeActive = false;
+	private boolean customMuteAll = false;
+	private float customMasterVol = 1.0f;
+	private float customSfxVol = 1.0f;
+	private boolean customUiSounds = true;
+	private float customSfxPitch = 1.0f;
+
+	public synchronized void refreshCustomSettings() {
+		boolean newCustomMode = false;
+		boolean newMuteAll = false;
+		float newMaster = 1.0f;
+		float newSfx = 1.0f;
+		boolean newUiSounds = true;
+		float newPitch = 1.0f;
+
+		try {
+			Class<?> spdSettingsClass = Class.forName("com.shatteredpixel.shatteredpixeldungeon.SPDSettings");
+			java.lang.reflect.Method customModeMethod = spdSettingsClass.getMethod("customMode");
+			newCustomMode = (Boolean) customModeMethod.invoke(null);
+			if (newCustomMode) {
+				java.lang.reflect.Method getBooleanMethod = spdSettingsClass.getMethod("getBoolean", String.class, boolean.class);
+				java.lang.reflect.Method getFloatMethod = spdSettingsClass.getMethod("getFloat", String.class, float.class);
+
+				newMuteAll = (Boolean) getBooleanMethod.invoke(null, "custom_audio_mute_all", false);
+				newMaster = (Float) getFloatMethod.invoke(null, "custom_audio_master_volume", 1.0f);
+				newSfx = (Float) getFloatMethod.invoke(null, "custom_audio_sfx_volume", 1.0f);
+				newUiSounds = (Boolean) getBooleanMethod.invoke(null, "custom_audio_ui_sounds", true);
+				newPitch = (Float) getFloatMethod.invoke(null, "custom_audio_sfx_pitch", 1.0f);
+			}
+		} catch (Exception e) {
+			// Fallback to vanilla defaults
+		}
+
+		customSettingsLoaded = true;
+		customModeActive = newCustomMode;
+		customMuteAll = newMuteAll;
+		customMasterVol = Math.max(0f, Math.min(1f, newMaster));
+		customSfxVol = Math.max(0f, Math.min(1f, newSfx));
+		customUiSounds = newUiSounds;
+		customSfxPitch = Math.max(0.5f, Math.min(1.5f, newPitch));
+	}
+
+	public synchronized void applyCustomSettings(boolean muteAll, float masterVol, float sfxVol, boolean uiSounds, float sfxPitch) {
+		customSettingsLoaded = true;
+		customModeActive = true;
+		customMuteAll = muteAll;
+		customMasterVol = Math.max(0f, Math.min(1f, masterVol));
+		customSfxVol = Math.max(0f, Math.min(1f, sfxVol));
+		customUiSounds = uiSounds;
+		customSfxPitch = Math.max(0.5f, Math.min(1.5f, sfxPitch));
+	}
+
 	public synchronized void reset() {
 
 		for (Sound sound : ids.values()){
@@ -106,32 +161,25 @@ public enum Sample {
 	}
 	
 	public synchronized long play( Object id, float leftVolume, float rightVolume, float pitch ) {
+		if (!customSettingsLoaded) {
+			refreshCustomSettings();
+		}
+
 		float volume = Math.max(leftVolume, rightVolume);
 		float pan = rightVolume - leftVolume;
 
-		// CUSTOM AUDIO INTEGRATION - Apply custom volume multipliers using reflection
-		try {
-			// Check mute first via reflection
-			Class<?> spdSettingsClass = Class.forName("com.shatteredpixel.shatteredpixeldungeon.SPDSettings");
-			java.lang.reflect.Method getBooleanMethod = spdSettingsClass.getMethod("getBoolean", String.class, boolean.class);
-
-			boolean muteAll = (Boolean) getBooleanMethod.invoke(null, "custom_audio_mute_all", false);
-			if (muteAll) {
+		if (customModeActive) {
+			if (customMuteAll) {
 				return -1;
 			}
-
-			// Get volume multipliers via reflection
-			java.lang.reflect.Method getFloatMethod = spdSettingsClass.getMethod("getFloat", String.class, float.class);
-			float masterVolume = (Float) getFloatMethod.invoke(null, "custom_audio_master_volume", 1.0f);
-			float sfxVolume = (Float) getFloatMethod.invoke(null, "custom_audio_sfx_volume", 1.0f);
-
-			volume = volume * masterVolume * sfxVolume;
-		} catch (Exception e) {
-			// Fallback if settings not accessible - use original volume
-			// This allows the game to run without custom mode
+			if (!customUiSounds && UI_CLICK_ASSET.equals(id)) {
+				return -1;
+			}
+			volume = volume * customMasterVol * customSfxVol;
+			pitch = Math.max(0.5f, Math.min(2.0f, pitch * customSfxPitch));
 		}
 
-		if (enabled && ids.containsKey( id )) {
+		if (enabled && volume > 0f && ids.containsKey( id )) {
 			return ids.get(id).play( globalVolume*volume, pitch, pan );
 		} else {
 			return -1;

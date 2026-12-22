@@ -32,78 +32,76 @@ public class ChristmasTheme extends ThemeConfig {
             .description("Ho ho ho! (Auto-applied Dec 1-26)")
             .holidayTheme(true)
 
-            // Bright red and green windows with gold trim for classic Christmas
-            .windowBg(0xE6220000)              // Bright red background
-            .windowBorder(0xFFFFFF00)          // Bright gold border
-            .windowShadow(0x88001100)          // Deep red shadow
-            .windowTitleBg(0xFF00AA00)         // Bright Christmas green
-            .windowTitleText(0xFFFFFF00)       // Bright gold text
+            // Warm crimson windows & pine green buttons (calibrated for NinePatch hardlight)
+            .windowBg(0xFFAA5C5C)
+            .windowBorder(0xFFFFDD44)
+            .windowShadow(0x88330000)
+            .windowTitleBg(0xFF4E8C58)
+            .windowTitleText(0xFFFFEE55)
 
-            // Red and green buttons for strong holiday feel
-            .buttonBg(0xFF00AA00)              // Bright green buttons
-            .buttonBgPressed(0xFF00CC00)
-            .buttonBgDisabled(0xFF005500)
-            .buttonText(0xFFFFFF00)
-            .buttonTextDisabled(0xFFCCCC00)
-            .buttonBorder(0xFFFFFF00)
-            .styledButtonBg(0xFF00AA00)
-            .styledButtonIcon(0xFFFFFF00)
+            .buttonBg(0xFF559960)
+            .buttonBgPressed(0xFF6BB876)
+            .buttonBgDisabled(0xFF3A6642)
+            .buttonText(0xFFFFEE66)
+            .buttonTextDisabled(0xFFBBAA55)
+            .buttonBorder(0xFFFFDD44)
+            .styledButtonBg(0xFF559960)
+            .styledButtonIcon(0xFFFFEE55)
 
-            // Vivid red and green HUD for festive feel
-            .hudHealthBar(0xFFFF0000)          // Bright Christmas red
-            .hudHealthBarBg(0xFF660000)
-            .hudExpBar(0xFF00FF00)             // Bright Christmas green
-            .hudExpBarBg(0xFF006600)
-            .hudShieldBar(0xFFFFFF00)          // Bright gold shield
-            .hudLevelText(0xFFFFFF00)
-            .hudDepthText(0xFFFFFF00)
-            .toolbarBg(0xE6220000)
-            .toolbarSlotBg(0xFF00AA00)
-            .toolbarSlotBorder(0xFFFFFF00)
-            .toolbarDangerMode(0xFFFF0000)
-            .inventoryBg(0xE6220000)
-            .inventorySlotBg(0xFF00AA00)
-            .inventorySlotBorder(0xFFFFFF00)
-            .inventoryGoldText(0xFFFFFF00)
+            // Festive HUD
+            .hudHealthBar(0xFFFF3333)
+            .hudHealthBarBg(0xFF661111)
+            .hudExpBar(0xFF55EE77)
+            .hudExpBarBg(0xFF115522)
+            .hudShieldBar(0xFFFFEE55)
+            .hudLevelText(0xFFFFEE55)
+            .hudDepthText(0xFFFFEE55)
+            .toolbarBg(0xFFAA5C5C)
+            .toolbarSlotBg(0xFF559960)
+            .toolbarSlotBorder(0xFFFFDD44)
+            .toolbarDangerMode(0xFFFF3333)
+            .inventoryBg(0xFFAA5C5C)
+            .inventorySlotBg(0x993D7A48)
+            .inventorySlotBorder(0xFFFFDD44)
+            .inventoryGoldText(0xFFFFEE44)
 
-            // Cool blue-white fog for snowy atmosphere
-            .fogOfWarColor(0x880000FF)
-            .fogOfWarAlpha(0.4f)
-            .shadowColor(0x88001100)
-            .levelBgTint(0xFFEEFFFF)           // Cool blue-white for snow effect
-            .levelBgBrightness(1.1f)           // Bright and crisp
+            // Cool snowy midnight fog
+            .fogOfWarColor(0x990B1628)
+            .fogOfWarAlpha(0.58f)
+            .shadowColor(0x88220808)
+            .levelBgTint(0xFFEEFFFF)
+            .levelBgBrightness(1.08f)
 
-            // Festive red and gold text
+            // Festive gold & crisp white text
             .textPrimary(0xFFFFFFFF)
             .textSecondary(0xFFEEEEEE)
-            .textPositive(0xFF00FF00)
-            .textNegative(0xFFFF0000)
-            .textWarning(0xFFFFFF00)
-            .textHighlight(0xFFFFFF00)
-            .textTitle(0xFFFFFF00)
+            .textPositive(0xFF66FF88)
+            .textNegative(0xFFFF5555)
+            .textWarning(0xFFFFEE44)
+            .textHighlight(0xFFFFEE44)
+            .textTitle(0xFFFFEE44)
 
             // Green and gold tabs
-            .tabBg(0xFF00AA00)
-            .tabBgSelected(0xFF00CC00)
-            .tabBorder(0xFFFFFF00)
-            .tabIcon(0xFFDDDD00)
-            .tabIconSelected(0xFFFFFF00)
+            .tabBg(0xFF4E8C58)
+            .tabBgSelected(0xFF68B074)
+            .tabBorder(0xFFFFDD44)
+            .tabIcon(0xFFDDDD44)
+            .tabIconSelected(0xFFFFEE55)
 
-            // Gold sliders with green track
-            .sliderBg(0xFF006600)
-            .sliderFg(0xFFFFFF00)
-            .sliderKnob(0xFFFFFF00)
-            .checkboxBg(0xFF00AA00)
-            .checkboxChecked(0xFFFFFF00)
+            // Gold sliders with pine track
+            .sliderBg(0xFF1D4424)
+            .sliderFg(0xFFFFDD44)
+            .sliderKnob(0xFFFFEE55)
+            .checkboxBg(0xFF559960)
+            .checkboxChecked(0xFFFFEE55)
 
-            // Red and green quick bags
-            .quickBagBg(0xE6220000)
-            .quickBagSlotBg(0xFF00AA00)
-            .quickBagSlotBorder(0xFFFFFF00)
+            // Festive quick bags
+            .quickBagBg(0xFFAA5C5C)
+            .quickBagSlotBg(0x993D7A48)
+            .quickBagSlotBorder(0xFFFFDD44)
 
-            // Enable snowfall particles for full Christmas effect
             .enableSnowfall(true)
-            .particleMultiplier(2.0f)
+            .particleMultiplier(1.5f)
         );
     }
 }

@@ -32,76 +32,68 @@ public class ValentineTheme extends ThemeConfig {
             .description("Love is in the air! (Auto-applied February 14)")
             .holidayTheme(true)
 
-            // Pink windows
-            .windowBg(0xE6220011)
-            .windowBorder(0xFFFF66AA)          // Bright pink
-            .windowShadow(0x88330022)
-            .windowTitleBg(0xFF661144)         // Deep pink
-            .windowTitleText(0xFFFFCCDD)
+            // Rose-plum chrome tints (calibrated for hardlight)
+            .windowBg(0xFF9E5A78)
+            .windowBorder(0xFFFF77BB)
+            .windowShadow(0x88330822)
+            .windowTitleBg(0xFFAA5580)
+            .windowTitleText(0xFFFFDDEE)
 
-            // Pink buttons
-            .buttonBg(0xFF661144)
-            .buttonBgPressed(0xFF882266)
-            .buttonBgDisabled(0xFF330022)
-            .buttonText(0xFFFFCCDD)
-            .buttonTextDisabled(0xFF996677)
-            .buttonBorder(0xFFFF66AA)
-            .styledButtonBg(0xFF661144)
-            .styledButtonIcon(0xFFFFCCDD)
+            .buttonBg(0xFFB46088)
+            .buttonBgPressed(0xFFD478A4)
+            .buttonBgDisabled(0xFF6B3850)
+            .buttonText(0xFFFFDDEE)
+            .buttonTextDisabled(0xFFAA7788)
+            .buttonBorder(0xFFFF77BB)
+            .styledButtonBg(0xFFB46088)
+            .styledButtonIcon(0xFFFFDDEE)
 
-            // Red and pink HUD
-            .hudHealthBar(0xFFFF0066)          // Hot pink health
-            .hudHealthBarBg(0xFF660033)
-            .hudExpBar(0xFFFF66AA)             // Pink exp
-            .hudExpBarBg(0xFF663344)
-            .hudShieldBar(0xFFFFCCDD)          // Light pink shield
-            .hudLevelText(0xFFFFCCDD)
-            .hudDepthText(0xFFFFCCDD)
-            .toolbarBg(0xE6220011)
-            .toolbarSlotBg(0xFF661144)
-            .toolbarSlotBorder(0xFFFF66AA)
-            .toolbarDangerMode(0xFFFF0066)
-            .inventoryBg(0xE6220011)
-            .inventorySlotBg(0xFF661144)
-            .inventorySlotBorder(0xFFFF66AA)
-            .inventoryGoldText(0xFFFFDD88)
+            .hudHealthBar(0xFFFF3377)
+            .hudHealthBarBg(0xFF661133)
+            .hudExpBar(0xFFFF88CC)
+            .hudExpBarBg(0xFF663350)
+            .hudShieldBar(0xFFFFDDEE)
+            .hudLevelText(0xFFFFDDEE)
+            .hudDepthText(0xFFFFDDEE)
+            .toolbarBg(0xFF9E5A78)
+            .toolbarSlotBg(0xFFB46088)
+            .toolbarSlotBorder(0xFFFF77BB)
+            .toolbarDangerMode(0xFFFF2266)
+            .inventoryBg(0xFF9E5A78)
+            .inventorySlotBg(0x99803B5E)
+            .inventorySlotBorder(0xFFFF77BB)
+            .inventoryGoldText(0xFFFFEE99)
 
-            // Rosy fog
-            .fogOfWarColor(0x88220011)
-            .fogOfWarAlpha(0.5f)
-            .shadowColor(0x88330022)
-            .levelBgTint(0xFFFFDDEE)           // Warm pink tint
+            .fogOfWarColor(0x99200816)
+            .fogOfWarAlpha(0.58f)
+            .shadowColor(0x88330822)
+            .levelBgTint(0xFFFFDDEE)
             .levelBgBrightness(1.05f)
 
-            // Pink text
             .textPrimary(0xFFFFFFFF)
             .textSecondary(0xFFFFCCDD)
-            .textPositive(0xFFFF66AA)
-            .textNegative(0xFFFF0066)
-            .textWarning(0xFFFF88AA)
-            .textHighlight(0xFFFF66AA)
-            .textTitle(0xFFFF66AA)
+            .textPositive(0xFFFF88CC)
+            .textNegative(0xFFFF3366)
+            .textWarning(0xFFFFAA66)
+            .textHighlight(0xFFFF99CC)
+            .textTitle(0xFFFF88BB)
 
-            // Pink tabs
-            .tabBg(0xFF661144)
-            .tabBgSelected(0xFF882266)
-            .tabBorder(0xFFFF66AA)
-            .tabIcon(0xFFDD5599)
-            .tabIconSelected(0xFFFF66AA)
+            .tabBg(0xFF944E70)
+            .tabBgSelected(0xFFBB6B92)
+            .tabBorder(0xFFFF77BB)
+            .tabIcon(0xFFEE77AA)
+            .tabIconSelected(0xFFFFBBDD)
 
-            // Pink sliders
-            .sliderBg(0xFF661144)
-            .sliderFg(0xFFFF66AA)
-            .sliderKnob(0xFFFF66AA)
-            .checkboxBg(0xFF661144)
-            .checkboxChecked(0xFFFF66AA)
+            .sliderBg(0xFF4A1834)
+            .sliderFg(0xFFFF77BB)
+            .sliderKnob(0xFFFF99CC)
+            .checkboxBg(0xFFB46088)
+            .checkboxChecked(0xFFFF99CC)
 
-            // Pink quick bags
-            .quickBagBg(0xE6220011)
-            .quickBagSlotBg(0xFF661144)
-            .quickBagSlotBorder(0xFFFF66AA)
+            .quickBagBg(0xFF9E5A78)
+            .quickBagSlotBg(0x99803B5E)
+            .quickBagSlotBorder(0xFFFF77BB)
 
-            // Enable heart particles
             .enableHearts(true)
             .particleMultiplier(1.5f)
         );

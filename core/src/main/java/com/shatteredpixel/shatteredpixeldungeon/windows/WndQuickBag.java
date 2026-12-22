@@ -48,9 +48,7 @@ import java.util.Comparator;
 public class WndQuickBag extends Window {
 
 	private static Item bag;
-	// Halloween dark grey background behind content when theme is active
-	private ColorBlock themeBg;
-	private String lastTheme;
+	private String lastThemeId;
 
 	public WndQuickBag(Bag bag){
 		super(0, 0, Chrome.get(Chrome.Type.TOAST_TR));
@@ -61,12 +59,7 @@ public class WndQuickBag extends Window {
 		WndBag.INSTANCE = this;
 
 		WndQuickBag.bag = bag;
-
-		// Pre-insert a background block so it sits behind later-added content but above window chrome
-		if ("halloween".equals(com.shatteredpixel.shatteredpixeldungeon.Customizations.theme())){
-			themeBg = new ColorBlock(1, 1, 0x99303030);
-			add(themeBg);
-		}
+		applyQuickBagTheme();
 
 		float width = 0, height = 0;
 		int maxWidth = PixelScene.landscape() ? 240 : 135;
@@ -162,13 +155,6 @@ public class WndQuickBag extends Window {
 		PixelScene.align(txtTitle);
 		add( txtTitle );
 
-		// Finalize theme background sizing now that content width/height is known
-		if (themeBg != null){
-			themeBg.size((int)width, (int)height);
-			themeBg.x = 0;
-			themeBg.y = 0;
-		}
-
 		resize((int)width, (int)height);
 
 		int bottom = GameScene.uiCamera.height;
@@ -176,33 +162,28 @@ public class WndQuickBag extends Window {
 		//offset to be above the toolbar
 		offset(0, (int) (bottom/2 - 30 - height/2));
 
-		lastTheme = com.shatteredpixel.shatteredpixeldungeon.Customizations.theme();
+		lastThemeId = com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.getTheme().themeId;
 	}
 
-	// Keep background in sync if theme changes while window is open
+	private void applyQuickBagTheme() {
+		if (chrome == null) return;
+		com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeConfig theme =
+				com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.getTheme();
+		chrome.resetColor();
+		if (!theme.isDefault()) {
+			chrome.hardlight(theme.quickBagBg);
+		}
+	}
+
+	// Keep chrome in sync if theme changes while window is open
 	@Override
 	public void update(){
 		super.update();
-		String theme = com.shatteredpixel.shatteredpixeldungeon.Customizations.theme();
-		if (lastTheme == null) lastTheme = theme;
-		if (!theme.equals(lastTheme)){
-			lastTheme = theme;
-			boolean halloween = "halloween".equals(theme);
-			if (halloween){
-				if (themeBg == null){
-					themeBg = new ColorBlock(1, 1, 0x99303030);
-					// ensure background sits behind content
-					add(themeBg);
-					// send background below any content added after
-					// note: add(themeBg) earlier in constructor already ensured order, this is a fallback
-				}
-				themeBg.visible = true;
-				themeBg.size(width, height);
-				themeBg.x = 0;
-				themeBg.y = 0;
-			} else {
-				if (themeBg != null) themeBg.visible = false;
-			}
+		String themeId = com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.getTheme().themeId;
+		if (lastThemeId == null) lastThemeId = themeId;
+		if (!themeId.equals(lastThemeId)){
+			lastThemeId = themeId;
+			applyQuickBagTheme();
 		}
 	}
 

@@ -174,6 +174,7 @@ public class PixelScene extends Scene {
 				Messages.lang() == Languages.KOREAN || Messages.lang() == Languages.JAPANESE){
 			renderedTextPageSize *= 2;
 		}
+		Game.platform.reloadGeneratorsIfOversized(48);
 		Game.platform.setupFontGenerators(renderedTextPageSize, SPDSettings.systemFont());
 
 		Tooltip.resetLastUsedTime();
@@ -183,45 +184,50 @@ public class PixelScene extends Scene {
 		// 0.8/0.91/1/1.11/1.25
 		NoosaScript.brightness(1f/(1f-SPDSettings.brightness()/10f));
 
+		// Sync custom visual/audio/particle/motion subsystems on every scene creation
+		com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.refresh();
+		com.watabou.noosa.audio.Music.INSTANCE.refreshCustomSettings();
+		com.watabou.noosa.audio.Sample.INSTANCE.refreshCustomSettings();
+		com.watabou.noosa.particles.Emitter.refreshParticleSettings();
+		Camera.reduceMotion = com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.shouldReduceMotion();
+
 		// Apply any theme-dependent tweaks when a scene is created
 		applyThemeChanges();
 
 	}
 
 	public static void applyThemeChanges(){
-		String theme = SPDSettings.theme();
-		if (theme == null) theme = "default";
-		switch (theme){
-			case "dark":
-				// slightly slower, moodier background scroll
-				com.shatteredpixel.shatteredpixeldungeon.ui.TitleBackground.SCROLL_SPEED = 10f;
-				break;
-			case "high_contrast":
-				// punchier motion
-				com.shatteredpixel.shatteredpixeldungeon.ui.TitleBackground.SCROLL_SPEED = 20f;
-				break;
-			case "retro":
-				// a bit more subdued
-				com.shatteredpixel.shatteredpixeldungeon.ui.TitleBackground.SCROLL_SPEED = 12f;
-				break;
-			case "halloween":
-				// extra slow/creepy drift for halloween; do NOT force custom mode or colors here
-				com.shatteredpixel.shatteredpixeldungeon.ui.TitleBackground.SCROLL_SPEED = 9f;
-				break;
-			case "default":
-			default:
-				com.shatteredpixel.shatteredpixeldungeon.ui.TitleBackground.SCROLL_SPEED = 15f;
-				break;
+		boolean reduceMotion = com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.shouldReduceMotion();
+		Camera.reduceMotion = reduceMotion;
+
+		if (reduceMotion) {
+			com.shatteredpixel.shatteredpixeldungeon.ui.TitleBackground.SCROLL_SPEED = 0f;
+		} else {
+			String theme = com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.getTheme().themeId;
+			if (theme == null) theme = "default";
+			switch (theme){
+				case "dark":
+					com.shatteredpixel.shatteredpixeldungeon.ui.TitleBackground.SCROLL_SPEED = 10f;
+					break;
+				case "high_contrast":
+					com.shatteredpixel.shatteredpixeldungeon.ui.TitleBackground.SCROLL_SPEED = 20f;
+					break;
+				case "retro":
+					com.shatteredpixel.shatteredpixeldungeon.ui.TitleBackground.SCROLL_SPEED = 12f;
+					break;
+				case "halloween":
+					com.shatteredpixel.shatteredpixeldungeon.ui.TitleBackground.SCROLL_SPEED = 9f;
+					break;
+				case "default":
+				default:
+					com.shatteredpixel.shatteredpixeldungeon.ui.TitleBackground.SCROLL_SPEED = 15f;
+					break;
+			}
 		}
-		// Apply any live scene visual updates too
+		// Refresh live FogOfWar if currently in GameScene
 		if (com.watabou.noosa.Game.scene() instanceof GameScene){
-	            try {
-	                GameScene.class.getDeclaredMethod("applyThemeVisualTweaks").invoke(null);
-	            } catch (Throwable ignored) {
-	                // method might not exist; safely ignore
-	            }
-	            GameScene.updateFog();
-	        }
+			GameScene.updateFog();
+		}
 	}
 
 	@Override
@@ -420,6 +426,10 @@ public class PixelScene extends Scene {
 	protected void fadeIn( int color, boolean light ) {
 		add( new Fader( color, light ) );
 	}
+
+	protected void fadeIn( int color, boolean light, float intensity ) {
+		add( new Fader( color, light, intensity ) );
+	}
 	
 	public static void showBadge( Badges.Badge badge ) {
 		Game.runOnRenderThread(new Callback() {
@@ -450,6 +460,10 @@ public class PixelScene extends Scene {
 	}
 	
 	public static void shake( float magnitude, float duration){
+		if (!com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.isScreenShakeEnabled()
+				|| com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.shouldReduceMotion()) {
+			return;
+		}
 		magnitude *= SPDSettings.screenShake();
 		Camera.main.shake(magnitude, duration);
 	}
@@ -478,17 +492,23 @@ public class PixelScene extends Scene {
 		private boolean light;
 		
 		private float time;
+		private float intensity = 1f;
 
 		private static Fader INSTANCE;
 		
 		public Fader( int color, boolean light ) {
+			this( color, light, 1f );
+		}
+
+		public Fader( int color, boolean light, float intensity ) {
 			super( uiCamera.width, uiCamera.height, color );
 			
 			this.light = light;
+			this.intensity = Math.max(0f, Math.min(1f, intensity));
 			
 			camera = uiCamera;
 			
-			alpha( 1f );
+			alpha( this.intensity );
 			time = FADE_TIME;
 
 			if (INSTANCE != null){
@@ -510,7 +530,7 @@ public class PixelScene extends Scene {
 					INSTANCE = null;
 				}
 			} else {
-				alpha( time / FADE_TIME );
+				alpha( intensity * (time / FADE_TIME) );
 			}
 		}
 		

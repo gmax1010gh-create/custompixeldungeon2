@@ -53,7 +53,58 @@ public enum Music {
 	private HashMap<String, com.badlogic.gdx.audio.Music> trackPlayers = new HashMap<>();
 	boolean shuffle = false;
 
+	// Remember original caller-requested music so changing Jukebox back to Default restores it
+	private String[] requestedTrackList;
+	private float[] requestedTrackChances;
+	private boolean requestedShuffle = false;
+
+	// Cached custom audio settings (refreshed lazily and on every UI/mode change)
+	private boolean customSettingsLoaded = false;
+	private boolean customModeActive = false;
+	private boolean customMuteAll = false;
+	private float customMasterVol = 1.0f;
+	private float customMusicVol = 1.0f;
+	private int customJukeboxMode = 0; // 0=Default, 1=Shuffle All, 2=Sewers, 3=Prison, 4=Caves, 5=City, 6=Halls, 7=Bosses
+	private boolean customMusicPack = true;
+
+	private static final String[] JUKEBOX_ALL_REGIONS = {
+		"music/sewers_1.ogg", "music/sewers_2.ogg", "music/sewers_3.ogg",
+		"music/prison_1.ogg", "music/prison_2.ogg", "music/prison_3.ogg",
+		"music/caves_1.ogg",  "music/caves_2.ogg",  "music/caves_3.ogg",
+		"music/city_1.ogg",   "music/city_2.ogg",   "music/city_3.ogg",
+		"music/halls_1.ogg",  "music/halls_2.ogg",  "music/halls_3.ogg"
+	};
+	private static final String[] JUKEBOX_SEWERS = { "music/sewers_1.ogg", "music/sewers_2.ogg", "music/sewers_3.ogg" };
+	private static final String[] JUKEBOX_PRISON = { "music/prison_1.ogg", "music/prison_2.ogg", "music/prison_3.ogg" };
+	private static final String[] JUKEBOX_CAVES  = { "music/caves_1.ogg",  "music/caves_2.ogg",  "music/caves_3.ogg" };
+	private static final String[] JUKEBOX_CITY   = { "music/city_1.ogg",   "music/city_2.ogg",   "music/city_3.ogg" };
+	private static final String[] JUKEBOX_HALLS  = { "music/halls_1.ogg",  "music/halls_2.ogg",  "music/halls_3.ogg" };
+	private static final String[] JUKEBOX_BOSSES = {
+		"music/sewers_boss.ogg", "music/prison_boss.ogg", "music/caves_boss.ogg",
+		"music/city_boss.ogg", "music/halls_boss.ogg"
+	};
+
+	private static String[] jukeboxTracksForMode(int mode) {
+		switch (mode) {
+			case 1: return JUKEBOX_ALL_REGIONS.clone();
+			case 2: return JUKEBOX_SEWERS.clone();
+			case 3: return JUKEBOX_PRISON.clone();
+			case 4: return JUKEBOX_CAVES.clone();
+			case 5: return JUKEBOX_CITY.clone();
+			case 6: return JUKEBOX_HALLS.clone();
+			case 7: return JUKEBOX_BOSSES.clone();
+			default: return null;
+		}
+	}
+
+	private static float[] uniformChances(int len) {
+		float[] c = new float[len];
+		for (int i = 0; i < len; i++) c[i] = 1f;
+		return c;
+	}
+
 	public synchronized void play(String assetName, boolean looping) {
+		ensureCustomSettingsLoaded();
 
 		// iOS cannot play ogg, so we use an mp3 alternative instead
 		if (assetName != null && DeviceCompat.isiOS()) {
@@ -72,6 +123,8 @@ public enum Music {
 
 		lastPlayed = assetName;
 		trackList = null;
+		requestedTrackList = null;
+		requestedTrackChances = null;
 
 		this.looping = looping;
 		this.shuffle = false;
@@ -84,21 +137,49 @@ public enum Music {
 	}
 
 	public synchronized void playTracks(String[] tracks, float[] chances, boolean shuffle) {
+		ensureCustomSettingsLoaded();
 
 		if (tracks == null || tracks.length == 0 || tracks.length != chances.length) {
 			stop();
 			return;
 		}
 
-		// iOS cannot play ogg, so we use an mp3 alternative instead
-		if (tracks != null && DeviceCompat.isiOS()) {
-			for (int i = 0; i < tracks.length; i++) {
-				tracks[i] = tracks[i].replace(".ogg", ".mp3");
+		// Save original caller-requested playlist before applying jukebox override
+		requestedTrackList = tracks.clone();
+		requestedTrackChances = chances.clone();
+		requestedShuffle = shuffle;
+
+		playTracksInternal(tracks, chances, shuffle, true);
+	}
+
+	private synchronized void playTracksInternal(String[] tracks, float[] chances, boolean shuffle, boolean allowJukeboxOverride) {
+		if (tracks == null || tracks.length == 0 || tracks.length != chances.length) {
+			stop();
+			return;
+		}
+
+		String[] activeTracks = tracks.clone();
+		float[] activeChances = chances.clone();
+		boolean finalShuffle = shuffle;
+
+		// Apply Music Jukebox override when in Custom Mode
+		if (allowJukeboxOverride && customModeActive && customJukeboxMode > 0) {
+			String[] jb = jukeboxTracksForMode(customJukeboxMode);
+			if (jb != null) {
+				activeTracks = jb;
+				activeChances = uniformChances(jb.length);
+				finalShuffle = true;
 			}
 		}
 
-		// RANDOMIZATION: Apply randomMusicTracks override
-		boolean finalShuffle = shuffle;
+		// iOS cannot play ogg, so we use an mp3 alternative instead
+		if (DeviceCompat.isiOS()) {
+			for (int i = 0; i < activeTracks.length; i++) {
+				activeTracks[i] = activeTracks[i].replace(".ogg", ".mp3");
+			}
+		}
+
+		// RANDOMIZATION: Apply randomMusicTracks override from CustomRunConfig
 		try {
 			Class<?> dungeonClass = Class.forName("com.shatteredpixel.shatteredpixeldungeon.Dungeon");
 			java.lang.reflect.Method isCustomRunMethod = dungeonClass.getMethod("isCustomRun");
@@ -118,7 +199,7 @@ public enum Music {
 					boolean randomMusicTracks = (Boolean) randomMusicField.get(randomization);
 
 					if (randomMusicTracks) {
-						finalShuffle = true; // Force shuffle when randomization is enabled
+						finalShuffle = true;
 					}
 				}
 			}
@@ -126,16 +207,16 @@ public enum Music {
 			// Ignore reflection errors, use original shuffle setting
 		}
 
-		if (player != null && this.trackList != null && tracks.length == trackList.length) {
+		if (player != null && this.trackList != null && activeTracks.length == trackList.length) {
 
 			// lists are considered the same if they are identical or merely shifted
 			// e.g. the regular title theme and the victory theme are considered equivalent
 			boolean sameList = false;
-			for (int ofs = 0; ofs < tracks.length; ofs++) {
+			for (int ofs = 0; ofs < activeTracks.length; ofs++) {
 				sameList = true;
-				for (int j = 0; j < tracks.length; j++) {
-					int i = (j + ofs) % tracks.length;
-					if (!tracks[i].equals(trackList[j]) || chances[i] != trackChances[j]) {
+				for (int j = 0; j < activeTracks.length; j++) {
+					int i = (j + ofs) % activeTracks.length;
+					if (!activeTracks[i].equals(trackList[j]) || activeChances[i] != trackChances[j]) {
 						sameList = false;
 						break;
 					}
@@ -156,8 +237,8 @@ public enum Music {
 		reset();
 
 		lastPlayed = null;
-		trackList = tracks;
-		trackChances = chances;
+		trackList = activeTracks;
+		trackChances = activeChances;
 		trackQueue.clear();
 
 		try {
@@ -167,6 +248,9 @@ public enum Music {
 				if (Random.Float() < trackChances[i]) {
 					trackQueue.add(trackList[i]);
 				}
+			}
+			if (finalShuffle && trackQueue.size() > 1) {
+				Collections.shuffle(trackQueue);
 			}
 		} catch (Exception e){
 			Game.reportException(e);
@@ -270,6 +354,8 @@ public enum Music {
 	public synchronized void end() {
 		lastPlayed = null;
 		trackList = null;
+		requestedTrackList = null;
+		requestedTrackChances = null;
 		stop();
 	}
 
@@ -332,33 +418,147 @@ public enum Music {
 		}
 	}
 
-	// CUSTOM AUDIO INTEGRATION - Get custom volume multiplier using reflection
-	public synchronized float getCustomVolumeMultiplier() {
-		try {
-			// Access SPDSettings via reflection to avoid module circular dependency
-			Class<?> spdSettingsClass = Class.forName("com.shatteredpixel.shatteredpixeldungeon.SPDSettings");
-			java.lang.reflect.Method getBooleanMethod = spdSettingsClass.getMethod("getBoolean", String.class, boolean.class);
-			java.lang.reflect.Method getFloatMethod = spdSettingsClass.getMethod("getFloat", String.class, float.class);
-
-			// Check mute first
-			boolean muteAll = (Boolean) getBooleanMethod.invoke(null, "custom_audio_mute_all", false);
-			if (muteAll) {
-				return 0f;
-			}
-
-			// Get volume multipliers
-			float masterVolume = (Float) getFloatMethod.invoke(null, "custom_audio_master_volume", 1.0f);
-			float musicVolume = (Float) getFloatMethod.invoke(null, "custom_audio_music_volume", 1.0f);
-
-			return masterVolume * musicVolume;
-		} catch (Exception e) {
-			// Fallback if settings not accessible - return normal volume
-			return 1.0f;
+	private void ensureCustomSettingsLoaded() {
+		if (!customSettingsLoaded) {
+			refreshCustomSettings();
 		}
 	}
 
+	// Refreshes cached custom audio settings from SPDSettings and immediately applies volume / pack / jukebox changes
+	public synchronized void refreshVolume() {
+		refreshCustomSettings();
+	}
+
+	public synchronized void refreshCustomSettings() {
+		boolean prevCustomMode = customModeActive;
+		boolean prevCustomPack = customMusicPack;
+		int prevJukebox = customJukeboxMode;
+
+		boolean newCustomMode = false;
+		boolean newMuteAll = false;
+		float newMaster = 1.0f;
+		float newMusic = 1.0f;
+		int newJukebox = 0;
+		boolean newPack = true;
+
+		try {
+			Class<?> spdSettingsClass = Class.forName("com.shatteredpixel.shatteredpixeldungeon.SPDSettings");
+			java.lang.reflect.Method customModeMethod = spdSettingsClass.getMethod("customMode");
+			newCustomMode = (Boolean) customModeMethod.invoke(null);
+			if (newCustomMode) {
+				java.lang.reflect.Method getBooleanMethod = spdSettingsClass.getMethod("getBoolean", String.class, boolean.class);
+				java.lang.reflect.Method getFloatMethod = spdSettingsClass.getMethod("getFloat", String.class, float.class);
+				java.lang.reflect.Method getIntMethod = spdSettingsClass.getMethod("getInt", String.class, int.class);
+
+				newMuteAll = (Boolean) getBooleanMethod.invoke(null, "custom_audio_mute_all", false);
+				newMaster = (Float) getFloatMethod.invoke(null, "custom_audio_master_volume", 1.0f);
+				newMusic = (Float) getFloatMethod.invoke(null, "custom_audio_music_volume", 1.0f);
+				newJukebox = (Integer) getIntMethod.invoke(null, "custom_audio_music_jukebox", 0);
+				newPack = (Boolean) getBooleanMethod.invoke(null, "custom_audio_custom_pack", true);
+			}
+		} catch (Exception e) {
+			// Fallback to vanilla defaults
+		}
+
+		boolean wasLoaded = customSettingsLoaded;
+		customSettingsLoaded = true;
+		customModeActive = newCustomMode;
+		customMuteAll = newMuteAll;
+		customMasterVol = Math.max(0f, Math.min(1f, newMaster));
+		customMusicVol = Math.max(0f, Math.min(1f, newMusic));
+		customJukeboxMode = Math.max(0, Math.min(7, newJukebox));
+		customMusicPack = newPack;
+
+		if (wasLoaded && (prevCustomMode != customModeActive || prevCustomPack != customMusicPack)) {
+			// Asset remapping source changed: flush cached players and restart active playlist cleanly
+			reapplyActivePlayback(true);
+		} else if (wasLoaded && prevJukebox != customJukeboxMode) {
+			reapplyActivePlayback(false);
+		} else if (player != null) {
+			player.setVolume(volumeWithFade());
+		}
+	}
+
+	// Direct zero-reflection update from WndAudio
+	public synchronized void applyCustomAudio(boolean muteAll, float masterVol, float musicVol, int jukeboxMode, boolean customPack) {
+		boolean prevPack = customMusicPack;
+		int prevJukebox = customJukeboxMode;
+
+		customSettingsLoaded = true;
+		customModeActive = true;
+		customMuteAll = muteAll;
+		customMasterVol = Math.max(0f, Math.min(1f, masterVol));
+		customMusicVol = Math.max(0f, Math.min(1f, musicVol));
+		customJukeboxMode = Math.max(0, Math.min(7, jukeboxMode));
+		customMusicPack = customPack;
+
+		if (prevPack != customMusicPack) {
+			reapplyActivePlayback(true);
+		} else if (prevJukebox != customJukeboxMode) {
+			reapplyActivePlayback(false);
+		} else if (player != null) {
+			player.setVolume(volumeWithFade());
+		}
+	}
+
+	private synchronized void reapplyActivePlayback(boolean forceResetCache) {
+		if (!enabled) {
+			if (forceResetCache) reset();
+			return;
+		}
+		if (requestedTrackList != null && requestedTrackChances != null) {
+			if (forceResetCache) {
+				reset();
+				trackList = null;
+			}
+			playTracksInternal(requestedTrackList, requestedTrackChances, requestedShuffle, true);
+		} else if (lastPlayed != null) {
+			String track = lastPlayed;
+			boolean loop = looping;
+			if (forceResetCache) {
+				reset();
+				lastPlayed = null;
+			}
+			play(track, loop);
+		} else if (forceResetCache) {
+			reset();
+		}
+	}
+
+	// Plays a live preview track for WndAudio's "Preview Music" button
+	public synchronized void previewCurrentSelection() {
+		refreshCustomSettings();
+		if (!enabled || customMuteAll) return;
+
+		String[] previewList = jukeboxTracksForMode(customJukeboxMode);
+		if (previewList != null && previewList.length > 0) {
+			String pick = previewList[Random.Int(previewList.length)];
+			if (DeviceCompat.isiOS()) pick = pick.replace(".ogg", ".mp3");
+			play(pick, null);
+		} else if (player != null) {
+			player.setVolume(volumeWithFade());
+			if (!isPlaying()) player.play();
+		} else {
+			String fallback = DeviceCompat.isiOS() ? "music/theme_1.mp3" : "music/theme_1.ogg";
+			play(fallback, null);
+		}
+	}
+
+	public synchronized boolean isCustomMusicPackEnabled() {
+		ensureCustomSettingsLoaded();
+		return !customModeActive || customMusicPack;
+	}
+
+	// CUSTOM AUDIO INTEGRATION - Cached volume multiplier (0 when muted)
+	public synchronized float getCustomVolumeMultiplier() {
+		ensureCustomSettingsLoaded();
+		if (!customModeActive) return 1.0f;
+		if (customMuteAll) return 0f;
+		return customMasterVol * customMusicVol;
+	}
+
 	private synchronized float volumeWithFade() {
-		// CUSTOM AUDIO INTEGRATION - Apply custom volume multiplier
+		// CUSTOM AUDIO INTEGRATION - Apply cached custom volume multiplier
 		float baseVolume = volume * getCustomVolumeMultiplier();
 
 		if (fadeTotal > 0f) {
@@ -377,8 +577,10 @@ public enum Music {
 		if (isPlaying() && !value) {
 			stop();
 		} else if (!isPlaying() && value) {
-			if (trackList != null) {
-				playTracks(trackList, trackChances, shuffle);
+			if (requestedTrackList != null) {
+				playTracksInternal(requestedTrackList, requestedTrackChances, requestedShuffle, true);
+			} else if (trackList != null) {
+				playTracksInternal(trackList, trackChances, shuffle, false);
 			} else if (lastPlayed != null) {
 				play(lastPlayed, looping);
 			}

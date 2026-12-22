@@ -61,6 +61,7 @@ public class StatusPane extends Component {
 
 	private int lastTier = 0;
 	private String lastThemeId;  // Track theme for live updates
+	private float lastHudOpacity = -1f;
 
 	private Image shieldHP;
 	private Image hp;
@@ -125,8 +126,7 @@ public class StatusPane extends Component {
 
 			@Override
 			protected void onPointerUp() {
-				bg.resetColor();
-				heroPaneCutout.resetColor();
+				applyThemeColors();
 			}
 
 			@Override
@@ -183,8 +183,7 @@ public class StatusPane extends Component {
 
 			@Override
 			protected void onPointerUp() {
-				bg.resetColor();
-				heroPaneCutout.resetColor();
+				applyThemeColors();
 			}
 
 			@Override
@@ -222,7 +221,8 @@ public class StatusPane extends Component {
 		turnTimer = new TurnTimerIndicator();
 		add( turnTimer );
 
-		// Apply theme colors after all elements are created
+		// Apply theme colors & HUD opacity after all elements are created
+		lastThemeId = ThemeManager.getTheme().themeId;
 		applyThemeColors();
 	}
 
@@ -271,8 +271,8 @@ public class StatusPane extends Component {
 			busy.x = x + bg.width + 1;
 			busy.y = y + bg.height - 9;
 
-			// Phase 2.6 - Position turn timer in large mode (top-right area)
-			turnTimer.setRect(x + bg.width - 62, y + 1, 60, 10);
+			// Dock turn timer cleanly beside the status bar above busy indicator (never overlaps buffs/HP)
+			turnTimer.setRect(x + bg.width + 2, y + 4, 58, 10);
 		} else {
 			exp.x = x+2;
 			exp.y = y+30;
@@ -327,8 +327,8 @@ public class StatusPane extends Component {
 			busy.x = x + 1;
 			busy.y = y + 37;
 
-			// Phase 2.6 - Position turn timer in small mode
-			turnTimer.setRect(x + bg.width - 62, y + 1, 60, 10);
+			// Dock turn timer below status pane next to busy indicator (never overlaps HP bar or buffs)
+			turnTimer.setRect(x + 14, y + 39, 60, 10);
 		}
 
 		counter.point(busy.center());
@@ -340,24 +340,45 @@ public class StatusPane extends Component {
 	private int oldShield = 0;
 	private int oldMax = 0;
 
-	// Apply theme colors to HUD background
+	// Apply theme colors and custom HUD opacity
 	private void applyThemeColors(){
 		ThemeConfig theme = ThemeManager.getTheme();
-		bg.hardlight(theme.toolbarBg);
-		expText.hardlight(theme.hudExpBar);
-		level.hardlight(theme.hudLevelText);
+		bg.resetColor();
+		heroPaneCutout.resetColor();
+		if (theme.isDefault()) {
+			expText.hardlight(0xFFFFAA);
+			level.hardlight(0xFFFFAA);
+		} else {
+			bg.hardlight(theme.toolbarBg);
+			heroPaneCutout.hardlight(theme.toolbarBg);
+			expText.hardlight(theme.hudExpBar);
+			level.hardlight(theme.hudLevelText);
+		}
+		applyHudOpacity();
+	}
+
+	private void applyHudOpacity() {
+		float opacity = com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.getHUDOpacity();
+		lastHudOpacity = opacity;
+		bg.alpha(opacity);
+		heroPaneCutout.alpha(opacity);
+		hp.alpha(opacity);
+		shieldHP.alpha(opacity);
+		exp.alpha(opacity);
 	}
 
 	@Override
 	public void update() {
 		super.update();
 
-		// Detect theme changes
+		// Detect theme or HUD opacity changes live
 		String themeId = ThemeManager.getTheme().themeId;
-		if (lastThemeId == null) lastThemeId = themeId;
-		if (!themeId.equals(lastThemeId)){
+		float hudOpacity = com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.getHUDOpacity();
+		if (lastThemeId == null || !themeId.equals(lastThemeId)){
 			lastThemeId = themeId;
 			applyThemeColors();
+		} else if (Math.abs(hudOpacity - lastHudOpacity) > 0.005f) {
+			applyHudOpacity();
 		}
 
 		int health = Dungeon.hero.HP;

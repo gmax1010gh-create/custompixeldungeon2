@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,190 +21,475 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.scenes;
 
+import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Chrome;
+import com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys;
+import com.shatteredpixel.shatteredpixeldungeon.Customizations;
+import com.shatteredpixel.shatteredpixeldungeon.DifficultyPreset;
+import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
+import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
+import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ExitButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
+import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane;
 import com.shatteredpixel.shatteredpixeldungeon.ui.StyledButton;
+import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
+import com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeConfig;
+import com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndAudio;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndCharacters;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndCustomizationBase;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndItems;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndMechanics;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndPerformance;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndPresets;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndVisuals;
 import com.watabou.noosa.Camera;
+import com.watabou.noosa.ColorBlock;
+import com.watabou.noosa.Gizmo;
 import com.watabou.noosa.Image;
+import com.watabou.noosa.NinePatch;
+import com.watabou.noosa.audio.Sample;
 import com.watabou.noosa.ui.Component;
-import com.watabou.utils.DeviceCompat;
+import com.watabou.utils.RectF;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * Full-screen scene for game customizations.
- * Provides access to:
- * - Characters: Hero stats and abilities
- * - Items: Item-related customizations
- * - Visuals: Visual settings and themes
- * - Audio: Sound and music settings
- * - Mechanics: Gameplay mechanics
- * - Performance: Performance settings
+ * Full-screen Customization Hub scene.
+ * Features:
+ * - Inset-safe responsive layout (1x6 cards on portrait mobile, 2x3 grid on landscape/desktop)
+ * - Top quick bar with Presets (wiring WndPresets!), Reset All (with confirmation), and live active count pill
+ * - Rich category cards with icons, accent bars, subtitles, and live modified-count badges
+ * - Bottom "Enter Custom Dungeon" quick-launch CTA
+ * - Clean onBackPressed() returning to CustomizerScene
  */
 public class CustomizationScene extends PixelScene {
 
-    private ScrollPane scrollPane;
-    private Component content;
+	private ScrollPane scrollPane;
+	private Component content;
+	private RenderedTextBlock summaryPill;
+	private final List<CategoryCard> categoryCards = new ArrayList<>();
+	private boolean hadOpenWindow = false;
 
-    @Override
-    public void create() {
-        super.create();
+	@Override
+	public void create() {
+		super.create();
 
-        // CRITICAL: Use uiCamera if Camera.main is null
-        Camera cam = Camera.main != null ? Camera.main : uiCamera;
-        int w = cam.width;
-        int h = cam.height;
+		if (!SPDSettings.customMode()) {
+			SPDSettings.customMode(true);
+		}
 
-        // Try to load background image
-        try {
-            Image background = new Image("interfaces/customization_bg.png");
-            background.scale.set(
-                    Math.max((float) w / background.width, (float) h / background.height));
-            background.x = (w - background.width * background.scale.x) / 2;
-            background.y = (h - background.height * background.scale.y) / 2;
-            background.alpha(0.3f);
-            add(background);
-        } catch (Exception e) {
-            // Background not found - use color fallback
-            com.watabou.noosa.ColorBlock bg = new com.watabou.noosa.ColorBlock(w, h, 0xFF1a1a2e);
-            add(bg);
-        }
+		Camera cam = Camera.main != null ? Camera.main : uiCamera;
+		int w = cam.width;
+		int h = cam.height;
 
-        boolean portraitMobile = (!DeviceCompat.isDesktop() && !PixelScene.landscape());
-        int margin = portraitMobile ? 8 : 16;
-        int contentWidth = Math.min(w - margin * 2, 280);
-        int buttonHeight = portraitMobile ? 18 : 24;
-        int buttonSpacing = 8;
+		RectF insets = getCommonInsets();
+		float safeX = insets.left;
+		float safeY = insets.top;
+		float safeW = w - insets.left - insets.right;
+		float safeH = h - insets.top - insets.bottom;
+		boolean portrait = safeW < 220;
 
-        // Center content horizontally
-        int startX = (w - contentWidth) / 2;
-        float pos = margin;
+		// Background
+		try {
+			Image background = new Image("interfaces/customization_bg.png");
+			background.scale.set(Math.max((float) w / background.width, (float) h / background.height));
+			background.x = (w - background.width * background.scale.x) / 2f;
+			background.y = (h - background.height * background.scale.y) / 2f;
+			background.alpha(0.25f);
+			add(background);
+		} catch (Exception e) {
+			ColorBlock bg = new ColorBlock(w, h, 0xFF161626);
+			add(bg);
+		}
 
-        // === TITLE WITH ICON ===
-        Image titleIcon = Icons.get(Icons.PREFS);
-        titleIcon.x = startX;
-        titleIcon.y = pos;
-        add(titleIcon);
+		float margin = portrait ? 6f : 12f;
+		float contentW = Math.min(safeW - margin * 2f, 340f);
+		float startX = safeX + (safeW - contentW) / 2f;
+		float pos = safeY + (portrait ? 4f : 8f);
 
-        RenderedTextBlock title = renderTextBlock("CUSTOMIZATIONS", 12);
-        title.hardlight(0xFFCC00);
-        title.setPos(titleIcon.x + titleIcon.width() + 6, pos + 2);
-        add(title);
-        pos = title.bottom() + 16;
+		// === EXIT BUTTON (compact 20x20, inset-safe) ===
+		ExitButton btnExit = new ExitButton() {
+			@Override
+			protected void onClick() {
+				ShatteredPixelDungeon.switchNoFade(CustomizerScene.class);
+			}
+		};
+		btnExit.setRect(safeX + safeW - 22f, safeY + 2f, 20f, 20f);
+		add(btnExit);
 
-        // === SUBTITLE ===
-        RenderedTextBlock subtitle = renderTextBlock("Customize your gameplay experience",
-                7);
-        subtitle.hardlight(0xAAAAAA);
-        subtitle.maxWidth(contentWidth);
-        subtitle.setPos(startX, pos);
-        add(subtitle);
-        pos = subtitle.bottom() + 12;
+		// === TITLE BAR ===
+		Image titleIcon = Icons.get(Icons.PREFS);
+		if (portrait && titleIcon.height() > 12) {
+			titleIcon.scale.set(12f / titleIcon.height());
+		}
+		titleIcon.x = startX;
+		titleIcon.y = pos + 1;
+		align(titleIcon);
+		add(titleIcon);
 
-        // === SCROLLABLE CONTENT ===
-        float scrollStartY = pos;
-        float scrollHeight = h - scrollStartY - margin;
+		RenderedTextBlock title = renderTextBlock("CUSTOMIZATIONS", portrait ? 9 : 12);
+		title.hardlight(0xFFCC00);
+		float titleMaxW = Math.max(60f, btnExit.left() - (titleIcon.x + titleIcon.width() + 5f) - 2f);
+		if (title.width() > titleMaxW) {
+			title.maxWidth((int) titleMaxW);
+		}
+		title.setPos(titleIcon.x + titleIcon.width() + 4f, pos + (portrait ? 2f : 1f));
+		align(title);
+		add(title);
+		pos = Math.max(title.bottom(), titleIcon.y + titleIcon.height()) + 3f;
 
-        content = new Component();
+		// === LIVE SUMMARY PILL ===
+		summaryPill = renderTextBlock("", 6);
+		summaryPill.setPos(startX, pos);
+		add(summaryPill);
+		pos += 9f;
 
-        float contentPos = 0;
+		// === TOP QUICK BAR: Presets + Reset All ===
+		int quickH = portrait ? 18 : 20;
+		int quickTextSize = portrait ? 7 : 8;
+		float quickGap = 4f;
+		float halfQuickW = (contentW - quickGap) / 2f;
 
-        // Characters
-        StyledButton btnCharacters = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Characters") {
-            @Override
-            protected void onClick() {
-                ShatteredPixelDungeon.scene().add(new WndCharacters());
-            }
-        };
-        btnCharacters.icon(Icons.get(Icons.DEPTH));
-        btnCharacters.setRect(0, contentPos, contentWidth, buttonHeight);
-        content.add(btnCharacters);
-        contentPos += buttonHeight + buttonSpacing;
+		StyledButton btnPresets = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Presets", quickTextSize) {
+			@Override
+			protected void onClick() {
+				openSubWindow(new WndPresets(CustomizationScene.this::refreshStatusAndBadges));
+			}
+		};
+		btnPresets.icon(Icons.get(Icons.TALENT));
+		btnPresets.textColor(Window.TITLE_COLOR);
+		btnPresets.setRect(startX, pos, halfQuickW, quickH);
+		add(btnPresets);
 
-        // Items
-        StyledButton btnItems = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Items") {
-            @Override
-            protected void onClick() {
-                ShatteredPixelDungeon.scene().add(new WndItems());
-            }
-        };
-        btnItems.icon(Icons.get(Icons.BACKPACK));
-        btnItems.setRect(0, contentPos, contentWidth, buttonHeight);
-        content.add(btnItems);
-        contentPos += buttonHeight + buttonSpacing;
+		StyledButton btnResetAll = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Reset All", quickTextSize) {
+			@Override
+			protected void onClick() {
+				confirmResetAll();
+			}
+		};
+		btnResetAll.icon(Icons.get(Icons.REPEAT));
+		btnResetAll.setRect(startX + halfQuickW + quickGap, pos, contentW - halfQuickW - quickGap, quickH);
+		add(btnResetAll);
+		pos += quickH + 6f;
 
-        // Visuals
-        StyledButton btnVisuals = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Visuals") {
-            @Override
-            protected void onClick() {
-                ShatteredPixelDungeon.scene().add(new WndVisuals());
-            }
-        };
-        btnVisuals.icon(Icons.get(Icons.DISPLAY));
-        btnVisuals.setRect(0, contentPos, contentWidth, buttonHeight);
-        content.add(btnVisuals);
-        contentPos += buttonHeight + buttonSpacing;
+		// === BOTTOM CTA: Enter Custom Dungeon ===
+		int bottomH = portrait ? 20 : 22;
+		float bottomY = safeY + safeH - bottomH - (portrait ? 4f : 8f);
 
-        // Audio
-        StyledButton btnAudio = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Audio") {
-            @Override
-            protected void onClick() {
-                ShatteredPixelDungeon.scene().add(new WndAudio());
-            }
-        };
-        btnAudio.icon(Icons.get(Icons.AUDIO));
-        btnAudio.setRect(0, contentPos, contentWidth, buttonHeight);
-        content.add(btnAudio);
-        contentPos += buttonHeight + buttonSpacing;
+		RedButton btnEnter = new RedButton("Enter Custom Dungeon", portrait ? 7 : 9) {
+			@Override
+			protected void onClick() {
+				super.onClick();
+				enterCustomDungeon();
+			}
+		};
+		btnEnter.icon(Icons.get(Icons.ENTER));
+		btnEnter.setRect(startX, bottomY, contentW, bottomH);
+		add(btnEnter);
 
-        // Mechanics
-        StyledButton btnMechanics = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Mechanics") {
-            @Override
-            protected void onClick() {
-                ShatteredPixelDungeon.scene().add(new WndMechanics());
-            }
-        };
-        btnMechanics.icon(Icons.get(Icons.CHALLENGE_COLOR));
-        btnMechanics.setRect(0, contentPos, contentWidth, buttonHeight);
-        content.add(btnMechanics);
-        contentPos += buttonHeight + buttonSpacing;
+		// === SCROLLABLE CATEGORY CARDS (1x6 portrait, 2x3 landscape/desktop) ===
+		float scrollStartY = pos;
+		float scrollHeight = Math.max(40f, bottomY - scrollStartY - 6f);
 
-        // Performance
-        StyledButton btnPerformance = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Performance") {
-            @Override
-            protected void onClick() {
-                ShatteredPixelDungeon.scene().add(new WndPerformance());
-            }
-        };
-        btnPerformance.icon(Icons.get(Icons.PREFS));
-        btnPerformance.setRect(0, contentPos, contentWidth, buttonHeight);
-        content.add(btnPerformance);
-        contentPos += buttonHeight + buttonSpacing;
+		content = new Component();
+		categoryCards.clear();
 
-        content.setSize(contentWidth, contentPos);
+		int cols = portrait ? 1 : 2;
+		float cardGap = portrait ? 4f : 6f;
+		float cardW = (contentW - (cols - 1) * cardGap - 4f) / cols;
+		float cardH = portrait ? 28f : 34f;
 
-        scrollPane = new ScrollPane(content);
-        add(scrollPane);
-        scrollPane.setRect(startX, scrollStartY, contentWidth, scrollHeight);
+		CategoryDef[] defs = new CategoryDef[] {
+				new CategoryDef("Characters", "Hero, Allies, Enemies & Bosses",
+						Icons.DEPTH, CustomizationKeys.CAT_CHARACTERS, 0xFFFFCC44,
+						() -> openSubWindow(new WndCharacters())),
+				new CategoryDef("Items", "Gear, Weapons, Consumables & Loot",
+						Icons.BACKPACK, CustomizationKeys.CAT_ITEMS, 0xFF44DD88,
+						() -> openSubWindow(new WndItems())),
+				new CategoryDef("Mechanics", "Combat, Survival, QoL & Challenges",
+						Icons.CHALLENGE_COLOR, CustomizationKeys.CAT_MECHANICS, 0xFFFF7744,
+						() -> openSubWindow(new WndMechanics())),
+				new CategoryDef("Visuals", "Themes, Colors, Effects & HUD",
+						Icons.DISPLAY, CustomizationKeys.CAT_VISUALS, 0xFF55BBFF,
+						() -> openSubWindow(new WndVisuals())),
+				new CategoryDef("Audio", "Volume, Pitch, Jukebox & Sounds",
+						Icons.AUDIO, CustomizationKeys.CAT_AUDIO, 0xFFCC77FF,
+						() -> openSubWindow(new WndAudio())),
+				new CategoryDef("Performance", "FPS Cap, VSync, Particles & HUD",
+						Icons.PREFS, CustomizationKeys.CAT_PERFORMANCE, 0xFF44DDCC,
+						() -> openSubWindow(new WndPerformance()))
+		};
 
-        // === EXIT BUTTON (top right corner for back navigation) ===
-        ExitButton btnExit = new ExitButton() {
-            @Override
-            protected void onClick() {
-                ShatteredPixelDungeon.switchNoFade(CustomizerScene.class);
-            }
-        };
-        btnExit.setPos(w - btnExit.width(), 0);
-        add(btnExit);
+		float maxBottom = 0f;
+		for (int i = 0; i < defs.length; i++) {
+			int col = i % cols;
+			int row = i / cols;
+			float cx = col * (cardW + cardGap);
+			float cy = row * (cardH + cardGap);
 
-        fadeIn();
-    }
+			CategoryCard card = new CategoryCard(defs[i], portrait);
+			card.setRect(cx, cy, cardW, cardH);
+			content.add(card);
+			categoryCards.add(card);
+			maxBottom = Math.max(maxBottom, card.bottom());
+		}
+
+		content.setSize(contentW, maxBottom + 4f);
+
+		scrollPane = new ScrollPane(content);
+		add(scrollPane);
+		scrollPane.setRect(startX, scrollStartY, contentW, scrollHeight);
+
+		refreshStatusAndBadges();
+		fadeIn();
+	}
+
+	private void openSubWindow(Window wnd) {
+		if (wnd == null) return;
+		if (wnd instanceof WndCustomizationBase) {
+			((WndCustomizationBase) wnd).setOnDismiss(this::refreshStatusAndBadges);
+		}
+		ShatteredPixelDungeon.scene().addToFront(wnd);
+	}
+
+	private void confirmResetAll() {
+		int active = Customizations.countAllModified();
+		String msg = active > 0
+				? ("Reset all " + active + " active customizations across every category back to vanilla defaults?")
+				: "All customizations are already at defaults. Reset anyway?";
+		ShatteredPixelDungeon.scene().addToFront(new WndOptions(
+				Icons.get(Icons.WARNING),
+				"Reset All Customizations?",
+				msg,
+				"Reset Everything",
+				"Cancel") {
+			@Override
+			protected void onSelect(int index) {
+				if (index == 0) {
+					Customizations.resetAllToDefaults();
+					WndPerformance.applyRuntimePerformanceSettings();
+					refreshStatusAndBadges();
+				}
+			}
+		});
+	}
+
+	private void enterCustomDungeon() {
+		SPDSettings.customMode(true);
+		SPDSettings.randomizerMode(false);
+
+		ArrayList<GamesInProgress.Info> customGames = new ArrayList<>();
+		for (int i = 101; i <= 105; i++) {
+			GamesInProgress.Info info = GamesInProgress.check(i);
+			if (info != null) {
+				customGames.add(info);
+			}
+		}
+		if (customGames.isEmpty()) {
+			GamesInProgress.selectedClass = null;
+			GamesInProgress.curSlot = 101;
+			ShatteredPixelDungeon.switchScene(HeroSelectScene.class);
+		} else {
+			ShatteredPixelDungeon.switchNoFade(StartScene.class);
+		}
+	}
+
+	public void refreshStatusAndBadges() {
+		int total = Customizations.countAllModified();
+		DifficultyPreset preset = DifficultyPreset.detectCurrentPreset();
+		if (summaryPill != null) {
+			if (total > 0) {
+				summaryPill.text(total + (total == 1 ? " active tweak" : " active tweaks")
+						+ "  |  Preset: " + preset.label);
+				summaryPill.hardlight(Window.TITLE_COLOR);
+			} else {
+				summaryPill.text("All settings at Vanilla defaults  |  Tap a category or Preset");
+				summaryPill.hardlight(0xAAAAAA);
+			}
+		}
+		for (CategoryCard card : categoryCards) {
+			card.refreshBadge();
+		}
+	}
+
+	@Override
+	public void update() {
+		super.update();
+		// Auto-refresh badges whenever any modal window closes
+		boolean hasOpenWindow = false;
+		if (members != null) {
+			for (int i = 0; i < members.size(); i++) {
+				Gizmo g = members.get(i);
+				if (g instanceof Window && g.exists) {
+					hasOpenWindow = true;
+					break;
+				}
+			}
+		}
+		if (hadOpenWindow && !hasOpenWindow) {
+			refreshStatusAndBadges();
+		}
+		hadOpenWindow = hasOpenWindow;
+	}
+
+	@Override
+	protected void onBackPressed() {
+		ShatteredPixelDungeon.switchNoFade(CustomizerScene.class);
+	}
+
+	private static class CategoryDef {
+		final String title;
+		final String subtitle;
+		final Icons icon;
+		final String categoryId;
+		final int accentColor;
+		final Runnable action;
+
+		CategoryDef(String title, String subtitle, Icons icon, String categoryId, int accentColor, Runnable action) {
+			this.title = title;
+			this.subtitle = subtitle;
+			this.icon = icon;
+			this.categoryId = categoryId;
+			this.accentColor = accentColor;
+			this.action = action;
+		}
+	}
+
+	private static class CategoryCard extends Button {
+
+		private final CategoryDef def;
+		private final boolean compact;
+
+		private NinePatch bg;
+		private ColorBlock accentBar;
+		private Image icon;
+		private RenderedTextBlock titleTxt;
+		private RenderedTextBlock subTxt;
+		private RenderedTextBlock badgeTxt;
+		private String lastThemeId;
+
+		CategoryCard(CategoryDef def, boolean compact) {
+			super();
+			this.def = def;
+			this.compact = compact;
+
+			bg = Chrome.get(Chrome.Type.GREY_BUTTON_TR);
+			applyThemeTint();
+			addToBack(bg);
+
+			accentBar = new ColorBlock(2, 10, def.accentColor);
+			add(accentBar);
+
+			icon = Icons.get(def.icon);
+			if (compact && icon.height() > 14) {
+				icon.scale.set(14f / icon.height());
+			}
+			add(icon);
+
+			titleTxt = PixelScene.renderTextBlock(def.title, compact ? 8 : 9);
+			add(titleTxt);
+
+			subTxt = PixelScene.renderTextBlock(def.subtitle, 6);
+			subTxt.hardlight(0xBBBBBB);
+			add(subTxt);
+
+			badgeTxt = PixelScene.renderTextBlock("Default", 6);
+			add(badgeTxt);
+
+			lastThemeId = ThemeManager.getTheme().themeId;
+			refreshBadge();
+		}
+
+		private void applyThemeTint() {
+			if (bg == null) return;
+			bg.resetColor();
+			ThemeConfig theme = ThemeManager.getTheme();
+			if (theme != null && !"default".equals(theme.themeId)) {
+				bg.hardlight(theme.buttonBg);
+			}
+		}
+
+		void refreshBadge() {
+			int count = Customizations.countModifiedInCategory(def.categoryId);
+			if (count > 0) {
+				badgeTxt.text(count + " active");
+				badgeTxt.hardlight(Window.TITLE_COLOR);
+				titleTxt.hardlight(Window.TITLE_COLOR);
+			} else {
+				badgeTxt.text("Default");
+				badgeTxt.hardlight(0x888888);
+				titleTxt.resetColor();
+			}
+			if (width > 0) {
+				layout();
+			}
+		}
+
+		@Override
+		public void update() {
+			super.update();
+			String themeId = ThemeManager.getTheme().themeId;
+			if (!themeId.equals(lastThemeId)) {
+				lastThemeId = themeId;
+				applyThemeTint();
+			}
+		}
+
+		@Override
+		protected void layout() {
+			super.layout();
+			if (bg == null || width <= 0 || height <= 0) return;
+
+			bg.x = x;
+			bg.y = y;
+			bg.size(width, height);
+
+			accentBar.x = x + 2;
+			accentBar.y = y + 3;
+			accentBar.size(2, Math.max(4, height - 6));
+
+			icon.x = x + 7;
+			icon.y = y + (height - icon.height()) / 2f;
+			PixelScene.align(icon);
+
+			float textLeft = icon.x + icon.width() + 5;
+			float rightPad = x + width - 5;
+
+			badgeTxt.setPos(rightPad - badgeTxt.width(), y + (compact ? 4 : 5));
+			PixelScene.align(badgeTxt);
+
+			titleTxt.setPos(textLeft, y + (compact ? 3 : 5));
+			PixelScene.align(titleTxt);
+
+			float subMaxW = Math.max(40f, rightPad - textLeft);
+			subTxt.maxWidth((int) subMaxW);
+			subTxt.setPos(textLeft, titleTxt.bottom() + 2);
+			PixelScene.align(subTxt);
+		}
+
+		@Override
+		protected void onPointerDown() {
+			bg.brightness(1.2f);
+			Sample.INSTANCE.play(Assets.Sounds.CLICK);
+		}
+
+		@Override
+		protected void onPointerUp() {
+			applyThemeTint();
+		}
+
+		@Override
+		protected void onClick() {
+			if (def.action != null) {
+				def.action.run();
+			}
+		}
+	}
 }

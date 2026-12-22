@@ -41,6 +41,16 @@ public class PotionOfStrength extends Potion {
 	}
 
 	@Override
+	protected void drink( Hero hero ) {
+		int strengthCap = CustomizerSettings.getStrengthCap();
+		if (hero.STR >= strengthCap) {
+			GLog.w( Messages.get(this, "max_strength") );
+			return;
+		}
+		super.drink( hero );
+	}
+
+	@Override
 	public void apply( Hero hero ) {
 		// Check strength cap from customizer (System 3.6)
 		int strengthCap = CustomizerSettings.getStrengthCap();

@@ -165,7 +165,10 @@ public class CustomRunScoreIndicator extends Component {
 		scoreText.hardlight(color);
 		multiplierText.hardlight(color);
 		icon.hardlight(color);
-		background.color(0xAA000000 | (color & 0x00FFFFFF) >> 2); // Darker version for BG
+		int r = ((color >> 16) & 0xFF) >> 2;
+		int g = ((color >> 8) & 0xFF) >> 2;
+		int b = (color & 0xFF) >> 2;
+		background.color(0xBB000000 | (r << 16) | (g << 8) | b);
 
 		layout();
 	}
@@ -198,16 +201,10 @@ public class CustomRunScoreIndicator extends Component {
 			return;
 		}
 
-		// Create a detailed tooltip or window
-		ShatteredPixelDungeon.scene().add(new ScoreDetailsWindow(config, stats));
+		ShatteredPixelDungeon.scene().addToFront(new ScoreDetailsWindow(config, stats));
 	}
 
-	/**
-	 * Get the current custom run config (implement based on your Dungeon integration).
-	 */
 	private CustomRunConfig getCustomRunConfig() {
-		// This would access Dungeon.customRunConfig if it exists
-		// For now, return null if not integrated
 		try {
 			return Dungeon.customRunConfig;
 		} catch (Exception e) {
@@ -215,12 +212,7 @@ public class CustomRunScoreIndicator extends Component {
 		}
 	}
 
-	/**
-	 * Get the current custom run statistics (implement based on your Dungeon integration).
-	 */
 	private CustomRunStatistics getCustomRunStats() {
-		// This would access Dungeon.customRunStats if it exists
-		// For now, return null if not integrated
 		try {
 			return Dungeon.customRunStats;
 		} catch (Exception e) {
@@ -235,8 +227,8 @@ public class CustomRunScoreIndicator extends Component {
 		public ScoreDetailsWindow(CustomRunConfig config, CustomRunStatistics stats) {
 			super();
 
-			int width = 100;
-			float pos = 2;
+			int width = 120;
+			float pos = 4;
 
 			RenderedTextBlock title = PixelScene.renderTextBlock("Score Breakdown", 9);
 			title.hardlight(Window.TITLE_COLOR);
@@ -270,18 +262,18 @@ public class CustomRunScoreIndicator extends Component {
 			resize(width, (int) pos);
 		}
 
-		private static float addLine(String label, String value, float pos, int width) {
+		private float addLine(String label, String value, float pos, int width) {
 			RenderedTextBlock labelText = PixelScene.renderTextBlock(label, 7);
 			labelText.hardlight(0xCCCCCC);
 			labelText.setPos(2, pos);
+			add(labelText);
 
 			RenderedTextBlock valueText = PixelScene.renderTextBlock(value, 7);
 			valueText.hardlight(0xFFFFFF);
 			valueText.setPos(width - valueText.width() - 2, pos);
+			add(valueText);
 
-			// This would normally use parent.add(), but in static context we'd store these
-			// For this implementation, assume they're added elsewhere
-			return pos + Math.max(labelText.height(), valueText.height()) + 1;
+			return pos + Math.max(labelText.height(), valueText.height()) + 2;
 		}
 	}
 

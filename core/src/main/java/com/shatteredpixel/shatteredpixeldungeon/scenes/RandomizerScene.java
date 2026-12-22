@@ -41,7 +41,6 @@ import com.watabou.noosa.Camera;
 import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.Image;
 import com.watabou.noosa.ui.Component;
-import com.watabou.utils.DeviceCompat;
 
 /**
  * Full-screen scene for configuring randomization options.
@@ -59,6 +58,7 @@ public class RandomizerScene extends PixelScene {
 
     // UI Elements
     private RenderedTextBlock chaosLabel;
+    private float contentRight;
     private ColorBlock chaosMeterBg;
     private ColorBlock chaosMeterFill;
 
@@ -106,141 +106,143 @@ public class RandomizerScene extends PixelScene {
         int w = cam.width;
         int h = cam.height;
 
+        com.watabou.utils.RectF insets = getCommonInsets();
+        float safeX = insets.left;
+        float safeY = insets.top;
+        float safeW = w - insets.left - insets.right;
+        float safeH = h - insets.top - insets.bottom;
+
         // Try to load background image
         try {
             Image background = new Image("interfaces/randomizer_bg.png");
             background.scale.set(
                     Math.max((float) w / background.width, (float) h / background.height));
-            background.x = (w - background.width * background.scale.x) / 2;
-            background.y = (h - background.height * background.scale.y) / 2;
+            background.x = (w - background.width * background.scale.x) / 2f;
+            background.y = (h - background.height * background.scale.y) / 2f;
             background.alpha(0.25f);
             add(background);
         } catch (Exception e) {
             // Background not found - use color fallback
-            com.watabou.noosa.ColorBlock bg = new com.watabou.noosa.ColorBlock(w, h, 0xFF2a1a3e);
+            ColorBlock bg = new ColorBlock(w, h, 0xFF2a1a3e);
             add(bg);
         }
 
-        boolean portraitMobile = (!DeviceCompat.isDesktop() && !PixelScene.landscape());
-        int margin = portraitMobile ? 4 : 10;
-        int contentWidth = w - margin * 2;
+        boolean portrait = safeW < 220;
+        int margin = portrait ? 6 : 12;
+        int contentWidth = (int) Math.min(safeW - margin * 2, 340);
+        float startX = safeX + (safeW - contentWidth) / 2f;
+        contentRight = startX + contentWidth;
+
+        // === EXIT BUTTON (compact 20x20, inset-safe) ===
+        ExitButton btnExit = new ExitButton() {
+            @Override
+            protected void onClick() {
+                onBackPressed();
+            }
+        };
+        btnExit.setRect(safeX + safeW - 22f, safeY + 2f, 20f, 20f);
+        add(btnExit);
 
         // === TITLE ===
-        float pos = margin;
+        float pos = safeY + (portrait ? 4 : 8);
 
         Image titleIcon = Icons.get(Icons.CHALLENGE_COLOR);
-        titleIcon.x = margin;
-        titleIcon.y = pos;
+        if (portrait && titleIcon.height() > 12) {
+            titleIcon.scale.set(12f / titleIcon.height());
+        }
+        titleIcon.x = startX;
+        titleIcon.y = pos + 1;
+        align(titleIcon);
         add(titleIcon);
 
-        RenderedTextBlock title = renderTextBlock("RANDOMIZER", 12);
+        RenderedTextBlock title = renderTextBlock("RANDOMIZER", portrait ? 9 : 12);
         title.hardlight(0xFFCC00);
-        title.setPos(titleIcon.x + titleIcon.width() + 4, pos + 2);
+        float titleMaxW = Math.max(60f, btnExit.left() - (titleIcon.x + titleIcon.width() + 5f) - 2f);
+        if (title.width() > titleMaxW) {
+            title.maxWidth((int) titleMaxW);
+        }
+        title.setPos(titleIcon.x + titleIcon.width() + 4, pos + (portrait ? 2 : 1));
+        align(title);
         add(title);
-        pos = title.bottom() + 8;
+        pos = Math.max(title.bottom(), titleIcon.y + titleIcon.height()) + 6;
 
         // === CHAOS METER ===
-        RenderedTextBlock chaosTitle = renderTextBlock("Chaos Level:", 8);
+        RenderedTextBlock chaosTitle = renderTextBlock("Chaos Level:", portrait ? 7 : 8);
         chaosTitle.hardlight(0xCCCCCC);
-        chaosTitle.setPos(margin, pos);
+        chaosTitle.setPos(startX, pos);
         add(chaosTitle);
 
-        chaosLabel = renderTextBlock("0%", 8);
+        chaosLabel = renderTextBlock("0%", portrait ? 7 : 8);
         chaosLabel.hardlight(0x44FF44);
-        chaosLabel.setPos(w - margin - 40, pos);
+        chaosLabel.setPos(contentRight - chaosLabel.width(), pos);
         add(chaosLabel);
-        pos = chaosTitle.bottom() + 2;
+        pos = Math.max(chaosTitle.bottom(), chaosLabel.bottom()) + 2;
 
         int meterWidth = contentWidth;
-        int meterHeight = 8;
+        int meterHeight = 7;
         chaosMeterBg = new ColorBlock(meterWidth, meterHeight, 0xFF333333);
-        chaosMeterBg.x = margin;
+        chaosMeterBg.x = startX;
         chaosMeterBg.y = pos;
         add(chaosMeterBg);
 
         chaosMeterFill = new ColorBlock(1, meterHeight, 0xFF44FF44);
-        chaosMeterFill.x = margin;
+        chaosMeterFill.x = startX;
         chaosMeterFill.y = pos;
         add(chaosMeterFill);
-        pos += meterHeight + 8;
+        pos += meterHeight + 6;
 
-        // === PRESET BUTTONS ===
-        int presetBtnWidth = (contentWidth - 12) / 4;
-        int presetBtnHeight = portraitMobile ? 16 : 18;
+        // === PRESET BUTTONS (2x2 on portrait, 4x1 on landscape/desktop) ===
+        String[] presetLabels = { "Mild", "Moderate", "Wild", "Maximum" };
+        int presetCols = portrait ? 2 : 4;
+        float presetGap = 3f;
+        float presetBtnWidth = (contentWidth - presetGap * (presetCols - 1)) / presetCols;
+        int presetBtnHeight = portrait ? 16 : 18;
+        int presetTextSize = portrait ? 7 : 8;
 
-        StyledButton btnMild = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Mild") {
-            @Override
-            protected void onClick() {
-                applyPreset(0);
-            }
-        };
-        btnMild.setRect(margin, pos, presetBtnWidth, presetBtnHeight);
-        add(btnMild);
-
-        StyledButton btnModerate = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Moderate") {
-            @Override
-            protected void onClick() {
-                applyPreset(1);
-            }
-        };
-        btnModerate.setRect(margin + presetBtnWidth + 4, pos, presetBtnWidth, presetBtnHeight);
-        add(btnModerate);
-
-        StyledButton btnWild = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Wild") {
-            @Override
-            protected void onClick() {
-                applyPreset(2);
-            }
-        };
-        btnWild.setRect(margin + (presetBtnWidth + 4) * 2, pos, presetBtnWidth, presetBtnHeight);
-        add(btnWild);
-
-        StyledButton btnMaximum = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Maximum") {
-            @Override
-            protected void onClick() {
-                applyPreset(3);
-            }
-        };
-        btnMaximum.setRect(margin + (presetBtnWidth + 4) * 3, pos, presetBtnWidth, presetBtnHeight);
-        add(btnMaximum);
-        pos += presetBtnHeight + 8;
+        for (int i = 0; i < presetLabels.length; i++) {
+            final int level = i;
+            int col = i % presetCols;
+            int row = i / presetCols;
+            StyledButton btnPreset = new StyledButton(Chrome.Type.GREY_BUTTON_TR, presetLabels[i], presetTextSize) {
+                @Override
+                protected void onClick() {
+                    applyPreset(level);
+                }
+            };
+            btnPreset.setRect(
+                    startX + col * (presetBtnWidth + presetGap),
+                    pos + row * (presetBtnHeight + presetGap),
+                    presetBtnWidth,
+                    presetBtnHeight);
+            add(btnPreset);
+        }
+        int presetRows = (presetLabels.length + presetCols - 1) / presetCols;
+        pos += presetRows * presetBtnHeight + (presetRows - 1) * presetGap + 6;
 
         // === SCROLLABLE OPTIONS AREA ===
         float scrollStartY = pos;
-        // Pin the start button to the absolute bottom
-        int bottomHeight = portraitMobile ? 18 : 24;
-        int bottomSpacing = portraitMobile ? 4 : 8; // Small spacing from bottom edge
-        float bottomY = h - bottomHeight - bottomSpacing;
-
-        float scrollHeight = bottomY - scrollStartY - 4; // Extra gap from button
+        int bottomHeight = portrait ? 20 : 22;
+        int bottomSpacing = portrait ? 4 : 8;
+        float bottomY = safeY + safeH - bottomHeight - bottomSpacing;
+        float scrollHeight = Math.max(40f, bottomY - scrollStartY - 4);
 
         content = new Component();
         buildOptions(contentWidth);
 
         scrollPane = new ScrollPane(content);
         add(scrollPane);
-        scrollPane.setRect(margin, scrollStartY, contentWidth, scrollHeight);
+        scrollPane.setRect(startX, scrollStartY, contentWidth, scrollHeight);
 
         // === BOTTOM BUTTON ===
-        RedButton btnStart = new RedButton("START RANDOMIZED GAME") {
+        RedButton btnStart = new RedButton(portrait ? "START RANDOM RUN" : "START RANDOMIZED GAME", portrait ? 7 : 9) {
             @Override
             protected void onClick() {
                 startRandomizedGame();
             }
         };
         btnStart.icon(Icons.get(Icons.ENTER));
-        btnStart.setRect(margin, bottomY, contentWidth, bottomHeight);
+        btnStart.setRect(startX, bottomY, contentWidth, bottomHeight);
         add(btnStart);
-
-        // === EXIT BUTTON (top right corner for back navigation) ===
-        ExitButton btnExit = new ExitButton() {
-            @Override
-            protected void onClick() {
-                ShatteredPixelDungeon.switchNoFade(CustomizerScene.class);
-            }
-        };
-        btnExit.setPos(w - btnExit.width(), 0);
-        add(btnExit);
 
         // Initial chaos meter update
         updateChaosMeter();
@@ -248,11 +250,17 @@ public class RandomizerScene extends PixelScene {
         fadeIn();
     }
 
+    @Override
+    protected void onBackPressed() {
+        SPDSettings.randomizerMode(false);
+        ShatteredPixelDungeon.switchNoFade(CustomizerScene.class);
+    }
+
     private void buildOptions(int width) {
         content.clear();
         float pos = 0;
-        int checkHeight = 14;
-        int sliderHeight = 18;
+        int checkHeight = 16;
+        int sliderHeight = 24;
         int sectionGap = 12;
         int itemGap = 4;
 
@@ -313,7 +321,8 @@ public class RandomizerScene extends PixelScene {
         content.add(cbRandomHeroStats);
         pos += checkHeight + itemGap;
 
-        sliderHeroStatsIntensity = new OptionSlider("Stat Intensity", "Low", "High", 0, 2) {
+        sliderHeroStatsIntensity = new OptionSlider("Stat Intensity", "Low", "High", 0, 2,
+                v -> v == 0 ? "Low" : (v == 1 ? "Medium" : "High")) {
             @Override
             protected void onChange() {
                 config.randomization.randomHeroStatsIntensity = getSelectedValue();
@@ -367,7 +376,7 @@ public class RandomizerScene extends PixelScene {
         content.add(cbRandomBossEncounters);
         pos += checkHeight + itemGap;
 
-        sliderLevelSizes = new OptionSlider("Level Size Range", "0.5x", "3x", 5, 30) {
+        sliderLevelSizes = new OptionSlider("Level Size Range", "0.5x", "3.0x", 5, 30, OptionSlider.SliderType.MULTIPLIER) {
             @Override
             protected void onChange() {
                 config.randomization.randomLevelSizes = getSelectedValue() / 10f;
@@ -476,7 +485,7 @@ public class RandomizerScene extends PixelScene {
         content.add(cbRandomMusicTracks);
         pos += checkHeight + itemGap;
 
-        sliderHungerRate = new OptionSlider("Hunger Rate", "0.5x", "3x", 5, 30) {
+        sliderHungerRate = new OptionSlider("Hunger Rate", "0.5x", "3.0x", 5, 30, OptionSlider.SliderType.MULTIPLIER) {
             @Override
             protected void onChange() {
                 config.randomization.randomHungerRate = getSelectedValue() / 10f;
@@ -488,7 +497,8 @@ public class RandomizerScene extends PixelScene {
         content.add(sliderHungerRate);
         pos += sliderHeight + itemGap;
 
-        sliderSurpriseEvents = new OptionSlider("Surprise Events", "None", "Constant", 0, 3) {
+        sliderSurpriseEvents = new OptionSlider("Surprise Events", "None", "Constant", 0, 3,
+                v -> v == 0 ? "None" : (v == 1 ? "Rare" : (v == 2 ? "Often" : "Constant"))) {
             @Override
             protected void onChange() {
                 config.randomization.randomSurpriseEvents = getSelectedValue();
@@ -604,12 +614,15 @@ public class RandomizerScene extends PixelScene {
 
         // Rebuild UI to reflect changes
         buildOptions(scrollPane != null ? (int) scrollPane.width() : Camera.main.width - 20);
-        scrollPane.scrollTo(0, 0);
+        if (scrollPane != null) {
+            scrollPane.scrollTo(0, 0);
+            scrollPane.giveScrollPriority();
+        }
         updateChaosMeter();
     }
 
     private void updateChaosMeter() {
-        int totalOptions = 16;
+        int totalOptions = 18;
         int enabledOptions = 0;
 
         CustomRunConfig.RandomizationModifiers rand = config.randomization;
@@ -628,6 +641,8 @@ public class RandomizerScene extends PixelScene {
             enabledOptions++;
         if (rand.randomBossEncounters)
             enabledOptions++;
+        if (Math.abs(rand.randomLevelSizes - 1.0f) > 0.05f)
+            enabledOptions++;
         if (rand.randomDropTables)
             enabledOptions++;
         if (rand.randomEnchantsGlyphs)
@@ -643,6 +658,8 @@ public class RandomizerScene extends PixelScene {
         if (rand.randomMusicTracks)
             enabledOptions++;
         if (rand.randomHeroStatsIntensity > 0)
+            enabledOptions++;
+        if (Math.abs(rand.randomHungerRate - 1.0f) > 0.05f)
             enabledOptions++;
         if (rand.randomSurpriseEvents > 0)
             enabledOptions++;
@@ -673,6 +690,8 @@ public class RandomizerScene extends PixelScene {
         chaosMeterFill.color(color);
         chaosLabel.text(label);
         chaosLabel.hardlight(color);
+        chaosLabel.setPos(contentRight - chaosLabel.width(), chaosLabel.top());
+        align(chaosLabel);
     }
 
     private void startRandomizedGame() {

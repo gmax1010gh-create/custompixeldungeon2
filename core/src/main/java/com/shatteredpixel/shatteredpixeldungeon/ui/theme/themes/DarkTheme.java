@@ -32,30 +32,43 @@ public class DarkTheme extends ThemeConfig {
             .description("Easier on the eyes in low light")
             .holidayTheme(false)
 
-            // Darker windows
-            .windowBg(0xF0000000)
-            .windowBorder(0xFF8888AA)
-            .windowTitleBg(0xFF2A2D34)
-            .windowTitleText(0xFFAAAAAA)
+            // Deep cool slate chrome tints (calibrated for multiplicative NinePatch hardlight)
+            .windowBg(0xFF687082)
+            .windowBorder(0xFF99AACC)
+            .windowTitleBg(0xFF555D6E)
+            .windowTitleText(0xFFCCD4E6)
 
-            // Darker buttons
-            .buttonBg(0xFF2A2D34)
-            .buttonBgPressed(0xFF3A3D44)
-            .buttonText(0xFFAAAAAA)
+            // Cool dark slate buttons
+            .buttonBg(0xFF70788A)
+            .buttonBgPressed(0xFF8890A4)
+            .buttonBgDisabled(0xFF4A505C)
+            .buttonText(0xFFDDE4F0)
 
-            // Dimmed HUD
-            .hudHealthBar(0xFF990000)
-            .hudExpBar(0xFF009900)
-            .toolbarBg(0xF0000000)
-            .toolbarSlotBg(0xFF2A2D34)
+            // Dimmed cool HUD
+            .hudHealthBar(0xFFCC3344)
+            .hudExpBar(0xFF55BBCC)
+            .hudLevelText(0xFFCCD4E6)
+            .toolbarBg(0xFF687082)
+            .toolbarSlotBg(0xFF70788A)
+            .inventoryBg(0xFF687082)
+            .inventorySlotBg(0x99586278)
+            .inventoryGoldText(0xFFEEDD77)
+
+            // Cool twilight fog
+            .fogOfWarColor(0x99060810)
+            .fogOfWarAlpha(0.62f)
 
             // Cooler text colors
             .textPrimary(0xFFDDDDDD)
-            .textTitle(0xFFAAAAAA)
+            .textPositive(0xFF66DD88)
+            .textTitle(0xFFB8C4DC)
 
-            // Darker tabs
-            .tabBg(0xFF2A2D34)
-            .tabBgSelected(0xFF3A3D44)
+            // Darker tabs & quick bag
+            .tabBg(0xFF60687A)
+            .tabBgSelected(0xFF7E889E)
+            .sliderBg(0xFF282D38)
+            .sliderKnob(0xFFB8C4DC)
+            .quickBagBg(0xFF60687A)
 
             // Reduce overall brightness
             .uiBrightness(0.85f)

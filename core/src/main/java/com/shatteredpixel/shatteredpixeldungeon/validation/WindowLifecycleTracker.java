@@ -195,24 +195,12 @@ public class WindowLifecycleTracker {
 			return false;
 		}
 
-		// Check visibility of component and its Group parent
-		Visual current = component;
+		com.watabou.noosa.Gizmo current = component;
 		while (current != null) {
 			if (!current.visible) {
 				return false;
 			}
-
-			// parent is a Group, not a Visual, so check parent's visibility directly
-			// If current has a parent Group, check if the Group is visible
-			if (current.parent != null && current.parent instanceof com.watabou.noosa.Gizmo) {
-				com.watabou.noosa.Gizmo parentGizmo = (com.watabou.noosa.Gizmo) current.parent;
-				if (!parentGizmo.visible) {
-					return false;
-				}
-			}
-
-			// Can't continue up the hierarchy since parent is a Group, not a Visual
-			break;
+			current = current.parent;
 		}
 
 		return true;

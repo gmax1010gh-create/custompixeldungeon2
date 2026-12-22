@@ -184,6 +184,7 @@ public class FloatPrecisionMonitor {
 	 * @return true if precision will be lost
 	 */
 	public static boolean willLosePrecision(float value, int multiplier) {
+		if (value == 0f || multiplier == 0) return false;
 		int intermediate = (int) (value * multiplier);
 		float restored = intermediate / (float) multiplier;
 		double loss = Math.abs(value - restored) / Math.abs(value) * 100.0;
@@ -406,8 +407,8 @@ public class FloatPrecisionMonitor {
 
 		for (float value : testValues) {
 			int intermediate = (int) (value * multiplier);
-			float restored = intermediate / (float) multiplier;
-			double loss = Math.abs(value - restored) / Math.abs(value) * 100.0;
+			float restored = multiplier != 0 ? intermediate / (float) multiplier : 0f;
+			double loss = value == 0f ? 0.0 : (Math.abs(value - restored) / Math.abs(value) * 100.0);
 
 			if (loss > LOSS_THRESHOLD_PERCENT) {
 				lossyCount++;

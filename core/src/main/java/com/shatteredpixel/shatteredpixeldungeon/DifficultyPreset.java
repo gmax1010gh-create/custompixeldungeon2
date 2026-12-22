@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,337 +21,597 @@
 
 package com.shatteredpixel.shatteredpixeldungeon;
 
+import com.badlogic.gdx.utils.Base64Coder;
+import com.shatteredpixel.shatteredpixeldungeon.validation.AtomicPresetApplier;
+import com.watabou.utils.Bundle;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 /**
- * Difficulty presets for customization window.
- * Provides one-click difficulty configurations to reduce analysis paralysis.
+ * Unified preset manager spanning Characters, Items, and Mechanics.
  *
- * Design Rationale:
- * - Easy: Forgiving, ideal for new players or casual playthroughs
- * - Normal: Vanilla balance (all multipliers = 1.0x)
- * - Hard: Challenging but fair for experienced players
- * - Nightmare: Extreme difficulty for masochists
- * - Custom: User-defined (no preset values)
+ * Includes:
+ * - 8 curated built-in presets (Casual, Vanilla, Hard, Nightmare, Glass Cannon,
+ *   Loot Fiesta, Infinite Sandbox, Ironman Hardcore) + CUSTOM state
+ * - Accurate full-key preset detection (never falsely reports Vanilla)
+ * - Atomic application via AtomicPresetApplier
+ * - Custom User Presets (save/load/delete named slots persisted in SPDSettings)
+ * - Share Code Export/Import (compact CPD2:<base64> codes)
  */
 public enum DifficultyPreset {
 
-	EASY("Easy", "Forgiving difficulty for new players"),
-	NORMAL("Normal", "Vanilla game balance"),
-	HARD("Hard", "Challenging for experienced players"),
-	NIGHTMARE("Nightmare", "Extreme difficulty"),
-	CUSTOM("Custom", "User-defined settings");
+	EASY(
+			"Casual",
+			"Forgiving combat, generous loot, and helpful QoL",
+			"Hero 1.5x HP / 1.2x Dmg | Enemies 0.6x HP / 0.7x Dmg | +100g, 1.3x Drops, Auto-ID Consumables",
+			0x66EE88
+	),
+	NORMAL(
+			"Vanilla",
+			"Standard Shattered Pixel Dungeon balance (all defaults)",
+			"All Characters, Items, and Mechanics at 1.0x vanilla defaults",
+			0xCCCCCC
+	),
+	HARD(
+			"Hard",
+			"Deadlier enemies, stronger bosses, and tighter economy",
+			"Hero 0.8x HP | Enemies 1.3x HP / 1.2x Dmg | Bosses 1.5x HP / 1.3x Dmg | 1.2x Shop Prices",
+			0xFFAA44
+	),
+	NIGHTMARE(
+			"Nightmare",
+			"Brutal combat, dim 6-tile vision, and relentless bosses",
+			"Hero 0.6x HP / 0.8x Dmg / 6 Vision | Enemies 2.0x HP / 1.8x Dmg | Bosses 2.5x HP | 1.3x Hunger",
+			0xFF4444
+	),
+	GLASS_CANNON(
+			"Glass Cannon",
+			"Extreme firepower with razor-thin survivability",
+			"Hero 0.5x HP / 2.0x Dmg | Weapons & Wands 1.5x Dmg | +25% Crit | Enhanced Crits",
+			0xFF6688
+	),
+	LOOT_FIESTA(
+			"Loot Fiesta",
+			"Abundant upgraded, enchanted, curse-free gear & cheap shops",
+			"2.0x Drops | +2 Bonus Gear Lvl | 2.5x Enchant & Upgrade Rate | Curse-Free | 0.5x Shop | All Bags",
+			0xFFDD44
+	),
+	INFINITE_SANDBOX(
+			"Infinite Sandbox",
+			"God-mode playground to test builds, wands, and artifacts",
+			"Invulnerable | No Hunger | Infinite Wands, Artifacts, Consumables, Keys, Ankhs | +5 SoU & All Bags",
+			0x66CCFF
+	),
+	IRONMAN_HARDCORE(
+			"Ironman Hardcore",
+			"One life, no revives, lethal starvation, and stronger foes",
+			"Ironman | No Revives | Enemies 1.3x HP/Dmg | Bosses 1.5x | Double Starvation Dmg",
+			0xCC44FF
+	),
+	CUSTOM(
+			"Custom",
+			"User-defined configuration",
+			"Customized settings across one or more categories",
+			0xAAAAAA
+	);
+
+	public static final String USER_PRESETS_KEY = "custom_user_presets_v1";
+	private static final String SHARE_PREFIX = "CPD2:";
 
 	public final String label;
 	public final String description;
+	public final String summary;
+	public final int accentColor;
 
-	DifficultyPreset(String label, String description) {
+	DifficultyPreset(String label, String description, String summary, int accentColor) {
 		this.label = label;
 		this.description = description;
+		this.summary = summary;
+		this.accentColor = accentColor;
+	}
+
+	/** All 8 curated playable presets (excluding CUSTOM). */
+	public static DifficultyPreset[] curatedPresets() {
+		return new DifficultyPreset[] {
+				EASY, NORMAL, HARD, NIGHTMARE,
+				GLASS_CANNON, LOOT_FIESTA, INFINITE_SANDBOX, IRONMAN_HARDCORE
+		};
+	}
+
+	/** Compact 5-button difficulty strip for WndCharacters. */
+	public static DifficultyPreset[] difficultyPresets() {
+		return new DifficultyPreset[] { EASY, NORMAL, HARD, NIGHTMARE, CUSTOM };
+	}
+
+	public String getSummary() {
+		return summary;
+	}
+
+	public int getAccentColor() {
+		return accentColor;
 	}
 
 	/**
-	 * Apply this preset's values to all customization settings.
-	 * Does nothing for CUSTOM preset.
+	 * Build the non-default override map for this curated preset.
 	 */
-	public void apply() {
+	public Map<String, Object> getOverrides() {
+		Map<String, Object> m = new LinkedHashMap<>();
 		switch (this) {
 			case EASY:
-				applyEasy();
+				// Characters
+				m.put(CustomizationKeys.HERO_HEALTH_MULTIPLIER, 1.5f);
+				m.put(CustomizationKeys.HERO_ATTACK_STRENGTH, 1.2f);
+				m.put(CustomizationKeys.HERO_SPEED_MULTIPLIER, 1.2f);
+				m.put(CustomizationKeys.HERO_ACCURACY, 1.2f);
+				m.put(CustomizationKeys.HERO_EVASION, 1.2f);
+				m.put(CustomizationKeys.HERO_EXP_GAIN_MULTIPLIER, 1.3f);
+				m.put(CustomizationKeys.HERO_GOLD, 100);
+				m.put(CustomizationKeys.ALLY_HEALTH, 1.5f);
+				m.put(CustomizationKeys.ALLY_DAMAGE, 1.2f);
+				m.put(CustomizationKeys.MAX_ALLIES, 2);
+				m.put(CustomizationKeys.ALLY_FAST_REGEN, true);
+				m.put(CustomizationKeys.ENEMY_HEALTH, 0.6f);
+				m.put(CustomizationKeys.ENEMY_DAMAGE, 0.7f);
+				m.put(CustomizationKeys.ENEMY_SPEED, 0.9f);
+				m.put(CustomizationKeys.ENEMY_ACCURACY, 0.8f);
+				m.put(CustomizationKeys.ENEMY_SPAWN_RATE, 0.8f);
+				m.put(CustomizationKeys.ENEMY_DROP_RATE, 1.3f);
+				m.put(CustomizationKeys.BOSS_HEALTH, 0.7f);
+				m.put(CustomizationKeys.BOSS_DAMAGE, 0.8f);
+				// Items
+				m.put(CustomizationKeys.GOLD_DROP, 1.3f);
+				m.put(CustomizationKeys.POTION_EFFECT, 1.2f);
+				m.put(CustomizationKeys.FOOD_EFFECT, 1.2f);
+				m.put(CustomizationKeys.AUTO_IDENTIFY_CONSUMABLES, true);
+				m.put(CustomizationKeys.START_BONUS_HEALING, 2);
+				// Mechanics
+				m.put(CustomizationKeys.MECH_FOOD_RESTORATION, 1);
+				m.put(CustomizationKeys.MECH_AUTO_PICKUP, 1);
 				break;
+
 			case NORMAL:
-				applyNormal();
+				// Pure defaults (empty overrides)
 				break;
+
 			case HARD:
-				applyHard();
+				// Characters
+				m.put(CustomizationKeys.HERO_HEALTH_MULTIPLIER, 0.8f);
+				m.put(CustomizationKeys.HERO_EVASION, 0.9f);
+				m.put(CustomizationKeys.HERO_EXP_GAIN_MULTIPLIER, 0.9f);
+				m.put(CustomizationKeys.ALLY_HEALTH, 0.8f);
+				m.put(CustomizationKeys.ENEMY_HEALTH, 1.3f);
+				m.put(CustomizationKeys.ENEMY_DAMAGE, 1.2f);
+				m.put(CustomizationKeys.ENEMY_MAGIC_DAMAGE, 1.2f);
+				m.put(CustomizationKeys.ENEMY_SPEED, 1.1f);
+				m.put(CustomizationKeys.ENEMY_ACCURACY, 1.2f);
+				m.put(CustomizationKeys.ENEMY_SPAWN_RATE, 1.2f);
+				m.put(CustomizationKeys.ENEMY_DROP_RATE, 0.9f);
+				m.put(CustomizationKeys.BOSS_HEALTH, 1.5f);
+				m.put(CustomizationKeys.BOSS_DAMAGE, 1.3f);
+				// Items
+				m.put(CustomizationKeys.SHOP_PRICE_MULTIPLIER, 1.2f);
+				// Mechanics
+				m.put(CustomizationKeys.MECH_HUNGER_EFFECT, 1);
 				break;
+
 			case NIGHTMARE:
-				applyNightmare();
+				// Characters
+				m.put(CustomizationKeys.HERO_HEALTH_MULTIPLIER, 0.6f);
+				m.put(CustomizationKeys.HERO_ATTACK_STRENGTH, 0.8f);
+				m.put(CustomizationKeys.HERO_SPEED_MULTIPLIER, 0.9f);
+				m.put(CustomizationKeys.HERO_ACCURACY, 0.8f);
+				m.put(CustomizationKeys.HERO_EVASION, 0.8f);
+				m.put(CustomizationKeys.HERO_EXP_GAIN_MULTIPLIER, 0.7f);
+				m.put(CustomizationKeys.HERO_VISION, 6);
+				m.put(CustomizationKeys.ALLY_HEALTH, 0.6f);
+				m.put(CustomizationKeys.ALLY_DAMAGE, 0.8f);
+				m.put(CustomizationKeys.ALLY_SPEED, 0.9f);
+				m.put(CustomizationKeys.ENEMY_HEALTH, 2.0f);
+				m.put(CustomizationKeys.ENEMY_DAMAGE, 1.8f);
+				m.put(CustomizationKeys.ENEMY_MAGIC_DAMAGE, 1.8f);
+				m.put(CustomizationKeys.ENEMY_SPEED, 1.3f);
+				m.put(CustomizationKeys.ENEMY_ACCURACY, 1.5f);
+				m.put(CustomizationKeys.ENEMY_SPAWN_RATE, 1.5f);
+				m.put(CustomizationKeys.ENEMY_DROP_RATE, 0.7f);
+				m.put(CustomizationKeys.CHAMPION_FREQUENCY_MULTIPLIER, 2.0f);
+				m.put(CustomizationKeys.BOSS_HEALTH, 2.5f);
+				m.put(CustomizationKeys.BOSS_DAMAGE, 2.0f);
+				// Items
+				m.put(CustomizationKeys.SHOP_PRICE_MULTIPLIER, 1.5f);
+				// Mechanics
+				m.put(CustomizationKeys.HUNGER_RATE_MULTIPLIER, 1.3f);
+				m.put(CustomizationKeys.MECH_HUNGER_EFFECT, 2);
+				m.put(CustomizationKeys.MECH_REGEN_SYSTEM, 2);
 				break;
+
+			case GLASS_CANNON:
+				// Characters
+				m.put(CustomizationKeys.HERO_HEALTH_MULTIPLIER, 0.5f);
+				m.put(CustomizationKeys.HERO_ATTACK_STRENGTH, 2.0f);
+				m.put(CustomizationKeys.HERO_SPEED_MULTIPLIER, 1.2f);
+				// Items
+				m.put(CustomizationKeys.WEAPON_DAMAGE, 1.5f);
+				m.put(CustomizationKeys.WAND_DAMAGE, 1.5f);
+				m.put(CustomizationKeys.CRIT_CHANCE, 25);
+				// Mechanics
+				m.put(CustomizationKeys.MECH_CRIT_SYSTEM, 2); // Enhanced
+				m.put(CustomizationKeys.MECH_STEALTH_MULTIPLIER, 1.5f);
+				break;
+
+			case LOOT_FIESTA:
+				// Characters
+				m.put(CustomizationKeys.ENEMY_DROP_RATE, 2.0f);
+				m.put(CustomizationKeys.HERO_GOLD, 500);
+				// Items
+				m.put(CustomizationKeys.ITEM_DROP_RATE, 2.0f);
+				m.put(CustomizationKeys.BONUS_ITEM_UPGRADE_LEVEL, 2);
+				m.put(CustomizationKeys.UPGRADE_CHANCE, 2.5f);
+				m.put(CustomizationKeys.ENCHANT_CHANCE, 2.5f);
+				m.put(CustomizationKeys.NEVER_LOSE_ENCHANT, true);
+				m.put(CustomizationKeys.CURSE_FREE_LOOT, true);
+				m.put(CustomizationKeys.AUTO_IDENTIFY, true);
+				m.put(CustomizationKeys.GOLD_DROP, 2.0f);
+				m.put(CustomizationKeys.SHOP_PRICE_MULTIPLIER, 0.5f);
+				m.put(CustomizationKeys.START_ALL_BAGS, true);
+				m.put(CustomizationKeys.START_BONUS_UPGRADES, 2);
+				break;
+
+			case INFINITE_SANDBOX:
+				// Characters
+				m.put(CustomizationKeys.HERO_INVULNERABLE, true);
+				m.put(CustomizationKeys.HERO_INFINITE_HUNGER, true);
+				m.put(CustomizationKeys.HERO_GOLD, 2500);
+				// Items
+				m.put(CustomizationKeys.AUTO_IDENTIFY, true);
+				m.put(CustomizationKeys.CURSE_FREE_LOOT, true);
+				m.put(CustomizationKeys.NEVER_LOSE_ENCHANT, true);
+				m.put(CustomizationKeys.ARTIFACT_INFINITE_CHARGES, true);
+				m.put(CustomizationKeys.WAND_INFINITE_CHARGES, true);
+				m.put(CustomizationKeys.INFINITE_CONSUMABLES, true);
+				m.put(CustomizationKeys.INFINITE_KEYS, true);
+				m.put(CustomizationKeys.INFINITE_ANKH, true);
+				m.put(CustomizationKeys.INFINITE_STONES, true);
+				m.put(CustomizationKeys.INFINITE_STYLUS, true);
+				m.put(CustomizationKeys.START_ALL_BAGS, true);
+				m.put(CustomizationKeys.START_BONUS_UPGRADES, 5);
+				m.put(CustomizationKeys.START_BONUS_HEALING, 5);
+				break;
+
+			case IRONMAN_HARDCORE:
+				// Characters
+				m.put(CustomizationKeys.ENEMY_HEALTH, 1.3f);
+				m.put(CustomizationKeys.ENEMY_DAMAGE, 1.3f);
+				m.put(CustomizationKeys.BOSS_HEALTH, 1.5f);
+				m.put(CustomizationKeys.BOSS_DAMAGE, 1.5f);
+				m.put(CustomizationKeys.CHAMPION_FREQUENCY_MULTIPLIER, 1.5f);
+				// Mechanics
+				m.put(CustomizationKeys.MECH_IRONMAN_MODE, true);
+				m.put(CustomizationKeys.MECH_RESURRECTION_MODE, 0); // Disabled
+				m.put(CustomizationKeys.MECH_HUNGER_EFFECT, 2); // Double damage
+				m.put(CustomizationKeys.HUNGER_RATE_MULTIPLIER, 1.3f);
+				break;
+
 			case CUSTOM:
-				// Do nothing - user will adjust manually
+			default:
 				break;
 		}
+		return m;
 	}
 
 	/**
-	 * Easy Mode: Hero stronger, enemies weaker
-	 * - Hero: 1.5x health, 1.2x damage, 1.2x speed
-	 * - Enemies: 0.5x health, 0.7x damage, 0.8x spawn rate
-	 * - Allies: 1.5x health
+	 * Atomically reset Characters, Items, and Mechanics to defaults and apply this preset.
 	 */
-	private void applyEasy() {
-		// Hero buffs
-		SPDSettings.put(CustomizationKeys.HERO_HEALTH_MULTIPLIER, 1.5f);
-		SPDSettings.put(CustomizationKeys.HERO_ATTACK_STRENGTH, 1.2f);
-		SPDSettings.put(CustomizationKeys.HERO_SPEED_MULTIPLIER, 1.2f);
-		SPDSettings.put(CustomizationKeys.HERO_ACCURACY, 1.2f);
-		SPDSettings.put(CustomizationKeys.HERO_EVASION, 1.2f);
-		SPDSettings.put(CustomizationKeys.HERO_EXP_GAIN_MULTIPLIER, 1.3f);
+	public void apply() {
+		if (this == CUSTOM) return;
 
-		// Hero defaults
-		SPDSettings.put(CustomizationKeys.HERO_STARTING_LEVEL, 1);
-		SPDSettings.put(CustomizationKeys.HERO_STARTING_STRENGTH, 10);
-		SPDSettings.put(CustomizationKeys.HERO_VISION, 8);
-		SPDSettings.put(CustomizationKeys.HERO_GOLD, 100);
+		Customizations.resetCategory(CustomizationKeys.CAT_CHARACTERS);
+		Customizations.resetCategory(CustomizationKeys.CAT_ITEMS);
+		Customizations.resetCategory(CustomizationKeys.CAT_MECHANICS);
 
-		// Hero toggles
-		SPDSettings.put(CustomizationKeys.HERO_INVULNERABLE, false);
-		SPDSettings.put(CustomizationKeys.HERO_INFINITE_HUNGER, false);
-		SPDSettings.put(CustomizationKeys.HERO_NO_FALL_DAMAGE, false);
-		SPDSettings.put(CustomizationKeys.HERO_SEE_ALL, false);
-		SPDSettings.put(CustomizationKeys.HERO_NO_TRAP_DAMAGE, false);
+		Map<String, Object> overrides = getOverrides();
+		if (!overrides.isEmpty()) {
+			AtomicPresetApplier applier = new AtomicPresetApplier();
+			applier.applyPresetWithSettings(name(), overrides);
+		}
 
-		// Ally buffs
-		SPDSettings.put(CustomizationKeys.ALLY_HEALTH, 1.5f);
-		SPDSettings.put(CustomizationKeys.ALLY_DAMAGE, 1.2f);
-		SPDSettings.put(CustomizationKeys.ALLY_SPEED, 1.0f);
-		SPDSettings.put(CustomizationKeys.MAX_ALLIES, 2);
-		SPDSettings.put(CustomizationKeys.ALLY_INVULNERABLE, false);
-		SPDSettings.put(CustomizationKeys.ALLY_FAST_REGEN, true);
-
-		// Enemy nerfs
-		SPDSettings.put(CustomizationKeys.ENEMY_HEALTH, 0.6f);
-		SPDSettings.put(CustomizationKeys.ENEMY_DAMAGE, 0.7f);
-		SPDSettings.put(CustomizationKeys.ENEMY_SPEED, 0.9f);
-		SPDSettings.put(CustomizationKeys.ENEMY_ACCURACY, 0.8f);
-		SPDSettings.put(CustomizationKeys.ENEMY_SPAWN_RATE, 0.8f);
-		SPDSettings.put(CustomizationKeys.ENEMY_DROP_RATE, 1.3f);
-		SPDSettings.put(CustomizationKeys.BOSS_HEALTH, 0.7f);
-		SPDSettings.put(CustomizationKeys.BOSS_DAMAGE, 0.8f);
-		SPDSettings.put(CustomizationKeys.DISABLE_ENEMIES, false);
-		SPDSettings.put(CustomizationKeys.PASSIVE_ENEMIES, false);
-
-		// Apply runtime changes
-		Customizations.heroHealthMultiplier(1.5f);
-		Customizations.heroAttackStrength(1.2f);
-		Customizations.heroSpeedMultiplier(1.2f);
+		// Sync runtime hero HP if mid-run
 		if (Dungeon.hero != null) {
 			Dungeon.hero.updateHT(true);
 		}
 	}
 
 	/**
-	 * Normal Mode: Vanilla balance (all 1.0x)
-	 */
-	private void applyNormal() {
-		// Reset all to defaults
-		resetToDefaults();
-	}
-
-	/**
-	 * Hard Mode: Hero slightly weaker, enemies stronger
-	 * - Hero: 0.8x health, 1.0x damage
-	 * - Enemies: 1.3x health, 1.2x damage, 1.2x spawn rate
-	 */
-	private void applyHard() {
-		// Hero nerfs
-		SPDSettings.put(CustomizationKeys.HERO_HEALTH_MULTIPLIER, 0.8f);
-		SPDSettings.put(CustomizationKeys.HERO_ATTACK_STRENGTH, 1.0f);
-		SPDSettings.put(CustomizationKeys.HERO_SPEED_MULTIPLIER, 1.0f);
-		SPDSettings.put(CustomizationKeys.HERO_ACCURACY, 1.0f);
-		SPDSettings.put(CustomizationKeys.HERO_EVASION, 0.9f);
-		SPDSettings.put(CustomizationKeys.HERO_EXP_GAIN_MULTIPLIER, 0.9f);
-
-		// Hero defaults
-		SPDSettings.put(CustomizationKeys.HERO_STARTING_LEVEL, 1);
-		SPDSettings.put(CustomizationKeys.HERO_STARTING_STRENGTH, 10);
-		SPDSettings.put(CustomizationKeys.HERO_VISION, 8);
-		SPDSettings.put(CustomizationKeys.HERO_GOLD, 0);
-
-		// Hero toggles
-		SPDSettings.put(CustomizationKeys.HERO_INVULNERABLE, false);
-		SPDSettings.put(CustomizationKeys.HERO_INFINITE_HUNGER, false);
-		SPDSettings.put(CustomizationKeys.HERO_NO_FALL_DAMAGE, false);
-		SPDSettings.put(CustomizationKeys.HERO_SEE_ALL, false);
-		SPDSettings.put(CustomizationKeys.HERO_NO_TRAP_DAMAGE, false);
-
-		// Ally nerfs
-		SPDSettings.put(CustomizationKeys.ALLY_HEALTH, 0.8f);
-		SPDSettings.put(CustomizationKeys.ALLY_DAMAGE, 1.0f);
-		SPDSettings.put(CustomizationKeys.ALLY_SPEED, 1.0f);
-		SPDSettings.put(CustomizationKeys.MAX_ALLIES, 1);
-		SPDSettings.put(CustomizationKeys.ALLY_INVULNERABLE, false);
-		SPDSettings.put(CustomizationKeys.ALLY_FAST_REGEN, false);
-
-		// Enemy buffs
-		SPDSettings.put(CustomizationKeys.ENEMY_HEALTH, 1.3f);
-		SPDSettings.put(CustomizationKeys.ENEMY_DAMAGE, 1.2f);
-		SPDSettings.put(CustomizationKeys.ENEMY_SPEED, 1.1f);
-		SPDSettings.put(CustomizationKeys.ENEMY_ACCURACY, 1.2f);
-		SPDSettings.put(CustomizationKeys.ENEMY_SPAWN_RATE, 1.2f);
-		SPDSettings.put(CustomizationKeys.ENEMY_DROP_RATE, 0.9f);
-		SPDSettings.put(CustomizationKeys.BOSS_HEALTH, 1.5f);
-		SPDSettings.put(CustomizationKeys.BOSS_DAMAGE, 1.3f);
-		SPDSettings.put(CustomizationKeys.DISABLE_ENEMIES, false);
-		SPDSettings.put(CustomizationKeys.PASSIVE_ENEMIES, false);
-
-		// Apply runtime changes
-		Customizations.heroHealthMultiplier(0.8f);
-		Customizations.heroAttackStrength(1.0f);
-		Customizations.heroSpeedMultiplier(1.0f);
-		if (Dungeon.hero != null) {
-			Dungeon.hero.updateHT(true);
-		}
-	}
-
-	/**
-	 * Nightmare Mode: Extreme difficulty
-	 * - Hero: 0.6x health, 0.8x damage
-	 * - Enemies: 2.0x health, 1.8x damage, 1.5x spawn rate
-	 * - Bosses: 2.5x health, 2.0x damage
-	 */
-	private void applyNightmare() {
-		// Hero severe nerfs
-		SPDSettings.put(CustomizationKeys.HERO_HEALTH_MULTIPLIER, 0.6f);
-		SPDSettings.put(CustomizationKeys.HERO_ATTACK_STRENGTH, 0.8f);
-		SPDSettings.put(CustomizationKeys.HERO_SPEED_MULTIPLIER, 0.9f);
-		SPDSettings.put(CustomizationKeys.HERO_ACCURACY, 0.8f);
-		SPDSettings.put(CustomizationKeys.HERO_EVASION, 0.8f);
-		SPDSettings.put(CustomizationKeys.HERO_EXP_GAIN_MULTIPLIER, 0.7f);
-
-		// Hero defaults
-		SPDSettings.put(CustomizationKeys.HERO_STARTING_LEVEL, 1);
-		SPDSettings.put(CustomizationKeys.HERO_STARTING_STRENGTH, 10);
-		SPDSettings.put(CustomizationKeys.HERO_VISION, 6);
-		SPDSettings.put(CustomizationKeys.HERO_GOLD, 0);
-
-		// Hero toggles
-		SPDSettings.put(CustomizationKeys.HERO_INVULNERABLE, false);
-		SPDSettings.put(CustomizationKeys.HERO_INFINITE_HUNGER, false);
-		SPDSettings.put(CustomizationKeys.HERO_NO_FALL_DAMAGE, false);
-		SPDSettings.put(CustomizationKeys.HERO_SEE_ALL, false);
-		SPDSettings.put(CustomizationKeys.HERO_NO_TRAP_DAMAGE, false);
-
-		// Ally severe nerfs
-		SPDSettings.put(CustomizationKeys.ALLY_HEALTH, 0.6f);
-		SPDSettings.put(CustomizationKeys.ALLY_DAMAGE, 0.8f);
-		SPDSettings.put(CustomizationKeys.ALLY_SPEED, 0.9f);
-		SPDSettings.put(CustomizationKeys.MAX_ALLIES, 1);
-		SPDSettings.put(CustomizationKeys.ALLY_INVULNERABLE, false);
-		SPDSettings.put(CustomizationKeys.ALLY_FAST_REGEN, false);
-
-		// Enemy extreme buffs
-		SPDSettings.put(CustomizationKeys.ENEMY_HEALTH, 2.0f);
-		SPDSettings.put(CustomizationKeys.ENEMY_DAMAGE, 1.8f);
-		SPDSettings.put(CustomizationKeys.ENEMY_SPEED, 1.3f);
-		SPDSettings.put(CustomizationKeys.ENEMY_ACCURACY, 1.5f);
-		SPDSettings.put(CustomizationKeys.ENEMY_SPAWN_RATE, 1.5f);
-		SPDSettings.put(CustomizationKeys.ENEMY_DROP_RATE, 0.7f);
-		SPDSettings.put(CustomizationKeys.BOSS_HEALTH, 2.5f);
-		SPDSettings.put(CustomizationKeys.BOSS_DAMAGE, 2.0f);
-		SPDSettings.put(CustomizationKeys.DISABLE_ENEMIES, false);
-		SPDSettings.put(CustomizationKeys.PASSIVE_ENEMIES, false);
-
-		// Apply runtime changes
-		Customizations.heroHealthMultiplier(0.6f);
-		Customizations.heroAttackStrength(0.8f);
-		Customizations.heroSpeedMultiplier(0.9f);
-		if (Dungeon.hero != null) {
-			Dungeon.hero.updateHT(true);
-		}
-	}
-
-	/**
-	 * Reset all settings to vanilla defaults (shared by NORMAL preset and reset button)
-	 */
-	private void resetToDefaults() {
-		// Hero settings
-		SPDSettings.put(CustomizationKeys.HERO_ATTACK_STRENGTH, CustomizationDefaults.getFloatDefault(CustomizationKeys.HERO_ATTACK_STRENGTH));
-		SPDSettings.put(CustomizationKeys.HERO_STARTING_LEVEL, CustomizationDefaults.getIntDefault(CustomizationKeys.HERO_STARTING_LEVEL));
-		SPDSettings.put(CustomizationKeys.HERO_HEALTH_MULTIPLIER, CustomizationDefaults.getFloatDefault(CustomizationKeys.HERO_HEALTH_MULTIPLIER));
-		SPDSettings.put(CustomizationKeys.HERO_STARTING_STRENGTH, CustomizationDefaults.getIntDefault(CustomizationKeys.HERO_STARTING_STRENGTH));
-		SPDSettings.put(CustomizationKeys.HERO_SPEED_MULTIPLIER, CustomizationDefaults.getFloatDefault(CustomizationKeys.HERO_SPEED_MULTIPLIER));
-		SPDSettings.put(CustomizationKeys.HERO_EXP_GAIN_MULTIPLIER, CustomizationDefaults.getFloatDefault(CustomizationKeys.HERO_EXP_GAIN_MULTIPLIER));
-		SPDSettings.put(CustomizationKeys.HERO_ACCURACY, CustomizationDefaults.getFloatDefault(CustomizationKeys.HERO_ACCURACY));
-		SPDSettings.put(CustomizationKeys.HERO_EVASION, CustomizationDefaults.getFloatDefault(CustomizationKeys.HERO_EVASION));
-		SPDSettings.put(CustomizationKeys.HERO_VISION, CustomizationDefaults.getIntDefault(CustomizationKeys.HERO_VISION));
-		SPDSettings.put(CustomizationKeys.HERO_GOLD, CustomizationDefaults.getIntDefault(CustomizationKeys.HERO_GOLD));
-		SPDSettings.put(CustomizationKeys.HERO_INVULNERABLE, CustomizationDefaults.getBoolDefault(CustomizationKeys.HERO_INVULNERABLE));
-		SPDSettings.put(CustomizationKeys.HERO_INFINITE_HUNGER, CustomizationDefaults.getBoolDefault(CustomizationKeys.HERO_INFINITE_HUNGER));
-		SPDSettings.put(CustomizationKeys.HERO_NO_FALL_DAMAGE, CustomizationDefaults.getBoolDefault(CustomizationKeys.HERO_NO_FALL_DAMAGE));
-		SPDSettings.put(CustomizationKeys.HERO_SEE_ALL, CustomizationDefaults.getBoolDefault(CustomizationKeys.HERO_SEE_ALL));
-		SPDSettings.put(CustomizationKeys.HERO_NO_TRAP_DAMAGE, CustomizationDefaults.getBoolDefault(CustomizationKeys.HERO_NO_TRAP_DAMAGE));
-
-		// Ally settings
-		SPDSettings.put(CustomizationKeys.ALLY_HEALTH, CustomizationDefaults.getFloatDefault(CustomizationKeys.ALLY_HEALTH));
-		SPDSettings.put(CustomizationKeys.ALLY_DAMAGE, CustomizationDefaults.getFloatDefault(CustomizationKeys.ALLY_DAMAGE));
-		SPDSettings.put(CustomizationKeys.ALLY_SPEED, CustomizationDefaults.getFloatDefault(CustomizationKeys.ALLY_SPEED));
-		SPDSettings.put(CustomizationKeys.MAX_ALLIES, CustomizationDefaults.getIntDefault(CustomizationKeys.MAX_ALLIES));
-		SPDSettings.put(CustomizationKeys.ALLY_INVULNERABLE, CustomizationDefaults.getBoolDefault(CustomizationKeys.ALLY_INVULNERABLE));
-		SPDSettings.put(CustomizationKeys.ALLY_FAST_REGEN, CustomizationDefaults.getBoolDefault(CustomizationKeys.ALLY_FAST_REGEN));
-
-		// Enemy settings
-		SPDSettings.put(CustomizationKeys.ENEMY_HEALTH, CustomizationDefaults.getFloatDefault(CustomizationKeys.ENEMY_HEALTH));
-		SPDSettings.put(CustomizationKeys.ENEMY_DAMAGE, CustomizationDefaults.getFloatDefault(CustomizationKeys.ENEMY_DAMAGE));
-		SPDSettings.put(CustomizationKeys.ENEMY_SPEED, CustomizationDefaults.getFloatDefault(CustomizationKeys.ENEMY_SPEED));
-		SPDSettings.put(CustomizationKeys.ENEMY_ACCURACY, CustomizationDefaults.getFloatDefault(CustomizationKeys.ENEMY_ACCURACY));
-		SPDSettings.put(CustomizationKeys.ENEMY_SPAWN_RATE, CustomizationDefaults.getFloatDefault(CustomizationKeys.ENEMY_SPAWN_RATE));
-		SPDSettings.put(CustomizationKeys.ENEMY_DROP_RATE, CustomizationDefaults.getFloatDefault(CustomizationKeys.ENEMY_DROP_RATE));
-		SPDSettings.put(CustomizationKeys.BOSS_HEALTH, CustomizationDefaults.getFloatDefault(CustomizationKeys.BOSS_HEALTH));
-		SPDSettings.put(CustomizationKeys.BOSS_DAMAGE, CustomizationDefaults.getFloatDefault(CustomizationKeys.BOSS_DAMAGE));
-		SPDSettings.put(CustomizationKeys.DISABLE_ENEMIES, CustomizationDefaults.getBoolDefault(CustomizationKeys.DISABLE_ENEMIES));
-		SPDSettings.put(CustomizationKeys.PASSIVE_ENEMIES, CustomizationDefaults.getBoolDefault(CustomizationKeys.PASSIVE_ENEMIES));
-
-		// Apply runtime changes
-		Customizations.heroHealthMultiplier(1.0f);
-		Customizations.heroAttackStrength(1.0f);
-		Customizations.heroSpeedMultiplier(1.0f);
-		if (Dungeon.hero != null) {
-			Dungeon.hero.updateHT(true);
-		}
-	}
-
-	/**
-	 * Detect which preset is currently active based on settings.
-	 * Used to show current preset in UI.
-	 *
-	 * @return The matching preset, or CUSTOM if settings don't match any preset
+	 * Accurately detect which curated preset matches ALL current Characters, Items,
+	 * and Mechanics settings (returns CUSTOM if anything deviates).
 	 */
 	public static DifficultyPreset detectCurrentPreset() {
-		// Check EASY preset
-		if (matchesPreset(EASY)) return EASY;
-		// Check NORMAL preset
-		if (matchesPreset(NORMAL)) return NORMAL;
-		// Check HARD preset
-		if (matchesPreset(HARD)) return HARD;
-		// Check NIGHTMARE preset
-		if (matchesPreset(NIGHTMARE)) return NIGHTMARE;
-
-		// No match - must be custom
+		for (DifficultyPreset preset : curatedPresets()) {
+			if (matchesPreset(preset)) {
+				return preset;
+			}
+		}
 		return CUSTOM;
 	}
 
-	/**
-	 * Check if current settings match a preset.
-	 * Only checks key distinguishing values for performance.
-	 */
 	private static boolean matchesPreset(DifficultyPreset preset) {
-		float heroHealth = SPDSettings.getFloat(CustomizationKeys.HERO_HEALTH_MULTIPLIER, 1.0f);
-		float heroAttack = SPDSettings.getFloat(CustomizationKeys.HERO_ATTACK_STRENGTH, 1.0f);
-		float enemyHealth = SPDSettings.getFloat(CustomizationKeys.ENEMY_HEALTH, 1.0f);
-		float enemyDamage = SPDSettings.getFloat(CustomizationKeys.ENEMY_DAMAGE, 1.0f);
+		Map<String, Object> expected = preset.getOverrides();
+		String[][] groups = {
+				CustomizationKeys.CHARACTER_KEYS,
+				CustomizationKeys.ITEM_KEYS,
+				CustomizationKeys.MECHANICS_KEYS
+		};
 
-		switch (preset) {
-			case EASY:
-				return closeEnough(heroHealth, 1.5f) && closeEnough(heroAttack, 1.2f) &&
-					   closeEnough(enemyHealth, 0.6f) && closeEnough(enemyDamage, 0.7f);
-			case NORMAL:
-				return closeEnough(heroHealth, 1.0f) && closeEnough(heroAttack, 1.0f) &&
-					   closeEnough(enemyHealth, 1.0f) && closeEnough(enemyDamage, 1.0f);
-			case HARD:
-				return closeEnough(heroHealth, 0.8f) && closeEnough(heroAttack, 1.0f) &&
-					   closeEnough(enemyHealth, 1.3f) && closeEnough(enemyDamage, 1.2f);
-			case NIGHTMARE:
-				return closeEnough(heroHealth, 0.6f) && closeEnough(heroAttack, 0.8f) &&
-					   closeEnough(enemyHealth, 2.0f) && closeEnough(enemyDamage, 1.8f);
-			default:
-				return false;
+		for (String[] group : groups) {
+			for (String key : group) {
+				CustomizationDefaults.ValueType type = CustomizationDefaults.getType(key);
+				if (type == null) continue;
+				Object target = expected.containsKey(key)
+						? expected.get(key)
+						: CustomizationDefaults.getDefaultObject(key);
+
+				switch (type) {
+					case FLOAT: {
+						float cur = SPDSettings.getFloat(key, CustomizationDefaults.getFloatDefault(key));
+						float exp = target instanceof Float ? (Float) target : CustomizationDefaults.getFloatDefault(key);
+						if (!closeEnough(cur, exp)) return false;
+						break;
+					}
+					case INT: {
+						int cur = SPDSettings.getInt(key, CustomizationDefaults.getIntDefault(key));
+						int exp = target instanceof Integer ? (Integer) target : CustomizationDefaults.getIntDefault(key);
+						if (cur != exp) return false;
+						break;
+					}
+					case BOOL: {
+						boolean cur = SPDSettings.getBoolean(key, CustomizationDefaults.getBoolDefault(key));
+						boolean exp = target instanceof Boolean ? (Boolean) target : CustomizationDefaults.getBoolDefault(key);
+						if (cur != exp) return false;
+						break;
+					}
+					case STRING: {
+						String cur = SPDSettings.getString(key, CustomizationDefaults.getStringDefault(key));
+						String exp = target instanceof String ? (String) target : CustomizationDefaults.getStringDefault(key);
+						if (exp == null ? cur != null : !exp.equals(cur)) return false;
+						break;
+					}
+				}
+			}
 		}
+		return true;
+	}
+
+	private static boolean closeEnough(float a, float b) {
+		return Math.abs(a - b) < 0.02f;
+	}
+
+	// =========================================================================
+	// SHARE CODE EXPORT / IMPORT (CPD2:<base64>)
+	// =========================================================================
+
+	/**
+	 * Export all non-default Characters, Items, Mechanics, and Visuals settings
+	 * into a compact shareable code string.
+	 */
+	public static String exportShareCode() {
+		StringBuilder sb = new StringBuilder();
+		String[][] groups = {
+				CustomizationKeys.CHARACTER_KEYS,
+				CustomizationKeys.ITEM_KEYS,
+				CustomizationKeys.MECHANICS_KEYS,
+				CustomizationKeys.VISUAL_KEYS
+		};
+
+		for (String[] group : groups) {
+			for (String key : group) {
+				if (!Customizations.isModified(key)) continue;
+				CustomizationDefaults.ValueType type = CustomizationDefaults.getType(key);
+				if (type == null) continue;
+				if (sb.length() > 0) sb.append(';');
+				switch (type) {
+					case FLOAT:
+						sb.append(key).append("=f:").append(
+								String.format(java.util.Locale.US, "%.2f",
+										SPDSettings.getFloat(key, CustomizationDefaults.getFloatDefault(key))));
+						break;
+					case INT:
+						sb.append(key).append("=i:").append(
+								SPDSettings.getInt(key, CustomizationDefaults.getIntDefault(key)));
+						break;
+					case BOOL:
+						sb.append(key).append("=b:").append(
+								SPDSettings.getBoolean(key, CustomizationDefaults.getBoolDefault(key)) ? "1" : "0");
+						break;
+					case STRING:
+						String val = SPDSettings.getString(key, CustomizationDefaults.getStringDefault(key));
+						if (val != null) {
+							sb.append(key).append("=s:").append(val.replace(";", "").replace("=", ""));
+						}
+						break;
+				}
+			}
+		}
+
+		return SHARE_PREFIX + Base64Coder.encodeString(sb.toString());
 	}
 
 	/**
-	 * Float comparison with epsilon tolerance for rounding errors
+	 * Parse and atomically apply a share code.
+	 *
+	 * @return null on success, or a human-readable error message on failure.
 	 */
-	private static boolean closeEnough(float a, float b) {
-		return Math.abs(a - b) < 0.05f;
+	public static String importShareCode(String rawCode) {
+		if (rawCode == null || rawCode.trim().isEmpty()) {
+			return "Preset code is empty.";
+		}
+		String trimmed = rawCode.trim();
+		if (!trimmed.startsWith(SHARE_PREFIX)) {
+			return "Invalid code prefix (expected " + SHARE_PREFIX + ").";
+		}
+
+		String decoded;
+		try {
+			decoded = Base64Coder.decodeString(trimmed.substring(SHARE_PREFIX.length()));
+		} catch (Exception e) {
+			return "Malformed Base64 preset code.";
+		}
+
+		Map<String, Object> parsed = new LinkedHashMap<>();
+		if (!decoded.isEmpty()) {
+			String[] entries = decoded.split(";");
+			for (String entry : entries) {
+				if (entry.isEmpty()) continue;
+				int eq = entry.indexOf('=');
+				if (eq <= 0 || eq + 2 >= entry.length() || entry.charAt(eq + 2) != ':') {
+					return "Corrupted entry in preset code.";
+				}
+				String key = entry.substring(0, eq);
+				char typeCode = entry.charAt(eq + 1);
+				String valStr = entry.substring(eq + 3);
+
+				CustomizationDefaults.ValueType expectedType = CustomizationDefaults.getType(key);
+				if (expectedType == null) {
+					continue; // Ignore unknown keys from newer versions safely
+				}
+				try {
+					switch (typeCode) {
+						case 'f':
+							if (expectedType == CustomizationDefaults.ValueType.FLOAT) {
+								parsed.put(key, Float.parseFloat(valStr));
+							}
+							break;
+						case 'i':
+							if (expectedType == CustomizationDefaults.ValueType.INT) {
+								parsed.put(key, Integer.parseInt(valStr));
+							}
+							break;
+						case 'b':
+							if (expectedType == CustomizationDefaults.ValueType.BOOL) {
+								parsed.put(key, "1".equals(valStr) || "true".equalsIgnoreCase(valStr));
+							}
+							break;
+						case 's':
+							if (expectedType == CustomizationDefaults.ValueType.STRING) {
+								parsed.put(key, valStr);
+							}
+							break;
+						default:
+							return "Unknown value type '" + typeCode + "' for key " + key;
+					}
+				} catch (NumberFormatException nfe) {
+					return "Invalid number for " + key + ": " + valStr;
+				}
+			}
+		}
+
+		// Reset gameplay categories first so imported preset is deterministic
+		Customizations.resetCategory(CustomizationKeys.CAT_CHARACTERS);
+		Customizations.resetCategory(CustomizationKeys.CAT_ITEMS);
+		Customizations.resetCategory(CustomizationKeys.CAT_MECHANICS);
+
+		if (!parsed.isEmpty()) {
+			AtomicPresetApplier applier = new AtomicPresetApplier();
+			if (!applier.applyPresetWithSettings("imported_code", parsed)) {
+				return applier.getLastError() != null ? applier.getLastError() : "Validation failed.";
+			}
+		}
+
+		if (Dungeon.hero != null) {
+			Dungeon.hero.updateHT(true);
+		}
+		return null;
+	}
+
+	// =========================================================================
+	// CUSTOM USER PRESETS (persisted in SPDSettings)
+	// =========================================================================
+
+	public static class UserPreset {
+		public final String name;
+		public final String code;
+		public final int modifiedCount;
+		public final long savedAt;
+
+		public UserPreset(String name, String code, int modifiedCount, long savedAt) {
+			this.name = name;
+			this.code = code;
+			this.modifiedCount = modifiedCount;
+			this.savedAt = savedAt;
+		}
+	}
+
+	public static List<UserPreset> listUserPresets() {
+		List<UserPreset> result = new ArrayList<>();
+		Bundle root = SPDSettings.getBundle(USER_PRESETS_KEY);
+		if (root == null || root.isNull()) return result;
+
+		for (String name : root.getKeys()) {
+			Bundle entry = root.getBundle(name);
+			if (entry == null || entry.isNull()) continue;
+			String code = entry.getString("code");
+			int count = entry.getInt("count");
+			long ts = entry.getLong("ts");
+			if (code != null && !code.isEmpty()) {
+				result.add(new UserPreset(name, code, count, ts));
+			}
+		}
+		Collections.sort(result, (a, b) -> Long.compare(b.savedAt, a.savedAt));
+		return result;
+	}
+
+	public static boolean saveUserPreset(String rawName) {
+		if (rawName == null) return false;
+		String name = rawName.trim();
+		if (name.isEmpty()) return false;
+		if (name.length() > 28) name = name.substring(0, 28);
+
+		Bundle root = SPDSettings.getBundle(USER_PRESETS_KEY);
+		if (root == null || root.isNull()) {
+			root = new Bundle();
+		}
+
+		String code = exportShareCode();
+		int modCount = Customizations.countModifiedInCategory(CustomizationKeys.CAT_CHARACTERS)
+				+ Customizations.countModifiedInCategory(CustomizationKeys.CAT_ITEMS)
+				+ Customizations.countModifiedInCategory(CustomizationKeys.CAT_MECHANICS)
+				+ Customizations.countModifiedInCategory(CustomizationKeys.CAT_VISUALS);
+
+		Bundle entry = new Bundle();
+		entry.put("code", code);
+		entry.put("count", modCount);
+		entry.put("ts", System.currentTimeMillis());
+		root.put(name, entry);
+
+		SPDSettings.put(USER_PRESETS_KEY, root);
+		return true;
+	}
+
+	public static String loadUserPreset(String name) {
+		if (name == null || name.isEmpty()) return "Invalid preset name.";
+		Bundle root = SPDSettings.getBundle(USER_PRESETS_KEY);
+		if (root == null || root.isNull() || !root.contains(name)) {
+			return "Preset '" + name + "' not found.";
+		}
+		Bundle entry = root.getBundle(name);
+		if (entry == null || entry.isNull()) return "Preset data corrupted.";
+		return importShareCode(entry.getString("code"));
+	}
+
+	public static boolean deleteUserPreset(String name) {
+		if (name == null || name.isEmpty()) return false;
+		Bundle root = SPDSettings.getBundle(USER_PRESETS_KEY);
+		if (root == null || root.isNull() || !root.contains(name)) return false;
+
+		Bundle updated = new Bundle();
+		for (String key : root.getKeys()) {
+			if (!key.equals(name)) {
+				updated.put(key, root.getBundle(key));
+			}
+		}
+		SPDSettings.put(USER_PRESETS_KEY, updated);
+		return true;
 	}
 }

@@ -76,6 +76,7 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.PrisonLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.RegularLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.SewerBossLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.SewerLevel;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.levels.VaultLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
 import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.secret.SecretRoom;
@@ -246,6 +247,7 @@ public class Dungeon {
 	public static int turnCount = 0;
 	public static long gameStartTime = 0;
 	public static boolean customizerActive = false;
+	public static boolean noSaveViolated = false;
 
 	// we initialize the seed separately so that things like interlevelscene can
 	// access it early
@@ -271,8 +273,9 @@ public class Dungeon {
 		challenges = SPDSettings.challenges();
 		mobsToChampion = 1;
 
-		// Reset resurrection counter for new run
+		// Reset resurrection counter and challenge session flags for new run
 		resurrectionCount = 0;
+		noSaveViolated = false;
 
 		// Begin per-run snapshot ONLY in custom mode
 		// Clear snapshot when NOT in custom mode to prevent settings leakage from
@@ -294,15 +297,13 @@ public class Dungeon {
 			customRunStats = null;
 		}
 
-		// Load customizer settings
-		customizerActive = com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.isAnyChallengeActive()
-				||
-				com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.isAnyRandomizationActive();
+		// Enable customizer systems whenever Custom Mode, challenges, or randomization are active
+		customizerActive = SPDSettings.customMode()
+				|| com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.isAnyChallengeActive()
+				|| com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.isAnyRandomizationActive();
 
-		if (customizerActive) {
-			turnCount = 0;
-			gameStartTime = System.currentTimeMillis();
-		}
+		turnCount = 0;
+		gameStartTime = System.currentTimeMillis();
 
 		// GAME_START hook (before Actor.clear)
 		try {
@@ -349,13 +350,8 @@ public class Dungeon {
 		resetShuffledBosses();
 
 		// Apply custom starting gold
-		// Read from snapshotted settings (via Customizations) or SPDSettings
-		Integer goldOverride = com.shatteredpixel.shatteredpixeldungeon.Customizations.overrideInt("custom_hero_gold");
-		if (goldOverride != null) {
-			gold = goldOverride;
-		} else {
-			gold = SPDSettings.getInt("custom_hero_gold", 0);
-		}
+		gold = com.shatteredpixel.shatteredpixeldungeon.Customizations.getInt(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.HERO_GOLD, 0, 5000);
 		energy = 0;
 
 		droppedItems = new SparseArray<>();
@@ -542,18 +538,17 @@ public class Dungeon {
 
 	// PHASE 5: Apply Challenge Mode Enforcement
 	private static void applyChallengeModifiers(Hero hero) {
+		// One HP Challenge - Enforce 1 HP right on Floor 1 (even after stat randomization)
+		if (CustomizerSettings.getBooleanSafe(CustomizerSettings.KEY_ONE_HP, false)) {
+			hero.updateHT(false);
+			hero.HP = 1;
+		}
+
 		// Permablind Challenge - Apply permanent blindness
 		if (CustomizerSettings.getBooleanSafe(CustomizerSettings.KEY_PERMABLIND, false)) {
 			Buff.affect(hero, Blindness.class, Float.POSITIVE_INFINITY);
 			GLog.w("Permablind Challenge: Permanent blindness applied!");
 		}
-
-		// Pacifist Challenge - No enforcement needed here (tracked in statistics)
-		// No Items Challenge - Enforced in Item.doPickUp() and Char.equip()
-		// No Upgrades Challenge - Enforced in Hero.upgradeStat() and consumables
-		// One HP Challenge - Already enforced in Hero.updateHT()
-		// Time Trial - Enforced by turn counting in Game loop
-		// Ironman Mode - Enforced at game end on death
 	}
 
 	public static boolean isChallenged(int mask) {
@@ -907,14 +902,39 @@ public class Dungeon {
 		Light light = hero.buff(Light.class);
 		hero.viewDistance = light == null ? level.viewDistance : Math.max(Light.DISTANCE, level.viewDistance);
 
-		// Apply custom hero vision range
-		// Read from snapshotted settings (via Customizations) or SPDSettings
-		Integer visionOverride = com.shatteredpixel.shatteredpixeldungeon.Customizations
-				.overrideInt("custom_hero_vision");
-		if (visionOverride != null) {
-			hero.viewDistance = visionOverride;
-		} else {
-			hero.viewDistance = Math.max(hero.viewDistance, SPDSettings.getInt("custom_hero_vision", 8));
+		// Apply custom hero vision range only when customized away from default (8),
+		// preserving dark floor / Demon Halls vision when untouched and allowing < 8 (e.g. Nightmare 6)
+		if (com.shatteredpixel.shatteredpixeldungeon.Customizations.isActiveCustomGameplay()) {
+			int customVision = com.shatteredpixel.shatteredpixeldungeon.Customizations.getInt(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.HERO_VISION, 1, 20);
+			if (customVision != 8) {
+				hero.viewDistance = customVision;
+			}
+		}
+
+		// Wire See All: reveal entire floor layout and secret tiles
+		if (com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.HERO_SEE_ALL)) {
+			for (int i = 0; i < level.length(); i++) {
+				if (level.discoverable[i]) {
+					level.mapped[i] = true;
+					if ((Terrain.flags[level.map[i]] & Terrain.SECRET) != 0) {
+						level.discover(i);
+					}
+				}
+			}
+		}
+
+		// Wire Traps Always Visible: reveal all hidden traps on the floor
+		if (CustomizerSettings.areTrapsAlwaysVisible()) {
+			for (com.shatteredpixel.shatteredpixeldungeon.levels.traps.Trap t : level.traps.valueList()) {
+				if (t != null && !t.visible) {
+					t.reveal();
+					if (level.map[t.pos] == Terrain.SECRET_TRAP) {
+						level.map[t.pos] = Terrain.TRAP;
+					}
+				}
+			}
 		}
 
 		hero.curAction = hero.lastAction = null;
@@ -1320,6 +1340,12 @@ public class Dungeon {
 		if (customizerActive) {
 			turnCount = bundle.contains(TURN_COUNT) ? bundle.getInt(TURN_COUNT) : 0;
 			gameStartTime = bundle.contains(GAME_START_TIME) ? bundle.getLong(GAME_START_TIME) : 0;
+		}
+		if (fullLoad && com.shatteredpixel.shatteredpixeldungeon.Customizations.isActiveCustomGameplay()
+				&& CustomizerSettings.getBooleanSafe(CustomizerSettings.KEY_NO_SAVE_MODE, false)) {
+			noSaveViolated = true;
+		} else {
+			noSaveViolated = false;
 		}
 
 	}

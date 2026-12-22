@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,41 +21,45 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.utils.TimeUtils;
+import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
+import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.ColorBlock;
-import com.watabou.noosa.Game;
 import com.watabou.noosa.ui.Component;
 
+import java.util.Locale;
+
 /**
- * HUD component that displays current FPS (frames per second).
- * Updates every 0.5 seconds with color-coded performance indication.
+ * HUD component that displays real wall-clock FPS and optional JVM heap memory usage.
+ * Gated on Custom Mode so vanilla runs remain completely clean.
  */
 public class FPSIndicator extends Component {
 
-	private static final float WIDTH = 45;
-	private static final float HEIGHT = 10;
-	private static final float UPDATE_INTERVAL = 0.5f; // Update twice per second
+	private static final float MIN_WIDTH = 42f;
+	private static final float HEIGHT = 10f;
+	private static final long UPDATE_INTERVAL_MS = 500L;
+	private static final long PERF_LOG_INTERVAL_MS = 10_000L;
 
 	private ColorBlock background;
-	private RenderedTextBlock fpsText;
+	private RenderedTextBlock infoText;
 
-	private float updateTimer = 0;
-	private int frameCount = 0;
-	private int lastFPS = -1;
+	private long lastUpdateMs = 0L;
+	private long lastPerfLogMs = 0L;
+	private String lastDisplayed = "";
 
 	public FPSIndicator() {
 		super();
 
-		// Background
-		background = new ColorBlock(WIDTH, HEIGHT, 0xAA000000);
+		background = new ColorBlock(MIN_WIDTH, HEIGHT, 0xAA000000);
 		add(background);
 
-		// FPS text
-		fpsText = PixelScene.renderTextBlock(6);
-		add(fpsText);
+		infoText = PixelScene.renderTextBlock(6);
+		add(infoText);
 
-		setSize(WIDTH, HEIGHT);
+		setSize(MIN_WIDTH, HEIGHT);
 		updateFPS();
 	}
 
@@ -63,91 +67,144 @@ public class FPSIndicator extends Component {
 	protected void layout() {
 		super.layout();
 
-		background.size(WIDTH, HEIGHT);
+		float targetW = Math.max(MIN_WIDTH, infoText.width() + 6f);
+		width = targetW;
+		height = HEIGHT;
+
+		background.size(width, height);
 		background.x = x;
 		background.y = y;
 
-		fpsText.setPos(
-			x + (WIDTH - fpsText.width()) / 2,
-			y + (HEIGHT - fpsText.height()) / 2
-		);
+		infoText.setPos(
+				x + (width - infoText.width()) / 2f,
+				y + (height - infoText.height()) / 2f);
+		PixelScene.align(infoText);
 	}
 
 	@Override
 	public void update() {
 		super.update();
 
-		// Check if FPS display is enabled
-		if (!CustomizerSettings.getBooleanSafe(CustomizerSettings.KEY_SHOW_FPS, false)) {
+		if (!SPDSettings.customMode()) {
+			visible = false;
+			return;
+		}
+
+		boolean showFps = CustomizerSettings.shouldShowFPS();
+		boolean showMem = CustomizerSettings.shouldShowMemory();
+		boolean logPerf = CustomizerSettings.isPerfLoggingEnabled();
+
+		long now = TimeUtils.millis();
+		if (logPerf && now - lastPerfLogMs >= PERF_LOG_INTERVAL_MS) {
+			lastPerfLogMs = now;
+			int fps = readRealFPS();
+			long usedMb = getUsedHeapMB();
+			long maxMb = getMaxHeapMB();
+			GLog.i(String.format(Locale.ROOT, "[Perf] %d FPS | Heap %d/%d MB", fps, usedMb, maxMb));
+		}
+
+		if (!showFps && !showMem) {
 			visible = false;
 			return;
 		}
 
 		visible = true;
 
-		// Count frames
-		frameCount++;
-
-		// Update timer
-		updateTimer += Game.elapsed;
-
-		if (updateTimer >= UPDATE_INTERVAL) {
-			// Calculate FPS
-			int fps = Math.round(frameCount / updateTimer);
-
-			// Update display
-			if (fps != lastFPS) {
-				lastFPS = fps;
-				fpsText.text(String.format("FPS: %d", fps));
-
-				// Color-code by performance
-				int color = getFPSColor(fps);
-				fpsText.hardlight(color);
-				background.color(0xAA000000 | ((color & 0xFF0000) >> 1) | ((color & 0x00FF00) >> 1) | ((color & 0x0000FF) >> 1));
-
-				layout();
-			}
-
-			// Reset counters
-			frameCount = 0;
-			updateTimer = 0;
+		if (now - lastUpdateMs >= UPDATE_INTERVAL_MS) {
+			lastUpdateMs = now;
+			refreshDisplay(showFps, showMem);
 		}
 	}
 
 	/**
-	 * Update the FPS display immediately.
+	 * Immediately refreshes the HUD readout.
 	 */
 	public void updateFPS() {
-		// Check if FPS display is enabled
-		if (!CustomizerSettings.getBooleanSafe(CustomizerSettings.KEY_SHOW_FPS, false)) {
+		if (!SPDSettings.customMode()) {
 			visible = false;
 			return;
 		}
-
+		boolean showFps = CustomizerSettings.shouldShowFPS();
+		boolean showMem = CustomizerSettings.shouldShowMemory();
+		if (!showFps && !showMem) {
+			visible = false;
+			return;
+		}
 		visible = true;
-
-		// Initial display
-		fpsText.text("FPS: --");
-		fpsText.hardlight(0xFFFFFF);
-		layout();
+		refreshDisplay(showFps, showMem);
 	}
 
-	/**
-	 * Get color based on FPS performance.
-	 */
-	private int getFPSColor(int fps) {
-		if (fps >= 55) {
-			return 0x00FF00; // Green (excellent)
-		} else if (fps >= 30) {
-			return 0xFFAA00; // Yellow (acceptable)
+	private void refreshDisplay(boolean showFps, boolean showMem) {
+		int fps = readRealFPS();
+		long usedMb = getUsedHeapMB();
+
+		String text;
+		int color;
+		if (showFps && showMem) {
+			text = String.format(Locale.ROOT, "%d FPS | %dMB", fps, usedMb);
+			color = getFPSColor(fps);
+		} else if (showFps) {
+			text = String.format(Locale.ROOT, "FPS: %d", fps);
+			color = getFPSColor(fps);
 		} else {
-			return 0xFF4444; // Red (poor)
+			long maxMb = getMaxHeapMB();
+			text = String.format(Locale.ROOT, "MEM: %d/%dMB", usedMb, maxMb);
+			color = getMemoryColor(usedMb, maxMb);
+		}
+
+		if (!text.equals(lastDisplayed)) {
+			lastDisplayed = text;
+			infoText.text(text);
+			infoText.hardlight(color);
+			background.color(darkenForBackground(color));
+			layout();
+		}
+	}
+
+	private static int readRealFPS() {
+		return Gdx.graphics != null ? Gdx.graphics.getFramesPerSecond() : 0;
+	}
+
+	private static long getUsedHeapMB() {
+		Runtime rt = Runtime.getRuntime();
+		return Math.max(0L, (rt.totalMemory() - rt.freeMemory()) / (1024L * 1024L));
+	}
+
+	private static long getMaxHeapMB() {
+		return Math.max(1L, Runtime.getRuntime().maxMemory() / (1024L * 1024L));
+	}
+
+	private static int getFPSColor(int fps) {
+		if (fps >= 55) {
+			return 0x44FF44; // Green
+		} else if (fps >= 30) {
+			return 0xFFCC44; // Yellow
+		} else {
+			return 0xFF4444; // Red
+		}
+	}
+
+	private static int getMemoryColor(long usedMb, long maxMb) {
+		float ratio = usedMb / (float) Math.max(1L, maxMb);
+		if (ratio < 0.65f) {
+			return 0x66CCFF;
+		} else if (ratio < 0.85f) {
+			return 0xFFCC44;
+		} else {
+			return 0xFF4444;
 		}
 	}
 
 	/**
-	 * Show/hide the indicator.
+	 * Safely darkens an RGB color to a 25%-brightness tinted translucent background without RGB channel bleed.
 	 */
+	private static int darkenForBackground(int rgb) {
+		int r = ((rgb >> 16) & 0xFF) >> 2;
+		int g = ((rgb >> 8) & 0xFF) >> 2;
+		int b = (rgb & 0xFF) >> 2;
+		return 0xBB000000 | (r << 16) | (g << 8) | b;
+	}
+
 	public void setVisible(boolean visible) {
 		this.visible = visible;
 	}

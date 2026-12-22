@@ -1,669 +1,535 @@
+/*
+ * Pixel Dungeon
+ * Copyright (C) 2012-2015 Oleg Dolya
+ *
+ * Shattered Pixel Dungeon
+ * Copyright (C) 2014-2026 Evan Debenham
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ */
+
 package com.shatteredpixel.shatteredpixeldungeon.windows;
 
-import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
-import com.shatteredpixel.shatteredpixeldungeon.ui.CheckBox;
-import com.shatteredpixel.shatteredpixeldungeon.ui.ExitButton;
-import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
-import com.shatteredpixel.shatteredpixeldungeon.ui.OptionSlider;
-import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
-import com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane;
-import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
-import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
-import com.shatteredpixel.shatteredpixeldungeon.ui.StyledButton;
-import com.shatteredpixel.shatteredpixeldungeon.ui.AccessibilityConstants;
-import com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeConfig;
-import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
-import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.Chrome;
+import com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys;
+import com.shatteredpixel.shatteredpixeldungeon.Customizations;
+import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
+import com.shatteredpixel.shatteredpixeldungeon.ui.AccessibilityConstants;
+import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
+import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
+import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
+import com.shatteredpixel.shatteredpixeldungeon.ui.StyledButton;
+import com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeConfig;
+import com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager;
 import com.watabou.noosa.Camera;
+import com.watabou.noosa.ColorBlock;
+import com.watabou.noosa.NinePatch;
+import com.watabou.noosa.Visual;
 import com.watabou.noosa.ui.Component;
-import com.watabou.utils.PlatformSupport;
-import com.watabou.utils.RectF;
-import com.shatteredpixel.shatteredpixeldungeon.windows.Callbacks.*;
 
-public class WndVisuals extends Window {
+import java.util.Locale;
 
-    private String lastTheme;
-    private java.util.ArrayList<StyledButton> themeButtons = new java.util.ArrayList<>();
+/**
+ * Overhauled Visuals customization window built on WndCustomizationBase.
+ *
+ * Tabs:
+ * - Themes: Live preview banner, ordered Core vs Seasonal theme cards with 3-dot palette
+ *   swatches & descriptions, Auto (Seasonal) mode, and opt-in auto-apply toggle.
+ * - Colors: Live text preview, 12 curated color presets with active highlights, and
+ *   "Custom RGB..." button launching the upgraded WndColorPicker.
+ * - Effects: Real working controls for Invert All Colors, Reduce Motion, Damage Flash
+ *   Intensity, Fog of War Opacity, HUD Opacity, and Floating Damage Numbers.
+ */
+public class WndVisuals extends WndCustomizationBase {
+
+    private static final String[] COLOR_NAMES = {
+            "Red", "Orange", "Yellow", "Green",
+            "Dark Grn", "Blue", "Purple", "Cyan",
+            "Pink", "Gray", "Black", "Default"
+    };
+
+    private static final int[] COLOR_VALUES = {
+            0xFFFF4444, 0xFFFF9933, 0xFFFFFF44, 0xFF44FF44,
+            0xFF228822, 0xFF4499FF, 0xFFBB55FF, 0xFF44FFFF,
+            0xFFFF77CC, 0xFFAAAAAA, 0xFF000000, 0xFFFFFFFF
+    };
+
+    private String lastThemeId;
+
+    // Live preview banner references (updated immediately when theme or text color changes)
+    private NinePatch previewChrome;
+    private NinePatch previewBtn;
+    private ColorBlock previewHpFill;
+    private RenderedTextBlock previewTitle;
+    private RenderedTextBlock previewSample;
 
     public WndVisuals() {
-        super();
+        super("Visuals", Icons.DISPLAY);
+        addTab("Themes", this::buildThemesTab);
+        addTab("Colors", this::buildColorsTab);
+        addTab("Effects", this::buildEffectsTab);
+        lastThemeId = ThemeManager.getTheme().themeId;
+        initUI();
+    }
 
-        // CRITICAL FIX: Camera.main null check with PixelScene.uiCamera fallback
-        com.watabou.noosa.Camera cam = Camera.main != null ? Camera.main : PixelScene.uiCamera;
+    @Override
+    protected String getCategoryId() {
+        return CustomizationKeys.CAT_VISUALS;
+    }
 
-        // Calculate responsive window size with safe insets
-        RectF all = com.watabou.noosa.Game.platform.getSafeInsets(PlatformSupport.INSET_ALL);
-        RectF blk = com.watabou.noosa.Game.platform.getSafeInsets(PlatformSupport.INSET_BLK);
-        all.left = blk.left;
-        all.right = blk.right;
-        RectF scaled = all.scale(1f / PixelScene.defaultZoom);
-        int availW = (int) (cam.width - scaled.left - scaled.right);
-        int availH = (int) (cam.height - scaled.top - scaled.bottom);
-        int w = (int) (availW * 0.95f);
-        int h = (int) (availH * 0.88f);
-        resize(w, h);
+    @Override
+    protected boolean requiresCustomMode() {
+        // Allow previewing Themes/Colors gate cleanly via WndCustomizationBase prompt
+        return true;
+    }
 
-        // Create scrollable content
-        Component content = new Component();
-        int contentHeight = buildVisualsContent(content, w);
-        content.setSize(w, contentHeight);
+    @Override
+    protected int getPreferredMaxWidth() {
+        return 340;
+    }
 
-        // Wrap in ScrollPane
-        ScrollPane sp = new ScrollPane(content);
-        add(sp);
-        sp.setRect(0, 0, w, h);
-
-        // Exit button
-        ExitButton btnExit = new ExitButton() {
-            @Override
-            protected void onClick() {
-                hide();
-            }
-        };
-        btnExit.setPos(w - btnExit.width() - 5, 5);
-        add(btnExit);
-
-        // Initialize theme tracking
-        lastTheme = SPDSettings.theme();
+    @Override
+    protected int getPreferredMaxHeight() {
+        return 268;
     }
 
     @Override
     public void update() {
         super.update();
-        // If theme changed anywhere (e.g., due to conflicts), queue rebuild
-        String themeNow = SPDSettings.theme();
-        if (lastTheme == null)
-            lastTheme = themeNow;
-        if (!themeNow.equals(lastTheme)) {
-            lastTheme = themeNow;
-            // Theme change detected - update button selection in-place
-            updateThemeButtonSelection();
+        String now = ThemeManager.getTheme().themeId;
+        if (lastThemeId != null && !now.equals(lastThemeId)) {
+            lastThemeId = now;
+            updatePreviewBanner();
         }
     }
 
-    /**
-     * Applies the selected theme and handles all associated visual updates.
-     * Consolidated from the theme button onClick handler to avoid code duplication.
-     *
-     * @param theme The theme configuration to apply
-     */
-    private void applySelectedTheme(ThemeConfig theme) {
-        // Set the theme in the theme manager
-        com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.setTheme(theme.themeId);
+    // =========================================================================
+    // LIVE PREVIEW BANNER
+    // =========================================================================
 
-        // Reset inversion if it conflicts (optional, but good for consistency)
+    private float addPreviewBanner(Component parent, float y, float cw) {
+        float boxH = 38f;
+
+        previewChrome = Chrome.get(Chrome.Type.WINDOW);
+        previewChrome.x = padX();
+        previewChrome.y = y;
+        previewChrome.size(cw, boxH);
+        parent.add(previewChrome);
+
+        previewTitle = PixelScene.renderTextBlock("", 7);
+        previewTitle.obeyGlobalCustomColor(false);
+        previewTitle.setPos(padX() + 7, y + 6);
+        parent.add(previewTitle);
+
+        previewSample = PixelScene.renderTextBlock("Sample UI Text • 123", 6);
+        previewSample.obeyGlobalCustomColor(false);
+        previewSample.setPos(padX() + 7, y + 18);
+        parent.add(previewSample);
+
+        // Mini HP bar
+        ColorBlock hpBg = new ColorBlock(Math.min(54, cw * 0.35f), 4, 0xFF441111);
+        hpBg.x = padX() + 7;
+        hpBg.y = y + boxH - 9;
+        parent.add(hpBg);
+
+        previewHpFill = new ColorBlock(hpBg.width() * 0.72f, 4, 0xFFCC2222);
+        previewHpFill.x = hpBg.x;
+        previewHpFill.y = hpBg.y;
+        parent.add(previewHpFill);
+
+        // Mini themed button preview on right side
+        float btnW = isCompact() ? 38f : 50f;
+        float btnH = 16f;
+        previewBtn = Chrome.get(Chrome.Type.GREY_BUTTON_TR);
+        previewBtn.x = padX() + cw - btnW - 6;
+        previewBtn.y = y + (boxH - btnH) / 2f;
+        previewBtn.size(btnW, btnH);
+        parent.add(previewBtn);
+
+        RenderedTextBlock btnTxt = PixelScene.renderTextBlock("OK", 6);
+        btnTxt.obeyGlobalCustomColor(false);
+        btnTxt.setPos(
+                previewBtn.x + (btnW - btnTxt.width()) / 2f,
+                previewBtn.y + (btnH - btnTxt.height()) / 2f);
+        PixelScene.align(btnTxt);
+        parent.add(btnTxt);
+
+        updatePreviewBanner();
+        return y + boxH + 6;
+    }
+
+    private void updatePreviewBanner() {
+        ThemeConfig theme = ThemeManager.getTheme();
+        int customColor = SPDSettings.customMode() ? SPDSettings.customTextColor() : 0xFFFFFFFF;
+        boolean defaultWhite = (customColor == 0xFFFFFFFF) || (customColor == 0x00FFFFFF);
+        boolean wantsBlack = !defaultWhite && ((customColor & 0x00FFFFFF) == 0);
+
+        if (previewChrome != null) {
+            previewChrome.resetColor();
+            if (!theme.isDefault()) {
+                previewChrome.hardlight(theme.windowBg);
+            }
+        }
+        if (previewBtn != null) {
+            previewBtn.resetColor();
+            if (!theme.isDefault()) {
+                previewBtn.hardlight(theme.buttonBg);
+            }
+        }
+        if (previewHpFill != null) {
+            previewHpFill.color(theme.isDefault() ? 0xFFCC2222 : (0xFF000000 | (theme.hudHealthBar & 0x00FFFFFF)));
+        }
+        if (previewTitle != null) {
+            String modeTag = ThemeManager.isAutoMode() ? " [Auto]" : "";
+            previewTitle.text("Preview: " + theme.displayName + modeTag);
+            previewTitle.hardlight(theme.isDefault() ? TITLE_COLOR : (theme.textTitle & 0x00FFFFFF));
+        }
+        if (previewSample != null) {
+            if (wantsBlack) {
+                previewSample.textFillColor(0xFF000000);
+                previewSample.textBorderColor(0xFFFFFFFF);
+                previewSample.hardlight(0xFFFFFFFF);
+            } else if (!defaultWhite) {
+                previewSample.textFillColor(0xFF000000 | (customColor & 0x00FFFFFF));
+                previewSample.textBorderColor(0xFF000000);
+                previewSample.hardlight(0xFFFFFFFF);
+            } else {
+                previewSample.textFillColor(null);
+                previewSample.textBorderColor(0xFF000000);
+                previewSample.hardlight(theme.isDefault() ? 0xFFFFFF : (theme.textPrimary & 0x00FFFFFF));
+            }
+        }
+    }
+
+    // =========================================================================
+    // TAB 1: THEMES
+    // =========================================================================
+
+    private float buildThemesTab(Component content, float cw) {
+        float y = 4f;
+        y = addPreviewBanner(content, y, cw);
+
+        // Seasonal Auto-Apply controls
+        y = addSectionHeader(content, y, Icons.CALENDAR, "Seasonal Auto-Theme");
+        y = addToggleRow(content, y, "Auto-Apply Seasonal Themes", "theme_auto_enabled", false,
+                "When enabled, automatically switches to a matching global holiday theme by date (clears manual theme selection).",
+                enabled -> {
+                    ThemeManager.setAutoThemesEnabled(enabled);
+                    if (enabled && SPDSettings.invertColors()) {
+                        SPDSettings.invertColors(false);
+                    }
+                    lastThemeId = ThemeManager.getTheme().themeId;
+                    rebuildContent();
+                });
+
+        if (ThemeManager.isAutoMode()) {
+            y = addInfoBanner(content, y,
+                    "Auto mode active -> Currently using: " + ThemeManager.getCurrentThemeName()
+                            + (ThemeManager.isHolidayTheme()
+                            ? " (" + ThemeManager.getHolidayDateRange(ThemeManager.getTheme().themeId) + ")"
+                            : " (no holiday today)"),
+                    0x88FF88);
+        }
+
+        String activeId = ThemeManager.getTheme().themeId;
+        boolean autoActive = ThemeManager.isAutoMode();
+
+        // Core Themes
+        y = addSectionHeader(content, y, Icons.DISPLAY, "Core Themes");
+        ThemeConfig[] coreThemes = ThemeManager.getCoreThemes();
+        for (ThemeConfig theme : coreThemes) {
+            boolean selected = !autoActive && theme.themeId.equals(activeId);
+            y = addThemeCard(content, y, cw, theme, selected);
+        }
+
+        // Seasonal / Holiday Themes
+        y = addSectionHeader(content, y, Icons.CALENDAR, "Seasonal Themes");
+        ThemeConfig[] holidayThemes = ThemeManager.getHolidayThemes();
+        for (ThemeConfig theme : holidayThemes) {
+            boolean selected = !autoActive && theme.themeId.equals(activeId);
+            y = addThemeCard(content, y, cw, theme, selected);
+        }
+
+        // Quick Auto button
+        y = addButtonRow(content, y + 2,
+                autoActive ? "Auto (Seasonal) [Active]" : "Use Auto (Seasonal) Theme",
+                autoActive ? 0x44FF44 : 0xFFFFCC,
+                () -> {
+                    ThemeManager.setTheme("auto");
+                    lastThemeId = ThemeManager.getTheme().themeId;
+                    rebuildContent();
+                });
+
+        return y + 4;
+    }
+
+    private float addThemeCard(Component parent, float y, float cw, ThemeConfig theme, boolean selected) {
+        float cardH = isCompact() ? 30f : 26f;
+
+        StyledButton card = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "", 7) {
+            @Override
+            protected void onClick() {
+                super.onClick();
+                applySelectedTheme(theme);
+            }
+        };
+        card.setRect(padX(), y, cw, cardH);
+        if (selected) {
+            card.alpha(1.0f);
+        } else {
+            card.alpha(0.85f);
+        }
+        parent.add(card);
+
+        // Selected left highlight bar
+        if (selected) {
+            ColorBlock selBar = new ColorBlock(3, cardH - 4, 0xFF44FF44);
+            selBar.x = padX() + 2;
+            selBar.y = y + 2;
+            parent.add(selBar);
+        }
+
+        // 3-dot palette swatch (window chrome, button, accent/title)
+        int[] swatches = theme.getSwatchColors();
+        float dotSize = 7f;
+        float dotGap = 2f;
+        float sx = padX() + 8f;
+        float sy = y + (cardH - dotSize) / 2f;
+        for (int i = 0; i < swatches.length; i++) {
+            ColorBlock border = new ColorBlock(dotSize + 2, dotSize + 2, 0xFF111111);
+            border.x = sx - 1;
+            border.y = sy - 1;
+            parent.add(border);
+
+            ColorBlock dot = new ColorBlock(dotSize, dotSize, swatches[i]);
+            dot.x = sx;
+            dot.y = sy;
+            parent.add(dot);
+            sx += dotSize + dotGap;
+        }
+
+        float textX = sx + 4f;
+        float textMaxW = Math.max(40f, cw - (textX - padX()) - (selected ? 26f : 6f));
+
+        RenderedTextBlock nameTxt = PixelScene.renderTextBlock(theme.displayName, isCompact() ? 7 : 8);
+        nameTxt.obeyGlobalCustomColor(false);
+        nameTxt.hardlight(selected ? 0x44FF44 : 0xFFFFFF);
+        if (nameTxt.width() > textMaxW) {
+            nameTxt.maxWidth((int) textMaxW);
+        }
+        nameTxt.setPos(textX, y + 3);
+        PixelScene.align(nameTxt);
+        parent.add(nameTxt);
+
+        String descStr = theme.description != null ? theme.description : "";
+        if (theme.isHolidayTheme && descStr.isEmpty()) {
+            descStr = ThemeManager.getHolidayDateRange(theme.themeId);
+        }
+        if (!descStr.isEmpty()) {
+            RenderedTextBlock descTxt = PixelScene.renderTextBlock(descStr, 5);
+            descTxt.obeyGlobalCustomColor(false);
+            descTxt.hardlight(0xBBBBBB);
+            descTxt.maxWidth((int) textMaxW);
+            descTxt.setPos(textX, nameTxt.bottom() + 1);
+            PixelScene.align(descTxt);
+            parent.add(descTxt);
+        }
+
+        if (selected) {
+            RenderedTextBlock badge = PixelScene.renderTextBlock("ON", 6);
+            badge.obeyGlobalCustomColor(false);
+            badge.hardlight(0x44FF44);
+            badge.setPos(padX() + cw - badge.width() - 6, y + (cardH - badge.height()) / 2f);
+            PixelScene.align(badge);
+            parent.add(badge);
+        }
+
+        return y + cardH + 3;
+    }
+
+    private void applySelectedTheme(ThemeConfig theme) {
+        if (theme == null) return;
+        ThemeManager.setTheme(theme.themeId);
         if (SPDSettings.invertColors()) {
             SPDSettings.invertColors(false);
-            if (com.watabou.noosa.Game.scene() instanceof PixelScene) {
-                ((PixelScene) com.watabou.noosa.Game.scene()).applyColorInversion();
-            }
+            Visual.setGlobalInvert(false);
         }
-
-        // Apply theme changes to the scene
-        com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene.applyThemeChanges();
-
-        // Update theme button selection in-place instead of recreating entire window
-        // This is MUCH more efficient than hide() + new WndVisuals()
-        updateThemeButtonSelection();
+        lastThemeId = theme.themeId;
+        PixelScene.applyThemeChanges();
+        GameScene.updateFog();
+        updateModifiedBadge();
+        rebuildContent();
     }
 
-    /**
-     * Updates theme button selection state without recreating the window.
-     * This is a MAJOR performance optimization - instead of destroying and
-     * recreating the entire 811-line window with 100+ UI components,
-     * we just update the visual state of theme buttons.
-     *
-     * Estimated improvement: 50-100ms latency reduction on theme change.
-     */
-    private void updateThemeButtonSelection() {
-        ThemeConfig[] themes = com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.getAllThemes();
+    // =========================================================================
+    // TAB 2: TEXT & COLORS
+    // =========================================================================
 
-        // CRITICAL FIX: Prevent NPE when ThemeManager returns null
-        if (themes == null || themes.length == 0) {
-            return;
-        }
+    private float buildColorsTab(Component content, float cw) {
+        float y = 4f;
+        y = addPreviewBanner(content, y, cw);
 
-        String currentTheme = SPDSettings.theme();
+        y = addSectionHeader(content, y, Icons.PREFS, "Global Text Color");
 
-        // Update button colors to reflect current selection
-        for (int i = 0; i < Math.min(themeButtons.size(), themes.length); i++) {
-            StyledButton btn = themeButtons.get(i);
-            ThemeConfig theme = themes[i];
-
-            // Highlight the currently selected theme
-            if (theme.themeId.equals(currentTheme)) {
-                btn.textColor(Window.TITLE_COLOR);
-            } else {
-                btn.textColor(0xFFFFFFFF); // Reset to default color
-            }
-        }
-    }
-
-    private int buildVisualsContent(Component content, int w) {
-        int spacing = 6;
-        int leftCol = 16;
-        int y = 12;
-
-        // ===== EFFECTS SECTION =====
-        RenderedTextBlock effectsLabel = PixelScene.renderTextBlock("Effects", 9);
-        effectsLabel.hardlight(Window.TITLE_COLOR);
-        effectsLabel.setPos(leftCol, y);
-        content.add(effectsLabel);
-        y += effectsLabel.height() + 2;
-
-        // Ensure inversion is off if not in custom mode
-        if (!SPDSettings.customMode() && SPDSettings.invertColors()) {
-            SPDSettings.invertColors(false);
-            if (com.watabou.noosa.Game.scene() instanceof PixelScene) {
-                ((PixelScene) com.watabou.noosa.Game.scene()).applyColorInversion();
-            }
-        }
-
-        y = addEffectsCheckbox(content, "Invert All Colors", "invert_colors", leftCol, y, w, new BoolCallback() {
-            @Override
-            public void call(boolean value) {
-                if (!SPDSettings.customMode()) {
-                    return;
-                }
-                // If any Halloween theming is active, cancel it when this option is used
-                if ("halloween".equals(SPDSettings.theme())) {
-                    SPDSettings.theme("default");
-                    com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene.applyThemeChanges();
-                }
-                SPDSettings.invertColors(value);
-                if (com.watabou.noosa.Game.scene() instanceof PixelScene) {
-                    ((PixelScene) com.watabou.noosa.Game.scene()).applyColorInversion();
-                }
-            }
-        });
-
-        y += spacing + 6;
-
-        // ===== COLORS SECTION =====
-        RenderedTextBlock colorsLabel = PixelScene.renderTextBlock("Text Colors", 9);
-        colorsLabel.hardlight(Window.TITLE_COLOR);
-        colorsLabel.setPos(leftCol, y);
-        content.add(colorsLabel);
-        y += colorsLabel.height() + 2;
-
-        final int[] colorVals = new int[] {
-                0xFFFF0000, 0xFFFFA500, 0xFFFFFF00, 0xFF00FF00, 0xFF006400, 0xFF0000FF,
-                0xFF800080, 0xFF00FFFF, 0xFFFF69B4, 0xFF808080, 0xFF000000
-        };
-        final String[] colorNames = new String[] {
-                "Red", "Orange", "Yellow", "Green", "Dark Green", "Blue",
-                "Purple", "Cyan", "Pink", "Gray", "Black"
-        };
-
-        int minBtnW = 50;
-        int perRow = Math.min(5, colorVals.length + 1); // +1 for Default
-        int buttonWidth;
-        while (true) {
-            buttonWidth = (w - leftCol - 20 - (perRow - 1) * spacing) / perRow;
-            if (buttonWidth >= minBtnW || perRow <= 1)
+        int currentColor = SPDSettings.customTextColor();
+        boolean isDefaultWhite = (currentColor == 0xFFFFFFFF) || (currentColor == 0x00FFFFFF);
+        int activeIdx = -1;
+        for (int i = 0; i < COLOR_VALUES.length; i++) {
+            if (isDefaultWhite && COLOR_VALUES[i] == 0xFFFFFFFF) {
+                activeIdx = i;
                 break;
-            perRow--;
+            }
+            if (!isDefaultWhite && ((COLOR_VALUES[i] & 0x00FFFFFF) == (currentColor & 0x00FFFFFF))) {
+                activeIdx = i;
+                break;
+            }
         }
 
-        int totalOptions = colorVals.length + 1; // +1 for Default
-        int rows = (int) Math.ceil(totalOptions / (float) perRow);
-        int buttonHeight = Math.max(18, Math.min(24, 60 / rows));
-        int btnTextSize = Math.max(7, Math.min(9, buttonHeight - 5));
+        String hexNow = String.format(Locale.ROOT, "#%06X", currentColor & 0x00FFFFFF);
+        y = addInfoBanner(content, y,
+                "Current fill: " + (isDefaultWhite ? "Default White" : hexNow)
+                        + "\nApplies live to all UI text blocks (keeps highlights intact).",
+                0xCCCCCC);
 
-        boolean halloween = "halloween".equals(SPDSettings.theme());
-        int currentColor = SPDSettings.customMode() ? SPDSettings.customTextColor() : 0xFFFFFFFF;
+        int cols = isCompact() ? 2 : 4;
+        float gap = 3f;
+        float cellW = (cw - gap * (cols - 1)) / (float) cols;
+        int btnH = AccessibilityConstants.getButtonHeight();
 
-        int col = 0;
-        int row = 0;
-        for (int i = 0; i < totalOptions; i++) {
-            final boolean isDefault = (i == totalOptions - 1);
-            final int color;
-            final String labelTxt;
+        for (int i = 0; i < COLOR_NAMES.length; i++) {
+            final int idx = i;
+            final int color = COLOR_VALUES[i];
+            int col = i % cols;
+            int row = i / cols;
+            float bx = padX() + col * (cellW + gap);
+            float by = y + row * (btnH + gap);
 
-            if (isDefault) {
-                color = 0xFFFFFFFF;
-                labelTxt = "Default";
-            } else {
-                color = colorVals[i];
-                labelTxt = colorNames[i];
-            }
-
-            StyledButton btn = new StyledButton(Chrome.Type.GREY_BUTTON, labelTxt, btnTextSize) {
+            RedButton btn = new RedButton(COLOR_NAMES[i], isCompact() ? 6 : 7) {
                 @Override
                 protected void onClick() {
                     super.onClick();
-                    // Prevent interaction if window is not visible or active
-                    if (parent == null || !visible || !active) {
-                        return;
-                    }
-                    if (isDefault) {
-                        SPDSettings.customTextColor(0xFFFFFFFF);
-                    } else {
-                        SPDSettings.customTextColor(color);
-                    }
+                    SPDSettings.customTextColor(color);
+                    updateModifiedBadge();
+                    rebuildContent();
                 }
             };
-
             btn.textObeyGlobalCustomColor(false);
-
-            int previewFill = isDefault ? 0xFFFFFFFF : color;
-            int previewBorder = (previewFill == 0xFF000000) ? 0xFFFFFFFF : 0xFF000000;
-            btn.textFillColor(previewFill);
-            btn.textBorderColor(previewBorder);
-            btn.textColor(0xFFFFFFFF);
-
-            int x = leftCol + col * (buttonWidth + spacing);
-            int btnY = y + row * (buttonHeight + spacing);
-            btn.setRect(x, btnY, buttonWidth, buttonHeight);
-
-            boolean selected;
-            if (halloween) {
-                selected = false;
-            } else if (isDefault) {
-                selected = (currentColor == 0xFFFFFFFF) || !SPDSettings.customMode();
+            if (color == 0xFF000000) {
+                btn.textFillColor(0xFF000000);
+                btn.textBorderColor(0xFFFFFFFF);
+                btn.textColor(0xFFFFFFFF);
             } else {
-                selected = SPDSettings.customMode() && currentColor == color;
+                btn.textColor(color);
             }
-            btn.alpha(selected ? 1f : 0.8f);
-
+            btn.alpha(i == activeIdx ? 1.0f : 0.72f);
+            btn.setRect(bx, by, cellW, btnH);
             content.add(btn);
 
-            col++;
-            if (col >= perRow) {
-                col = 0;
-                row++;
+            if (i == activeIdx) {
+                ColorBlock underline = new ColorBlock(cellW - 4, 2, 0xFF44FF44);
+                underline.x = bx + 2;
+                underline.y = by + btnH - 2;
+                content.add(underline);
             }
         }
 
-        y += rows * (buttonHeight + spacing) + spacing + 6;
+        int rows = (COLOR_NAMES.length + cols - 1) / cols;
+        y += rows * (btnH + gap) + 4;
 
-        // ===== THEMES SECTION =====
-        RenderedTextBlock themesLabel = PixelScene.renderTextBlock("Themes", 9);
-        themesLabel.hardlight(Window.TITLE_COLOR);
-        themesLabel.setPos(leftCol, y);
-        content.add(themesLabel);
-        y += themesLabel.height() + 2;
+        y = addButtonRow(content, y, "Custom RGB Color...", 0xFFFFCC, () -> {
+            showModal(new WndColorPicker(SPDSettings.customTextColor(), argb -> {
+                updateModifiedBadge();
+                rebuildContent();
+            }));
+        });
 
-        // Add info about themes (permanent vs seasonal)
-        RenderedTextBlock themesInfo = PixelScene.renderTextBlock(
-            "Themes are cosmetic only. Permanent: Default, Dark, Contrast, Retro. " +
-            "Seasonal themes change automatically during holidays when enabled.", 7);
-        themesInfo.maxWidth(w - leftCol - 20);
-        themesInfo.setPos(leftCol, y);
-        content.add(themesInfo);
-        y += (int)themesInfo.height() + spacing;
-
-        // FIX J: WCAG 2.1 Level AAA requires 44px minimum touch target on mobile
-        // Use centralized accessibility utility for platform-aware sizing
-        int buttonHeight2 = AccessibilityConstants.getButtonHeight();
-        int btnTextSize2 = AccessibilityConstants.getButtonTextSize();
-
-        int buttonWidth2 = Math.max(70, w - leftCol - 20);
-
-        // Helper to add theme button
-        // We use a local interface/helper approach here to avoid code duplication
-        // Since we can't easily define a method inside a method, we'll just iterate or
-        // copy-paste the logic
-        // for clarity and control over ordering.
-
-        // Theme Grid
-        ThemeConfig[] themes = com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.getAllThemes();
-
-        // CRITICAL FIX: Prevent NPE when ThemeManager returns null
-        if (themes == null || themes.length == 0) {
-            RenderedTextBlock noThemesText = PixelScene.renderTextBlock("No themes available.", 8);
-            noThemesText.setPos(leftCol, y);
-            content.add(noThemesText);
-            return y + 20;
-        }
-
-        int themeCols = 2;
-        if (w > 300)
-            themeCols = 3;
-
-        int themeBtnWidth = (w - leftCol - 20 - (themeCols - 1) * spacing) / themeCols;
-        int themeBtnHeight = buttonHeight2;
-
-        int tCol = 0;
-        int tRow = 0;
-
-        for (final ThemeConfig theme : themes) {
-            StyledButton themeBtn = new StyledButton(Chrome.Type.GREY_BUTTON, theme.displayName, btnTextSize2) {
-                @Override
-                protected void onClick() {
-                    super.onClick();
-                    // Prevent interaction if window is not visible or active
-                    if (parent == null || !visible || !active) {
-                        return;
-                    }
-                    if (!theme.themeId.equals(SPDSettings.theme())) {
-                        // CRITICAL FIX: Prevent non-default theme selection if not in custom mode
-                        if (!SPDSettings.customMode() && !"default".equals(theme.themeId)) {
-                            // Show dialog explaining custom mode requirement
-                            GameScene.show(new WndOptions(
-                                "Custom Mode Required",
-                                "Non-default themes can only be applied in Custom Mode.\n\n" +
-                                "Would you like to enable Custom Mode?\n\n" +
-                                "Note: Enabling Custom Mode will:\n" +
-                                "- Allow access to all customization features\n" +
-                                "- Prevent achievements from being unlocked\n" +
-                                "- Keep custom settings separate from normal runs",
-                                "Enable Custom Mode",
-                                "Cancel"
-                            ) {
-                                @Override
-                                protected void onSelect(int index) {
-                                    if (index == 0) {
-                                        // User chose to enable custom mode
-                                        SPDSettings.customMode(true);
-                                        // Now apply the theme
-                                        applySelectedTheme(theme);
-                                    }
-                                    // If index == 1 (Cancel), do nothing
-                                }
-                            });
-                            return;  // Don't apply theme until user explicitly enables custom mode
-                        }
-
-                        // Safe to apply theme now (either custom mode is already on, or it's the default theme)
-                        applySelectedTheme(theme);
-                    }
-                }
-            };
-
-            // Track this button so we can update it later without recreating window
-            themeButtons.add(themeBtn);
-
-            // Highlight selected theme
-            if (theme.themeId.equals(SPDSettings.theme())) {
-                themeBtn.textColor(Window.TITLE_COLOR);
-            }
-
-            int tx = leftCol + tCol * (themeBtnWidth + spacing);
-            int ty = y + tRow * (themeBtnHeight + spacing);
-            themeBtn.setRect(tx, ty, themeBtnWidth, themeBtnHeight);
-            content.add(themeBtn);
-
-            tCol++;
-            if (tCol >= themeCols) {
-                tCol = 0;
-                tRow++;
-            }
-        }
-
-        y += (tRow + 1) * (themeBtnHeight + spacing);
-
-        y += 6;
-
-        // ===== THEME AUTO-APPLICATION (FIX I: Opt-in design) =====
-        CheckBox autoThemesBox = new CheckBox("Auto-Apply Seasonal Themes") {
-            @Override
-            protected void onClick() {
-                super.onClick();
-                com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.setAutoThemesEnabled(checked());
-            }
-        };
-        autoThemesBox.checked(com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.isAutoThemesEnabled());
-        int autoThemesCheckboxHeight = AccessibilityConstants.getCheckBoxHeight();
-        autoThemesBox.setRect(leftCol, y, w - leftCol - 20, autoThemesCheckboxHeight);
-        content.add(autoThemesBox);
-        y += autoThemesCheckboxHeight + spacing;
-
-        // Build auto-themes hint with current holiday info
-        String autoThemesHintText = "When enabled, the theme automatically changes during holidays and seasons. " +
-            "You can always manually select a different theme to override.";
-
-        // Add info about current holiday if one is active
-        if (com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.isHolidayTheme()) {
-            String currentHoliday = com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.getCurrentThemeName();
-            autoThemesHintText += "\n\nCurrently active: " + currentHoliday + " (themed display only)";
-        }
-
-        RenderedTextBlock autoThemesHint = PixelScene.renderTextBlock(autoThemesHintText, 7);
-        autoThemesHint.maxWidth(w - leftCol - 20);
-        autoThemesHint.setPos(leftCol, y);
-        content.add(autoThemesHint);
-        y += (int)autoThemesHint.height() + 6;
-
-        // ===== QUALITY SETTINGS - PLACEHOLDER FOR FUTURE IMPLEMENTATION =====
-        // The following quality settings are currently placeholders and have no backend implementation:
-        // - UI Scale, Pixel Perfect Mode
-        // - Contrast, Saturation, Brightness, Gamma
-        // - Anti-Aliasing, Sharpening, Chromatic Aberration
-        // - Screen Flash, Vignette, Scanlines
-        // - High Contrast Mode, Colorblind Filters, Reduce Motion
-        //
-        // These are reserved for future releases. The values are stored in SPDSettings
-        // but not applied to the renderer yet. Post-release development will implement
-        // a full shader/post-processing pipeline to support these visual effects.
-        //
-        // For now, only the following settings are functional:
-        // - Effects (Invert All Colors)
-        // - Text Colors
-        // - Themes
-        //
-        RenderedTextBlock qualityLabel = PixelScene.renderTextBlock("Quality Settings (Coming Soon)", 9);
-        qualityLabel.hardlight(Window.TITLE_COLOR);
-        qualityLabel.setPos(leftCol, y);
-        content.add(qualityLabel);
-        y += qualityLabel.height() + 2;
-
-        RenderedTextBlock comingSoonText = PixelScene.renderTextBlock("Quality customization features will be available in a future update.", 7);
-        comingSoonText.maxWidth(w - leftCol - 20);
-        comingSoonText.setPos(leftCol, y);
-        content.add(comingSoonText);
-        y += comingSoonText.height() + spacing + 6;
-
-        // NOTE: All quality UI elements have been disabled as they have no backend implementation.
-        // The following code is intentionally commented out to prevent user confusion.
-        // Helper methods (addQualityDropdown, addQualityCheckbox, addQualitySlider, applyQualityPreset)
-        // are still present below for post-release implementation of actual quality settings.
-        //
-        // To re-enable quality settings in the future:
-        // 1. Implement shader/post-processing pipeline in PixelScene or rendering code
-        // 2. Hook quality settings into the renderer in update() or render loop
-        // 3. Uncomment the UI code below
-        // 4. Test thoroughly to ensure each setting actually affects visuals
-        //
-        // For now, skip all quality UI elements and proceed directly to reset button
-
-        return y + spacing;
+        return y + 4;
     }
 
-    private int addEffectsCheckbox(Component parent, String label, String settingKey, int x, int y, int w,
-            final BoolCallback callback) {
-        boolean checked = SPDSettings.getBoolean(settingKey, false);
-        CheckBox checkbox = new CheckBox(label) {
-            @Override
-            protected void onClick() {
-                super.onClick();
-                callback.call(checked());
-            }
-        };
-        checkbox.checked(checked);
-        checkbox.enable(SPDSettings.customMode());
-        int effectsCheckboxHeight = AccessibilityConstants.getCheckBoxHeight();
-        checkbox.setRect(x, y, w - x - 20, effectsCheckboxHeight);
-        parent.add(checkbox);
-        return (int) (checkbox.bottom() + 6);
+    // =========================================================================
+    // TAB 3: EFFECTS & HUD
+    // =========================================================================
+
+    private float buildEffectsTab(Component content, float cw) {
+        float y = 4f;
+        y = addPreviewBanner(content, y, cw);
+
+        y = addSectionHeader(content, y, Icons.TARGET, "Screen & Motion Effects");
+
+        y = addToggleRow(content, y, "Invert All Colors", CustomizationKeys.INVERT_COLORS, false,
+                "Inverts screen RGB colors for a dramatic alternate look. Fog of War remains dark to prevent blinding white areas.",
+                value -> {
+                    SPDSettings.invertColors(value);
+                    Visual.setGlobalInvert(value);
+                    GameScene.updateColorInversion();
+                    GameScene.updateFog();
+                });
+
+        y = addToggleRow(content, y, "Reduce Motion", CustomizationKeys.REDUCE_MOTION, false,
+                "Disables screen shake, camera shake, animated water drift, and title background scrolling for visual comfort.",
+                value -> {
+                    SPDSettings.put(CustomizationKeys.REDUCE_MOTION, value);
+                    Camera.reduceMotion = value;
+                    PixelScene.applyThemeChanges();
+                });
+
+        y = addFloatSliderRow(content, y, "Damage Flash Intensity", CustomizationKeys.FLASH_INTENSITY,
+                0.0f, 1.0f, 0.05f, 1.0f, "0%", "100%",
+                v -> Math.round(v * 100f) + "%",
+                "Controls opacity of full-screen damage, healing, and lightning flashes (0% disables flashes).",
+                v -> SPDSettings.put(CustomizationKeys.FLASH_INTENSITY, v));
+
+        y = addSectionHeader(content, y, Icons.DISPLAY, "Dungeon & HUD Display");
+
+        y = addFloatSliderRow(content, y, "Fog of War Opacity", CustomizationKeys.FOG_OPACITY,
+                0.5f, 1.2f, 0.05f, 1.0f, "50%", "120%",
+                v -> Math.round(v * 100f) + "%",
+                "Adjusts darkness of visited and mapped dungeon tiles outside your hero's current field of view.",
+                v -> {
+                    SPDSettings.put(CustomizationKeys.FOG_OPACITY, v);
+                    GameScene.updateFog();
+                });
+
+        y = addFloatSliderRow(content, y, "HUD Panel Opacity", CustomizationKeys.HUD_OPACITY,
+                0.5f, 1.0f, 0.05f, 1.0f, "50%", "100%",
+                v -> Math.round(v * 100f) + "%",
+                "Adjusts translucency of Status Pane, Toolbar, and Inventory Pane backgrounds during gameplay.",
+                v -> SPDSettings.put(CustomizationKeys.HUD_OPACITY, v));
+
+        y = addToggleRow(content, y, "Floating Damage Numbers", CustomizationKeys.FLOATING_DAMAGE_TEXT, true,
+                "Shows floating combat numbers and status popups above characters in the dungeon.",
+                value -> SPDSettings.put(CustomizationKeys.FLOATING_DAMAGE_TEXT, value));
+
+        return y + 4;
     }
 
-    private int addQualitySlider(Component parent, String label, String settingKey, int min, int max, int defaultValue,
-            int x, int y, int w, final FloatCallback callback) {
-        RenderedTextBlock labelText = PixelScene.renderTextBlock(label, 8);
-        labelText.setPos(x, y);
-        parent.add(labelText);
-
-        float savedFloat = SPDSettings.getFloat(settingKey, defaultValue / 100f);
-        int savedValue = Math.round(savedFloat * 100f);
-
-        OptionSlider slider = new OptionSlider(label, Integer.toString(min) + "%", Integer.toString(max) + "%", min,
-                max) {
-            @Override
-            protected void onChange() {
-                int value = getSelectedValue();
-                callback.call((float) value);
-            }
-        };
-        slider.setSelectedValue(savedValue);
-        // FIX: Ensure slider width is never negative on small screens
-        int sliderWidth = Math.max(60, w - x - 120);
-        int qualitySliderHeight = AccessibilityConstants.getSliderHeight();
-        slider.setRect(x + 100, y - 2, sliderWidth, qualitySliderHeight);
-        parent.add(slider);
-
-        return (int) (Math.max(labelText.bottom(), slider.bottom()) + 6);
-    }
-
-    private int addQualityCheckbox(Component parent, String label, boolean checked, int x, int y, int w,
-            final BoolCallback callback) {
-        CheckBox checkbox = new CheckBox(label) {
-            @Override
-            protected void onClick() {
-                super.onClick();
-                callback.call(checked());
-            }
-        };
-        checkbox.checked(checked);
-        int qualityCheckboxHeight = AccessibilityConstants.getCheckBoxHeight();
-        checkbox.setRect(x, y, w - x - 20, qualityCheckboxHeight);
-        parent.add(checkbox);
-        return (int) (checkbox.bottom() + 6);
-    }
-
-    private int addQualityDropdown(Component parent, String label, String[] options, int selectedIndex, int x, int y,
-            int w, final IntCallback callback) {
-        RenderedTextBlock labelText = PixelScene.renderTextBlock(label, 8);
-        labelText.setPos(x, y);
-        parent.add(labelText);
-
-        if (selectedIndex < 0 || selectedIndex >= options.length) {
-            selectedIndex = 0;
-        }
-        final int safeIndex = selectedIndex;
-
-        StyledButton dropdown = new StyledButton(Chrome.Type.GREY_BUTTON, options[safeIndex], 8) {
-            @Override
-            protected void onClick() {
-                super.onClick();
-                WndOptions optionsWnd = new WndOptions("Select " + label, "Choose " + label.toLowerCase() + ":",
-                        options) {
-                    @Override
-                    protected void onSelect(int index) {
-                        text(options[index]);
-                        callback.call(index);
-                        hide();
-                    }
-                };
-                GameScene.show(optionsWnd);
-            }
-        };
-        // FIX: Ensure dropdown width is never negative on small screens
-        int dropdownWidth = Math.max(60, w - x - 100);
-        int qualityDropdownHeight = AccessibilityConstants.getDropDownHeight();
-        dropdown.setRect(x + 80, y - 2, dropdownWidth, qualityDropdownHeight);
-        parent.add(dropdown);
-
-        return (int) (Math.max(labelText.bottom(), dropdown.bottom()) + 6);
-    }
-
-    private void applyQualityPreset(String preset) {
-        switch (preset) {
-            case "performance":
-                SPDSettings.put("custom_quality_resolution", 0.5f);
-                SPDSettings.put("custom_quality_ui_scale", 1.0f);
-                SPDSettings.put("custom_quality_pixel_perfect", false);
-                SPDSettings.put("custom_quality_contrast", 1.0f);
-                SPDSettings.put("custom_quality_saturation", 1.0f);
-                SPDSettings.put("custom_quality_brightness", 0.0f);
-                SPDSettings.put("custom_quality_gamma", 1.0f);
-                SPDSettings.put("custom_quality_sharpening", 0);
-                SPDSettings.put("custom_quality_antialiasing", 0);
-                SPDSettings.put("custom_quality_aberration", 0);
-                SPDSettings.put("custom_quality_flash_intensity", 1);
-                SPDSettings.put("custom_quality_vignette", 0);
-                SPDSettings.put("custom_quality_scanlines", 0);
-                SPDSettings.put("custom_quality_high_contrast", false);
-                SPDSettings.put("custom_quality_colorblind", 0);
-                SPDSettings.put("custom_quality_reduce_motion", false);
-                break;
-
-            case "balanced":
-                SPDSettings.put("custom_quality_resolution", 1.0f);
-                SPDSettings.put("custom_quality_ui_scale", 1.0f);
-                SPDSettings.put("custom_quality_pixel_perfect", false);
-                SPDSettings.put("custom_quality_contrast", 1.0f);
-                SPDSettings.put("custom_quality_saturation", 1.0f);
-                SPDSettings.put("custom_quality_brightness", 0.0f);
-                SPDSettings.put("custom_quality_gamma", 1.0f);
-                SPDSettings.put("custom_quality_sharpening", 0);
-                SPDSettings.put("custom_quality_antialiasing", 0);
-                SPDSettings.put("custom_quality_aberration", 0);
-                SPDSettings.put("custom_quality_flash_intensity", 3);
-                SPDSettings.put("custom_quality_vignette", 0);
-                SPDSettings.put("custom_quality_scanlines", 0);
-                SPDSettings.put("custom_quality_high_contrast", false);
-                SPDSettings.put("custom_quality_colorblind", 0);
-                SPDSettings.put("custom_quality_reduce_motion", false);
-                break;
-
-            case "quality":
-                SPDSettings.put("custom_quality_resolution", 1.25f);
-                SPDSettings.put("custom_quality_ui_scale", 1.0f);
-                SPDSettings.put("custom_quality_pixel_perfect", true);
-                SPDSettings.put("custom_quality_contrast", 1.1f);
-                SPDSettings.put("custom_quality_saturation", 1.2f);
-                SPDSettings.put("custom_quality_brightness", 0.05f);
-                SPDSettings.put("custom_quality_gamma", 1.0f);
-                SPDSettings.put("custom_quality_sharpening", 2);
-                SPDSettings.put("custom_quality_antialiasing", 1);
-                SPDSettings.put("custom_quality_aberration", 1);
-                SPDSettings.put("custom_quality_flash_intensity", 3);
-                SPDSettings.put("custom_quality_vignette", 1);
-                SPDSettings.put("custom_quality_scanlines", 0);
-                SPDSettings.put("custom_quality_high_contrast", false);
-                SPDSettings.put("custom_quality_colorblind", 0);
-                SPDSettings.put("custom_quality_reduce_motion", false);
-                break;
-
-            case "accessibility":
-                SPDSettings.put("custom_quality_resolution", 1.0f);
-                SPDSettings.put("custom_quality_ui_scale", 1.25f);
-                SPDSettings.put("custom_quality_pixel_perfect", false);
-                SPDSettings.put("custom_quality_contrast", 1.3f);
-                SPDSettings.put("custom_quality_saturation", 1.0f);
-                SPDSettings.put("custom_quality_brightness", 0.1f);
-                SPDSettings.put("custom_quality_gamma", 1.0f);
-                SPDSettings.put("custom_quality_sharpening", 1);
-                SPDSettings.put("custom_quality_antialiasing", 1);
-                SPDSettings.put("custom_quality_aberration", 0);
-                SPDSettings.put("custom_quality_flash_intensity", 1);
-                SPDSettings.put("custom_quality_vignette", 0);
-                SPDSettings.put("custom_quality_scanlines", 0);
-                SPDSettings.put("custom_quality_high_contrast", true);
-                SPDSettings.put("custom_quality_colorblind", 0);
-                SPDSettings.put("custom_quality_reduce_motion", true);
-                break;
-
-            case "retro_crt":
-                SPDSettings.put("custom_quality_resolution", 1.0f);
-                SPDSettings.put("custom_quality_ui_scale", 1.0f);
-                SPDSettings.put("custom_quality_pixel_perfect", true);
-                SPDSettings.put("custom_quality_contrast", 1.2f);
-                SPDSettings.put("custom_quality_saturation", 0.8f);
-                SPDSettings.put("custom_quality_brightness", -0.1f);
-                SPDSettings.put("custom_quality_gamma", 0.9f);
-                SPDSettings.put("custom_quality_sharpening", 0);
-                SPDSettings.put("custom_quality_antialiasing", 0);
-                SPDSettings.put("custom_quality_aberration", 2);
-                SPDSettings.put("custom_quality_flash_intensity", 2);
-                SPDSettings.put("custom_quality_vignette", 2);
-                SPDSettings.put("custom_quality_scanlines", 1);
-                SPDSettings.put("custom_quality_high_contrast", false);
-                SPDSettings.put("custom_quality_colorblind", 0);
-                SPDSettings.put("custom_quality_reduce_motion", false);
-                break;
-        }
+    @Override
+    protected void onResetDefaults() {
+        Customizations.resetCategory(CustomizationKeys.CAT_VISUALS);
+        SPDSettings.put("theme_auto_enabled", false);
+        SPDSettings.put("theme_manual_override", "null");
+        SPDSettings.invertColors(false);
+        SPDSettings.customTextColor(0xFFFFFFFF);
+        Visual.setGlobalInvert(false);
+        Camera.reduceMotion = false;
+        ThemeManager.setTheme("default");
+        lastThemeId = ThemeManager.getTheme().themeId;
+        PixelScene.applyThemeChanges();
+        GameScene.updateColorInversion();
+        GameScene.updateFog();
+        rebuildContent();
     }
 }

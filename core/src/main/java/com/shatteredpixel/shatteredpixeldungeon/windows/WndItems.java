@@ -1,504 +1,219 @@
+/*
+ * Pixel Dungeon
+ * Copyright (C) 2012-2015 Oleg Dolya
+ *
+ * Shattered Pixel Dungeon
+ * Copyright (C) 2014-2026 Evan Debenham
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ */
+
 package com.shatteredpixel.shatteredpixeldungeon.windows;
 
-import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
-import com.shatteredpixel.shatteredpixeldungeon.ui.CheckBox;
-import com.shatteredpixel.shatteredpixeldungeon.ui.ExitButton;
-import com.shatteredpixel.shatteredpixeldungeon.ui.OptionSlider;
-import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
-import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
-import com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane;
-import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
-import com.shatteredpixel.shatteredpixeldungeon.ui.AccessibilityConstants;
-import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
-import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
-import com.watabou.noosa.Camera;
+import com.shatteredpixel.shatteredpixeldungeon.CustomizationDefaults;
+import com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys;
+import com.shatteredpixel.shatteredpixeldungeon.Customizations;
+import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
 import com.watabou.noosa.ui.Component;
-import com.watabou.utils.PlatformSupport;
-import com.watabou.utils.RectF;
-import com.shatteredpixel.shatteredpixeldungeon.windows.Callbacks.*;
-
-import java.util.Map;
-import java.util.LinkedHashMap;
-
-public class WndItems extends Window {
-
-    private Map<OptionSlider, String> sliderKeys = new LinkedHashMap<>();
-    private Map<CheckBox, String> checkboxKeys = new LinkedHashMap<>();
-
-    public WndItems() {
-        super();
-
-        // CRITICAL FIX: Camera.main null check with PixelScene.uiCamera fallback
-        com.watabou.noosa.Camera cam = Camera.main != null ? Camera.main : PixelScene.uiCamera;
-
-        // Calculate responsive window size with safe insets
-        RectF all = com.watabou.noosa.Game.platform.getSafeInsets(PlatformSupport.INSET_ALL);
-        RectF blk = com.watabou.noosa.Game.platform.getSafeInsets(PlatformSupport.INSET_BLK);
-        all.left = blk.left;
-        all.right = blk.right;
-        RectF scaled = all.scale(1f / PixelScene.defaultZoom);
-        int availW = (int) (cam.width - scaled.left - scaled.right);
-        int availH = (int) (cam.height - scaled.top - scaled.bottom);
-        int w = (int) (availW * 0.95f);
-        int h = (int) (availH * 0.88f);
-        resize(w, h);
-
-        // Create scrollable content
-        Component content = new Component();
-        int contentHeight = buildItemsContent(content, w);
-        content.setSize(w, contentHeight);
-
-        // Wrap in ScrollPane
-        ScrollPane sp = new ScrollPane(content);
-        add(sp);
-        sp.setRect(0, 0, w, h);
-
-        // Exit button
-        ExitButton btnExit = new ExitButton() {
-            @Override
-            protected void onClick() {
-                hide();
-            }
-        };
-        btnExit.setPos(w - btnExit.width() - 5, 5);
-        add(btnExit);
-    }
-
-    private int buildItemsContent(Component content, int w) {
-        int spacing = 6;
-        int leftCol = 16;
-        int y = 12;
-
-        // ===== CUSTOM MODE GATE =====
-        if (!SPDSettings.customMode()) {
-            RenderedTextBlock warning = PixelScene.renderTextBlock(
-                    "Enable Custom Mode to modify items.", 8);
-            warning.setPos(leftCol, y);
-            content.add(warning);
-            return y + 20;
-        }
-
-        // ===== GEAR SECTION =====
-        RenderedTextBlock gearLabel = PixelScene.renderTextBlock("Gear", 9);
-        gearLabel.hardlight(Window.TITLE_COLOR);
-        gearLabel.setPos(leftCol, y);
-        content.add(gearLabel);
-        y += gearLabel.height() + 2;
-
-        y = addItemSlider(content, "Upgrade Success Rate", "custom_upgrade_chance", 1, 100, 10,
-                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-                    @Override
-                    public void call(float value) {
-                        SPDSettings.put("custom_upgrade_chance", value);
-                    }
-                });
-
-        y = addItemSlider(content, "Enchant/Glyph Rate", "custom_enchant_chance", 0, 100, 10,
-                0.0f, 10.0f, leftCol, y, w, new FloatCallback() {
-                    @Override
-                    public void call(float value) {
-                        SPDSettings.put("custom_enchant_chance", value);
-                    }
-                });
-
-        y = addItemSlider(content, "Auto-Identify Rate", "custom_identify_chance", 0, 100, 0,
-                0.0f, 10.0f, leftCol, y, w, new FloatCallback() {
-                    @Override
-                    public void call(float value) {
-                        SPDSettings.put("custom_identify_chance", value);
-                    }
-                });
-
-        y = addItemSlider(content, "Armor Defense Multiplier", "custom_armor_defense", 1, 100, 10,
-                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-                    @Override
-                    public void call(float value) {
-                        SPDSettings.put("custom_armor_defense", value);
-                    }
-                });
-
-        y = addItemSlider(content, "Armor Evasion Multiplier", "custom_armor_evasion", 1, 50, 10,
-                0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
-                    @Override
-                    public void call(float value) {
-                        SPDSettings.put("custom_armor_evasion", value);
-                    }
-                });
-
-        y = addItemSlider(content, "Armor STR Requirement", "custom_armor_str_req", 1, 30, 10,
-                0.1f, 3.0f, leftCol, y, w, new FloatCallback() {
-                    @Override
-                    public void call(float value) {
-                        SPDSettings.put("custom_armor_str_req", value);
-                    }
-                });
-
-        y = addItemSlider(content, "Ring Effect Multiplier", "custom_ring_effect", 1, 100, 10,
-                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-                    @Override
-                    public void call(float value) {
-                        SPDSettings.put("custom_ring_effect", value);
-                    }
-                });
-
-        y = addItemSlider(content, "Artifact Charge Rate", "custom_artifact_charge", 1, 100, 10,
-                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-                    @Override
-                    public void call(float value) {
-                        SPDSettings.put("custom_artifact_charge", value);
-                    }
-                });
-
-        y = addItemSlider(content, "Trinket Effect Multiplier", "custom_trinket_effect", 1, 100, 10,
-                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-                    @Override
-                    public void call(float value) {
-                        SPDSettings.put("custom_trinket_effect", value);
-                    }
-                });
-
-        y += spacing;
-
-        y = addItemCheckbox(content, "Auto-Identify All", "custom_auto_identify", false, leftCol, y, w,
-                new BoolCallback() {
-                    @Override
-                    public void call(boolean value) {
-                        SPDSettings.put("custom_auto_identify", value);
-                    }
-                });
-
-        y = addItemCheckbox(content, "Infinite Artifact Charges", "custom_artifact_infinite_charges", false, leftCol, y,
-                w, new BoolCallback() {
-                    @Override
-                    public void call(boolean value) {
-                        SPDSettings.put("custom_artifact_infinite_charges", value);
-                    }
-                });
-
-        y += spacing + 6;
-
-        // ===== WEAPONS SECTION =====
-        RenderedTextBlock weaponsLabel = PixelScene.renderTextBlock("Weapons", 9);
-        weaponsLabel.hardlight(Window.TITLE_COLOR);
-        weaponsLabel.setPos(leftCol, y);
-        content.add(weaponsLabel);
-        y += weaponsLabel.height() + 2;
-
-        y = addItemSlider(content, "Weapon Damage Multiplier", "custom_weapon_damage", 1, 100, 10,
-                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-                    @Override
-                    public void call(float value) {
-                        SPDSettings.put("custom_weapon_damage", value);
-                    }
-                });
-
-        y = addItemSlider(content, "Weapon Accuracy Multiplier", "custom_weapon_accuracy", 1, 50, 10,
-                0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
-                    @Override
-                    public void call(float value) {
-                        SPDSettings.put("custom_weapon_accuracy", value);
-                    }
-                });
-
-        y = addItemSlider(content, "Thrown Weapon Durability", "custom_weapon_durability", 1, 100, 10,
-                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-                    @Override
-                    public void call(float value) {
-                        SPDSettings.put("custom_weapon_durability", value);
-                    }
-                });
-
-        y = addItemSlider(content, "Attack Speed", "custom_weapon_speed", 1, 50, 10,
-                0.1f, 5.0f, leftCol, y, w, new FloatCallback() {
-                    @Override
-                    public void call(float value) {
-                        SPDSettings.put("custom_weapon_speed", value);
-                    }
-                });
-
-        y = addItemSlider(content, "Critical Hit Chance", "custom_crit_chance", 0, 100, 0,
-                0.0f, 100.0f, leftCol, y, w, new FloatCallback() {
-                    @Override
-                    public void call(float value) {
-                        SPDSettings.put("custom_crit_chance", (int) value);
-                    }
-                });
-
-        y = addItemSlider(content, "Wand Damage Multiplier", "custom_wand_damage", 1, 100, 10,
-                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-                    @Override
-                    public void call(float value) {
-                        SPDSettings.put("custom_wand_damage", value);
-                    }
-                });
-
-        y = addItemSlider(content, "Wand Charges Multiplier", "custom_wand_charges", 1, 100, 10,
-                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-                    @Override
-                    public void call(float value) {
-                        SPDSettings.put("custom_wand_charges", value);
-                    }
-                });
-
-        y = addItemSlider(content, "Wand Recharge Speed", "custom_wand_recharge", 1, 100, 10,
-                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-                    @Override
-                    public void call(float value) {
-                        SPDSettings.put("custom_wand_recharge", value);
-                    }
-                });
-
-        y += spacing;
-
-        y = addItemCheckbox(content, "Infinite Wand Charges", "custom_wand_infinite_charges", false, leftCol, y, w,
-                new BoolCallback() {
-                    @Override
-                    public void call(boolean value) {
-                        SPDSettings.put("custom_wand_infinite_charges", value);
-                    }
-                });
-
-        y += spacing + 6;
-
-        // ===== CONSUMABLES SECTION =====
-        RenderedTextBlock consumablesLabel = PixelScene.renderTextBlock("Consumables", 9);
-        consumablesLabel.hardlight(Window.TITLE_COLOR);
-        consumablesLabel.setPos(leftCol, y);
-        content.add(consumablesLabel);
-        y += consumablesLabel.height() + 2;
-
-        y = addItemSlider(content, "Potion Effect Multiplier", "custom_potion_effect", 1, 100, 10,
-                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-                    @Override
-                    public void call(float value) {
-                        SPDSettings.put("custom_potion_effect", value);
-                    }
-                });
-
-        y = addItemSlider(content, "Scroll Effect Multiplier", "custom_scroll_effect", 1, 100, 10,
-                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-                    @Override
-                    public void call(float value) {
-                        SPDSettings.put("custom_scroll_effect", value);
-                    }
-                });
-
-        y = addItemSlider(content, "Food Healing Multiplier", "custom_food_effect", 1, 100, 10,
-                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-                    @Override
-                    public void call(float value) {
-                        SPDSettings.put("custom_food_effect", value);
-                    }
-                });
-
-        y = addItemSlider(content, "Seed Effect Multiplier", "custom_seed_effect", 1, 100, 10,
-                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-                    @Override
-                    public void call(float value) {
-                        SPDSettings.put("custom_seed_effect", value);
-                    }
-                });
-
-        y = addItemSlider(content, "Gold Drop Multiplier", "custom_gold_drop", 1, 100, 10,
-                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-                    @Override
-                    public void call(float value) {
-                        SPDSettings.put("custom_gold_drop", value);
-                    }
-                });
-
-        y = addItemSlider(content, "Dewdrop Healing Multiplier", "custom_dewdrop_effect", 1, 100, 10,
-                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-                    @Override
-                    public void call(float value) {
-                        SPDSettings.put("custom_dewdrop_effect", value);
-                    }
-                });
-
-        y = addItemSlider(content, "Torch Duration Multiplier", "custom_torch_duration", 1, 100, 10,
-                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-                    @Override
-                    public void call(float value) {
-                        SPDSettings.put("custom_torch_duration", value);
-                    }
-                });
-
-        y = addItemSlider(content, "Honeypot Effect Multiplier", "custom_honeypot_effect", 1, 100, 10,
-                0.1f, 10.0f, leftCol, y, w, new FloatCallback() {
-                    @Override
-                    public void call(float value) {
-                        SPDSettings.put("custom_honeypot_effect", value);
-                    }
-                });
-
-        y += spacing;
-
-        y = addItemCheckbox(content, "Infinite Consumables", "custom_infinite_consumables", false, leftCol, y, w,
-                new BoolCallback() {
-                    @Override
-                    public void call(boolean value) {
-                        SPDSettings.put("custom_infinite_consumables", value);
-                    }
-                });
-
-        y = addItemCheckbox(content, "Auto-Identify Consumables", "custom_auto_identify_consumables", false, leftCol, y,
-                w, new BoolCallback() {
-                    @Override
-                    public void call(boolean value) {
-                        SPDSettings.put("custom_auto_identify_consumables", value);
-                    }
-                });
-
-        y = addItemCheckbox(content, "Infinite Keys", "custom_infinite_keys", false, leftCol, y, w, new BoolCallback() {
-            @Override
-            public void call(boolean value) {
-                SPDSettings.put("custom_infinite_keys", value);
-            }
-        });
-
-        y = addItemCheckbox(content, "Infinite Ankh", "custom_infinite_ankh", false, leftCol, y, w, new BoolCallback() {
-            @Override
-            public void call(boolean value) {
-                SPDSettings.put("custom_infinite_ankh", value);
-            }
-        });
-
-        y = addItemCheckbox(content, "Infinite Stones", "custom_infinite_stones", false, leftCol, y, w,
-                new BoolCallback() {
-                    @Override
-                    public void call(boolean value) {
-                        SPDSettings.put("custom_infinite_stones", value);
-                    }
-                });
-
-        y = addItemCheckbox(content, "Infinite Stylus", "custom_infinite_stylus", false, leftCol, y, w,
-                new BoolCallback() {
-                    @Override
-                    public void call(boolean value) {
-                        SPDSettings.put("custom_infinite_stylus", value);
-                    }
-                });
-
-        y += spacing + 6;
-
-        // Reset to Defaults button (WCAG 2.1 AAA: platform-aware sizing)
-        int resetButtonHeight = AccessibilityConstants.getButtonHeight();
-        int resetButtonTextSize = AccessibilityConstants.getButtonTextSize();
-        RedButton resetBtn = new RedButton("Reset to Defaults", resetButtonTextSize) {
-            @Override
-            protected void onClick() {
-                super.onClick();
-                // Gear defaults
-                SPDSettings.put("custom_upgrade_chance", 1.0f);
-                SPDSettings.put("custom_enchant_chance", 1.0f);
-                SPDSettings.put("custom_identify_chance", 0.0f);
-                SPDSettings.put("custom_armor_defense", 1.0f);
-                SPDSettings.put("custom_armor_evasion", 1.0f);
-                SPDSettings.put("custom_armor_str_req", 1.0f);
-                SPDSettings.put("custom_ring_effect", 1.0f);
-                SPDSettings.put("custom_artifact_charge", 1.0f);
-                SPDSettings.put("custom_trinket_effect", 1.0f);
-                SPDSettings.put("custom_auto_identify", false);
-                SPDSettings.put("custom_artifact_infinite_charges", false);
-                // Weapons defaults
-                SPDSettings.put("custom_weapon_damage", 1.0f);
-                SPDSettings.put("custom_weapon_accuracy", 1.0f);
-                SPDSettings.put("custom_weapon_durability", 1.0f);
-                SPDSettings.put("custom_weapon_speed", 1.0f);
-                SPDSettings.put("custom_crit_chance", 0);
-                SPDSettings.put("custom_wand_damage", 1.0f);
-                SPDSettings.put("custom_wand_charges", 1.0f);
-                SPDSettings.put("custom_wand_recharge", 1.0f);
-                SPDSettings.put("custom_wand_infinite_charges", false);
-                // Consumables defaults
-                SPDSettings.put("custom_potion_effect", 1.0f);
-                SPDSettings.put("custom_scroll_effect", 1.0f);
-                SPDSettings.put("custom_food_effect", 1.0f);
-                SPDSettings.put("custom_seed_effect", 1.0f);
-                SPDSettings.put("custom_gold_drop", 1.0f);
-                SPDSettings.put("custom_dewdrop_effect", 1.0f);
-                SPDSettings.put("custom_torch_duration", 1.0f);
-                SPDSettings.put("custom_honeypot_effect", 1.0f);
-                SPDSettings.put("custom_infinite_consumables", false);
-                SPDSettings.put("custom_auto_identify_consumables", false);
-                SPDSettings.put("custom_infinite_keys", false);
-                SPDSettings.put("custom_infinite_ankh", false);
-                SPDSettings.put("custom_infinite_stones", false);
-                SPDSettings.put("custom_infinite_stylus", false);
-
-                refreshAllUIValues();
-            }
-        };
-        resetBtn.setRect(leftCol, y, w - leftCol - 20, resetButtonHeight);
-        content.add(resetBtn);
-
-        return y + 24;
-    }
-
-    private void refreshAllUIValues() {
-        for (Map.Entry<CheckBox, String> entry : checkboxKeys.entrySet()) {
-            entry.getKey().checked(SPDSettings.getBoolean(entry.getValue(), false));
-        }
-        for (Map.Entry<OptionSlider, String> entry : sliderKeys.entrySet()) {
-            OptionSlider slider = entry.getKey();
-            String key = entry.getValue();
-            float value = SPDSettings.getFloat(key, 0);
-            if (key.equals("custom_crit_chance")) {
-                slider.setSelectedValue((int) value);
-            } else {
-                slider.setSelectedValue(Math.round(value * 10f));
-            }
-        }
-    }
-
-    private int addItemSlider(Component parent, String label, String settingKey,
-            int min, int max, int defaultValue, float minVal, float maxVal, int x, int y, int w,
-            final FloatCallback callback) {
-
-        RenderedTextBlock labelText = PixelScene.renderTextBlock(label, 8);
-        labelText.setPos(x, y);
-        parent.add(labelText);
-
-        float savedValue = SPDSettings.getFloat(settingKey, defaultValue / 10f);
-        int savedIntValue = Math.round(savedValue * 10f);
-        if (savedIntValue < min)
-            savedIntValue = min;
-        if (savedIntValue > max)
-            savedIntValue = max;
-
-        OptionSlider slider = new OptionSlider(label, String.format("%.1f", minVal) + "x",
-                String.format("%.1f", maxVal) + "x", min, max) {
-            @Override
-            protected void onChange() {
-                float value = getSelectedValue() / 10f;
-                callback.call(value);
-            }
-        };
-        slider.setSelectedValue(savedIntValue);
-        int itemsSliderHeight = AccessibilityConstants.getSliderHeight();
-        slider.setRect(x + 100, y - 2, w - x - 120, itemsSliderHeight);
-        parent.add(slider);
-        sliderKeys.put(slider, settingKey);
-
-        return (int) (Math.max(labelText.bottom(), slider.bottom()) + 6);
-    }
-
-    private int addItemCheckbox(Component parent, String label, String settingKey,
-            boolean defaultValue, int x, int y, int w, final BoolCallback callback) {
-
-        boolean checked = SPDSettings.getBoolean(settingKey, defaultValue);
-        CheckBox checkbox = new CheckBox(label) {
-            @Override
-            protected void onClick() {
-                super.onClick();
-                callback.call(checked());
-            }
-        };
-        checkbox.checked(checked);
-        int itemsCheckboxHeight = AccessibilityConstants.getCheckBoxHeight();
-        checkbox.setRect(x, y, w - x - 20, itemsCheckboxHeight);
-        parent.add(checkbox);
-        checkboxKeys.put(checkbox, settingKey);
-        return (int) (checkbox.bottom() + 6);
-    }
+
+import java.util.Locale;
+
+/**
+ * Tabbed Items customization window built on WndCustomizationBase.
+ * Every control maps cleanly to a canonical CustomizationKeys constant
+ * with live gameplay hooks, per-run snapshots, and SettingMetadata tooltips.
+ */
+public class WndItems extends WndCustomizationBase {
+
+	public WndItems() {
+		super("ITEMS", Icons.BACKPACK);
+
+		addTab("Gear", this::buildGearTab);
+		addTab("Weapons", this::buildWeaponsTab);
+		addTab("Consum.", this::buildConsumablesTab);
+		addTab("Loot+", this::buildLootAndStartingTab);
+
+		initUI();
+	}
+
+	@Override
+	protected String getCategoryId() {
+		return CustomizationKeys.CAT_ITEMS;
+	}
+
+	@Override
+	protected int getPreferredMaxWidth() {
+		return 340;
+	}
+
+	@Override
+	protected int getPreferredMaxHeight() {
+		return 260;
+	}
+
+	@Override
+	protected void onResetDefaults() {
+		Customizations.resetCategory(CustomizationKeys.CAT_ITEMS);
+		refreshAll();
+	}
+
+	private float buildGearTab(Component content, float width) {
+		float y = 4f;
+
+		y = addSectionHeader(content, y, Icons.ENTER, "UPGRADES, ENCHANTS & ID");
+		y = addMultiplierSliderRow(content, y, "Upgrade Rate", CustomizationKeys.UPGRADE_CHANCE,
+				0.1f, 10.0f, CustomizationDefaults.getFloatDefault(CustomizationKeys.UPGRADE_CHANCE), null);
+		y = addMultiplierSliderRow(content, y, "Enchant / Glyph Rate", CustomizationKeys.ENCHANT_CHANCE,
+				0.0f, 10.0f, CustomizationDefaults.getFloatDefault(CustomizationKeys.ENCHANT_CHANCE), null);
+		y = addFloatSliderRow(content, y, "Auto-ID Chance", CustomizationKeys.IDENTIFY_CHANCE,
+				0.0f, 1.0f, 0.05f, CustomizationDefaults.getFloatDefault(CustomizationKeys.IDENTIFY_CHANCE),
+				"0%", "100%",
+				v -> Math.round(v * 100f) + "%",
+				null, null);
+		y = addToggleRow(content, y, "Auto-Identify All", CustomizationKeys.AUTO_IDENTIFY,
+				CustomizationDefaults.getBoolDefault(CustomizationKeys.AUTO_IDENTIFY), null, null);
+		y = addToggleRow(content, y, "Never Lose Enchant / Glyph", CustomizationKeys.NEVER_LOSE_ENCHANT,
+				CustomizationDefaults.getBoolDefault(CustomizationKeys.NEVER_LOSE_ENCHANT), null, null);
+		y = addToggleRow(content, y, "Curse-Free Loot", CustomizationKeys.CURSE_FREE_LOOT,
+				CustomizationDefaults.getBoolDefault(CustomizationKeys.CURSE_FREE_LOOT), null, null);
+
+		y = addSectionHeader(content, y + 4f, Icons.SCROLL_COLOR, "ARMOR, RINGS & ARTIFACTS");
+		y = addMultiplierSliderRow(content, y, "Armor Defense (DR)", CustomizationKeys.ARMOR_DEFENSE,
+				0.1f, 10.0f, CustomizationDefaults.getFloatDefault(CustomizationKeys.ARMOR_DEFENSE), null);
+		y = addMultiplierSliderRow(content, y, "Armor Evasion", CustomizationKeys.ARMOR_EVASION,
+				0.1f, 5.0f, CustomizationDefaults.getFloatDefault(CustomizationKeys.ARMOR_EVASION), null);
+		y = addMultiplierSliderRow(content, y, "Armor STR Req.", CustomizationKeys.ARMOR_STR_REQ,
+				0.1f, 3.0f, CustomizationDefaults.getFloatDefault(CustomizationKeys.ARMOR_STR_REQ), null);
+		y = addMultiplierSliderRow(content, y, "Ring Effect", CustomizationKeys.RING_EFFECT,
+				0.1f, 10.0f, CustomizationDefaults.getFloatDefault(CustomizationKeys.RING_EFFECT), null);
+		y = addMultiplierSliderRow(content, y, "Artifact Charge Rate", CustomizationKeys.ARTIFACT_CHARGE,
+				0.1f, 10.0f, CustomizationDefaults.getFloatDefault(CustomizationKeys.ARTIFACT_CHARGE), null);
+		y = addMultiplierSliderRow(content, y, "Trinket Effect", CustomizationKeys.TRINKET_EFFECT,
+				0.1f, 10.0f, CustomizationDefaults.getFloatDefault(CustomizationKeys.TRINKET_EFFECT), null);
+		y = addToggleRow(content, y, "Infinite Artifact Charges", CustomizationKeys.ARTIFACT_INFINITE_CHARGES,
+				CustomizationDefaults.getBoolDefault(CustomizationKeys.ARTIFACT_INFINITE_CHARGES), null, null);
+
+		return y + 6f;
+	}
+
+	private float buildWeaponsTab(Component content, float width) {
+		float y = 4f;
+
+		y = addSectionHeader(content, y, Icons.TARGET, "WEAPONS");
+		y = addMultiplierSliderRow(content, y, "Weapon Damage", CustomizationKeys.WEAPON_DAMAGE,
+				0.1f, 10.0f, CustomizationDefaults.getFloatDefault(CustomizationKeys.WEAPON_DAMAGE), null);
+		y = addMultiplierSliderRow(content, y, "Weapon Accuracy", CustomizationKeys.WEAPON_ACCURACY,
+				0.1f, 5.0f, CustomizationDefaults.getFloatDefault(CustomizationKeys.WEAPON_ACCURACY), null);
+		y = addMultiplierSliderRow(content, y, "Thrown Durability", CustomizationKeys.WEAPON_DURABILITY,
+				0.1f, 10.0f, CustomizationDefaults.getFloatDefault(CustomizationKeys.WEAPON_DURABILITY), null);
+		y = addMultiplierSliderRow(content, y, "Attack Speed", CustomizationKeys.WEAPON_SPEED,
+				0.1f, 5.0f, CustomizationDefaults.getFloatDefault(CustomizationKeys.WEAPON_SPEED), null);
+		y = addIntSliderRow(content, y, "Bonus Crit Chance", CustomizationKeys.CRIT_CHANCE,
+				0, 100, 5, CustomizationDefaults.getIntDefault(CustomizationKeys.CRIT_CHANCE),
+				"0%", "100%",
+				v -> v + "%",
+				null, null);
+
+		y = addSectionHeader(content, y + 4f, Icons.WAND_HOLSTER, "WANDS");
+		y = addMultiplierSliderRow(content, y, "Wand Damage", CustomizationKeys.WAND_DAMAGE,
+				0.1f, 10.0f, CustomizationDefaults.getFloatDefault(CustomizationKeys.WAND_DAMAGE), null);
+		y = addMultiplierSliderRow(content, y, "Wand Max Charges", CustomizationKeys.WAND_CHARGES,
+				0.1f, 10.0f, CustomizationDefaults.getFloatDefault(CustomizationKeys.WAND_CHARGES), null);
+		y = addMultiplierSliderRow(content, y, "Wand Recharge Speed", CustomizationKeys.WAND_RECHARGE,
+				0.1f, 10.0f, CustomizationDefaults.getFloatDefault(CustomizationKeys.WAND_RECHARGE), null);
+		y = addToggleRow(content, y, "Infinite Wand Charges", CustomizationKeys.WAND_INFINITE_CHARGES,
+				CustomizationDefaults.getBoolDefault(CustomizationKeys.WAND_INFINITE_CHARGES), null, null);
+
+		return y + 6f;
+	}
+
+	private float buildConsumablesTab(Component content, float width) {
+		float y = 4f;
+
+		y = addSectionHeader(content, y, Icons.POTION_BANDOLIER, "POTION, SCROLL & UTILITY EFFECTS");
+		y = addMultiplierSliderRow(content, y, "Potion Effect", CustomizationKeys.POTION_EFFECT,
+				0.1f, 10.0f, CustomizationDefaults.getFloatDefault(CustomizationKeys.POTION_EFFECT), null);
+		y = addMultiplierSliderRow(content, y, "Scroll Effect", CustomizationKeys.SCROLL_EFFECT,
+				0.1f, 10.0f, CustomizationDefaults.getFloatDefault(CustomizationKeys.SCROLL_EFFECT), null);
+		y = addMultiplierSliderRow(content, y, "Food Effect", CustomizationKeys.FOOD_EFFECT,
+				0.1f, 10.0f, CustomizationDefaults.getFloatDefault(CustomizationKeys.FOOD_EFFECT), null);
+		y = addMultiplierSliderRow(content, y, "Seed / Plant Effect", CustomizationKeys.SEED_EFFECT,
+				0.1f, 10.0f, CustomizationDefaults.getFloatDefault(CustomizationKeys.SEED_EFFECT), null);
+		y = addMultiplierSliderRow(content, y, "Dewdrop Healing", CustomizationKeys.DEWDROP_EFFECT,
+				0.1f, 10.0f, CustomizationDefaults.getFloatDefault(CustomizationKeys.DEWDROP_EFFECT), null);
+		y = addMultiplierSliderRow(content, y, "Torch Duration", CustomizationKeys.TORCH_DURATION,
+				0.1f, 10.0f, CustomizationDefaults.getFloatDefault(CustomizationKeys.TORCH_DURATION), null);
+		y = addMultiplierSliderRow(content, y, "Honeypot Bee Power", CustomizationKeys.HONEYPOT_EFFECT,
+				0.1f, 10.0f, CustomizationDefaults.getFloatDefault(CustomizationKeys.HONEYPOT_EFFECT), null);
+
+		y = addSectionHeader(content, y + 4f, Icons.CHECKED, "INFINITE & AUTO-ID TOGGLES");
+		y = addToggleRow(content, y, "Infinite Consumables", CustomizationKeys.INFINITE_CONSUMABLES,
+				CustomizationDefaults.getBoolDefault(CustomizationKeys.INFINITE_CONSUMABLES), null, null);
+		y = addToggleRow(content, y, "Auto-ID Consumables", CustomizationKeys.AUTO_IDENTIFY_CONSUMABLES,
+				CustomizationDefaults.getBoolDefault(CustomizationKeys.AUTO_IDENTIFY_CONSUMABLES), null, null);
+		y = addToggleRow(content, y, "Infinite Keys", CustomizationKeys.INFINITE_KEYS,
+				CustomizationDefaults.getBoolDefault(CustomizationKeys.INFINITE_KEYS), null, null);
+		y = addToggleRow(content, y, "Infinite Ankhs", CustomizationKeys.INFINITE_ANKH,
+				CustomizationDefaults.getBoolDefault(CustomizationKeys.INFINITE_ANKH), null, null);
+		y = addToggleRow(content, y, "Infinite Runestones", CustomizationKeys.INFINITE_STONES,
+				CustomizationDefaults.getBoolDefault(CustomizationKeys.INFINITE_STONES), null, null);
+		y = addToggleRow(content, y, "Infinite Styli", CustomizationKeys.INFINITE_STYLUS,
+				CustomizationDefaults.getBoolDefault(CustomizationKeys.INFINITE_STYLUS), null, null);
+
+		return y + 6f;
+	}
+
+	private float buildLootAndStartingTab(Component content, float width) {
+		float y = 4f;
+
+		y = addSectionHeader(content, y, Icons.GOLD, "ECONOMY & LOOT SCALING");
+		y = addMultiplierSliderRow(content, y, "Gold Drop Amount", CustomizationKeys.GOLD_DROP,
+				0.1f, 10.0f, CustomizationDefaults.getFloatDefault(CustomizationKeys.GOLD_DROP), null);
+		y = addFloatSliderRow(content, y, "Shop Prices", CustomizationKeys.SHOP_PRICE_MULTIPLIER,
+				0.1f, 5.0f, 0.1f, CustomizationDefaults.getFloatDefault(CustomizationKeys.SHOP_PRICE_MULTIPLIER),
+				"0.1x", "5.0x",
+				v -> String.format(Locale.US, "%.1fx", v),
+				null, null);
+		y = addFloatSliderRow(content, y, "Floor Item Drop Rate", CustomizationKeys.ITEM_DROP_RATE,
+				0.1f, 5.0f, 0.1f, CustomizationDefaults.getFloatDefault(CustomizationKeys.ITEM_DROP_RATE),
+				"0.1x", "5.0x",
+				v -> String.format(Locale.US, "%.1fx", v),
+				null, null);
+		y = addIntSliderRow(content, y, "Bonus Gear Upgrade Lvl", CustomizationKeys.BONUS_ITEM_UPGRADE_LEVEL,
+				0, 5, 1, CustomizationDefaults.getIntDefault(CustomizationKeys.BONUS_ITEM_UPGRADE_LEVEL),
+				"+0", "+5",
+				v -> "+" + v,
+				null, null);
+
+		y = addSectionHeader(content, y + 4f, Icons.BACKPACK, "STARTING LOADOUT");
+		y = addIntSliderRow(content, y, "Bonus Upgrade Scrolls", CustomizationKeys.START_BONUS_UPGRADES,
+				0, 10, 1, CustomizationDefaults.getIntDefault(CustomizationKeys.START_BONUS_UPGRADES),
+				"0", "10",
+				v -> v == 0 ? "None" : "+" + v,
+				null, null);
+		y = addIntSliderRow(content, y, "Bonus Healing Potions", CustomizationKeys.START_BONUS_HEALING,
+				0, 10, 1, CustomizationDefaults.getIntDefault(CustomizationKeys.START_BONUS_HEALING),
+				"0", "10",
+				v -> v == 0 ? "None" : "+" + v,
+				null, null);
+		y = addToggleRow(content, y, "Start With All Bags", CustomizationKeys.START_ALL_BAGS,
+				CustomizationDefaults.getBoolDefault(CustomizationKeys.START_ALL_BAGS), null, null);
+
+		y = addInfoBanner(content, y + 4f,
+				"v4.0.4 Note: Infinite Keys & Artifact Charge support the Skeleton Key artifact and Worn Keys. Trinket Effect scales Cracked Spyglass loot bonuses.",
+				0xAACCFF);
+
+		return y + 6f;
+	}
 }

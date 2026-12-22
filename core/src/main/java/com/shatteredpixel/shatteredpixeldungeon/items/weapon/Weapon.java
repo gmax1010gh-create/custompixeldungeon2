@@ -300,6 +300,11 @@ abstract public class Weapon extends KindOfWeapon {
 			ACC /= 5;
 		}
 
+		if (owner instanceof Hero) {
+			ACC *= com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.WEAPON_ACCURACY, 0.1f, 5.0f);
+		}
+
 		return encumbrance > 0 ? (float)(ACC / Math.pow( 1.5, encumbrance )) : ACC;
 	}
 	
@@ -325,6 +330,11 @@ abstract public class Weapon extends KindOfWeapon {
 
 		if (owner.buff(Scimitar.SwordDance.class) != null){
 			multi += 0.6f;
+		}
+
+		if (owner instanceof Hero) {
+			multi *= com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.WEAPON_SPEED, 0.1f, 5.0f);
 		}
 
 		return multi;
@@ -381,9 +391,11 @@ abstract public class Weapon extends KindOfWeapon {
 				enchant(Enchantment.random());
 			}
 		} else if (enchantment != null) {
+			boolean neverLose = com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.NEVER_LOSE_ENCHANT);
 			//chance to lose harden buff is 10/20/40/80/100% when upgrading from +6/7/8/9/10
 			if (enchantHardened){
-				if (level() >= 6 && Random.Float(10) < Math.pow(2, level()-6)){
+				if (!neverLose && level() >= 6 && Random.Float(10) < Math.pow(2, level()-6)){
 					enchantHardened = false;
 				}
 
@@ -392,7 +404,7 @@ abstract public class Weapon extends KindOfWeapon {
 				if (Random.Int(3) == 0) enchant(null);
 
 			//otherwise chance to lose enchant is 10/20/40/80/100% when upgrading from +4/5/6/7/8
-			} else if (level() >= 4 && Random.Float(10) < Math.pow(2, level()-4)){
+			} else if (!neverLose && level() >= 4 && Random.Float(10) < Math.pow(2, level()-4)){
 				enchant(null);
 			}
 
@@ -423,13 +435,17 @@ abstract public class Weapon extends KindOfWeapon {
 		//+0: 75% (3/4)
 		//+1: 20% (4/20)
 		//+2: 5%  (1/20)
+		float upgMult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.UPGRADE_CHANCE, 0.1f, 10.0f);
 		int n = 0;
-		if (Random.Int(4) == 0) {
+		if (Random.Float() < Math.min(1f, 0.25f * upgMult)) {
 			n++;
-			if (Random.Int(5) == 0) {
+			if (Random.Float() < Math.min(1f, 0.20f * upgMult)) {
 				n++;
 			}
 		}
+		n += com.shatteredpixel.shatteredpixeldungeon.Customizations.getInt(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.BONUS_ITEM_UPGRADE_LEVEL, 0, 5);
 		level(n);
 
 		//we use a separate RNG here so that variance due to things like parchment scrap
@@ -438,11 +454,15 @@ abstract public class Weapon extends KindOfWeapon {
 
 			//30% chance to be cursed
 			//10% chance to be enchanted
+			boolean curseFree = com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.CURSE_FREE_LOOT);
+			float enchMult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ENCHANT_CHANCE, 0.0f, 10.0f);
 			float effectRoll = Random.Float();
-			if (effectRoll < 0.3f * ParchmentScrap.curseChanceMultiplier()) {
+			if (!curseFree && effectRoll < 0.3f * ParchmentScrap.curseChanceMultiplier()) {
 				enchant(Enchantment.randomCurse());
 				cursed = true;
-			} else if (effectRoll >= 1f - (0.1f * ParchmentScrap.enchantChanceMultiplier())){
+			} else if (effectRoll >= 1f - Math.min(1f, 0.1f * ParchmentScrap.enchantChanceMultiplier() * enchMult)){
 				enchant();
 			}
 
@@ -573,6 +593,11 @@ abstract public class Weapon extends KindOfWeapon {
 			if (attacker.buff(Talent.StrikingWaveTracker.class) != null
 					&& ((Hero)attacker).pointsInTalent(Talent.STRIKING_WAVE) == 4){
 				multi += 0.2f;
+			}
+
+			if (attacker instanceof Hero) {
+				multi *= com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+						com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ENCHANT_CHANCE, 0.0f, 10.0f);
 			}
 
 			return multi;

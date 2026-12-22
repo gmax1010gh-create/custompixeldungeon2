@@ -767,10 +767,22 @@ public class Toolbar extends Component {
 			icon.frame( x, y, width, height);
 		}
 		
-		// Apply theme colors to tool buttons
+		private float lastHudOpacity = -1f;
+
+		// Apply theme colors and HUD opacity to tool buttons
 		private void applyThemeColors(){
 			ThemeConfig theme = ThemeManager.getTheme();
-			base.hardlight(theme.toolbarSlotBg);
+			base.resetColor();
+			if (!theme.isDefault()) {
+				base.hardlight(theme.toolbarSlotBg);
+			}
+			applyHudOpacity();
+		}
+
+		private void applyHudOpacity() {
+			float opacity = com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.getHUDOpacity();
+			lastHudOpacity = opacity;
+			base.alpha(opacity);
 		}
 
 		@Override
@@ -779,7 +791,7 @@ public class Toolbar extends Component {
 
 			base = new Image( Assets.Interfaces.TOOLBAR );
 			add( base );
-			// Apply toolbar button colors from current theme
+			lastThemeId = ThemeManager.getTheme().themeId;
 			applyThemeColors();
 		}
 		
@@ -797,7 +809,8 @@ public class Toolbar extends Component {
 		}
 
 		public void alpha( float value ){
-			base.alpha(value);
+			float hudOpacity = com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.getHUDOpacity();
+			base.alpha(value * hudOpacity);
 			if (icon != null) icon.alpha(value);
 		}
 
@@ -805,12 +818,14 @@ public class Toolbar extends Component {
 		public void update() {
 			super.update();
 
-			// Detect theme changes
+			// Detect theme or HUD opacity changes
 			String themeId = ThemeManager.getTheme().themeId;
-			if (lastThemeId == null) lastThemeId = themeId;
-			if (!themeId.equals(lastThemeId)){
+			float hudOpacity = com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.getHUDOpacity();
+			if (lastThemeId == null || !themeId.equals(lastThemeId)){
 				lastThemeId = themeId;
 				applyThemeColors();
+			} else if (Math.abs(hudOpacity - lastHudOpacity) > 0.005f) {
+				applyHudOpacity();
 			}
 		}
 
@@ -822,8 +837,6 @@ public class Toolbar extends Component {
 		@Override
 		protected void onPointerUp() {
 			if (active) {
-				base.resetColor();
-				// Re-apply theme button color after releasing
 				applyThemeColors();
 			} else {
 				base.tint( BGCOLOR, 0.7f );

@@ -34,78 +34,70 @@ public class DiwaliTheme extends ThemeConfig {
             .description("Light Over Darkness (Auto-applied Oct 15 - Nov 15)")
             .holidayTheme(true)
 
-            // Rich orange and gold windows for festival of lights atmosphere
-            .windowBg(0xE6FF8800)              // Warm orange background
-            .windowBorder(0xFFFFCC00)          // Bright gold border
-            .windowShadow(0x88664400)          // Deep orange shadow
-            .windowTitleBg(0xFFFF9900)         // Saffron orange title bar
-            .windowTitleText(0xFFFFEEDD)       // Light gold text
+            // Warm saffron amber & gold chrome tints (calibrated for hardlight)
+            .windowBg(0xFFCC9250)
+            .windowBorder(0xFFFFDD44)
+            .windowShadow(0x88553300)
+            .windowTitleBg(0xFFDD9A44)
+            .windowTitleText(0xFFFFF0BB)
 
-            // Warm orange and gold buttons for festive feel
-            .buttonBg(0xFFFF8800)              // Bright orange buttons
-            .buttonBgPressed(0xFFFFAA00)
-            .buttonBgDisabled(0xFF884400)
-            .buttonText(0xFFFFEEDD)
-            .buttonTextDisabled(0xFFFFDD99)
-            .buttonBorder(0xFFFFCC00)
-            .styledButtonBg(0xFFFF8800)
-            .styledButtonIcon(0xFFFFEEDD)
+            .buttonBg(0xFFD89A4E)
+            .buttonBgPressed(0xFFF0B262)
+            .buttonBgDisabled(0xFF886030)
+            .buttonText(0xFFFFF0CC)
+            .buttonTextDisabled(0xFFCCAA77)
+            .buttonBorder(0xFFFFDD44)
+            .styledButtonBg(0xFFD89A4E)
+            .styledButtonIcon(0xFFFFF0BB)
 
-            // Orange and gold HUD for radiant light effect
-            .hudHealthBar(0xFFFFAA00)          // Orange for life/lamp light
+            .hudHealthBar(0xFFFF9933)
             .hudHealthBarBg(0xFF663300)
-            .hudExpBar(0xFFFFCC00)             // Gold for advancement
+            .hudExpBar(0xFFFFDD44)
             .hudExpBarBg(0xFF885500)
-            .hudShieldBar(0xFFFFEEDD)          // Light gold for divine protection
-            .hudLevelText(0xFFFFCC00)
-            .hudDepthText(0xFFFFCC00)
-            .toolbarBg(0xE6FF8800)
-            .toolbarSlotBg(0xFFFF8800)
-            .toolbarSlotBorder(0xFFFFCC00)
-            .toolbarDangerMode(0xFFFFAA00)
-            .inventoryBg(0xE6FF8800)
-            .inventorySlotBg(0xFFFF8800)
-            .inventorySlotBorder(0xFFFFCC00)
-            .inventoryGoldText(0xFFFFCC00)
+            .hudShieldBar(0xFFFFF0CC)
+            .hudLevelText(0xFFFFEE66)
+            .hudDepthText(0xFFFFEE66)
+            .toolbarBg(0xFFCC9250)
+            .toolbarSlotBg(0xFFD89A4E)
+            .toolbarSlotBorder(0xFFFFDD44)
+            .toolbarDangerMode(0xFFFF6622)
+            .inventoryBg(0xFFCC9250)
+            .inventorySlotBg(0x99996830)
+            .inventorySlotBorder(0xFFFFDD44)
+            .inventoryGoldText(0xFFFFEE44)
 
-            // Warm orange-gold fog for lamp light atmosphere
-            .fogOfWarColor(0x88FF8800)
-            .fogOfWarAlpha(0.3f)
-            .shadowColor(0x88664400)
-            .levelBgTint(0xFFFFEECC)           // Warm candlelight-tinted background
-            .levelBgBrightness(1.15f)          // Bright, illuminated feel
+            .fogOfWarColor(0x99241406)
+            .fogOfWarAlpha(0.56f)
+            .shadowColor(0x88553300)
+            .levelBgTint(0xFFFFEECC)
+            .levelBgBrightness(1.08f)
 
-            // Gold and orange text for festive atmosphere
             .textPrimary(0xFFFFFFFF)
             .textSecondary(0xFFFFEEDD)
-            .textPositive(0xFFFFCC00)
-            .textNegative(0xFFFF6600)
-            .textWarning(0xFFFFCC00)
-            .textHighlight(0xFFFFEEDD)
-            .textTitle(0xFFFFCC00)
+            .textPositive(0xFFFFDD44)
+            .textNegative(0xFFFF6633)
+            .textWarning(0xFFFFDD44)
+            .textHighlight(0xFFFFF0BB)
+            .textTitle(0xFFFFDD44)
 
-            // Orange and gold tabs
-            .tabBg(0xFFFF8800)
-            .tabBgSelected(0xFFFFAA00)
-            .tabBorder(0xFFFFCC00)
+            .tabBg(0xFFC48844)
+            .tabBgSelected(0xFFE4A85C)
+            .tabBorder(0xFFFFDD44)
             .tabIcon(0xFFFFEEDD)
-            .tabIconSelected(0xFFFFCC00)
+            .tabIconSelected(0xFFFFEE55)
 
-            // Gold sliders with orange track
-            .sliderBg(0xFF884400)
-            .sliderFg(0xFFFFCC00)
-            .sliderKnob(0xFFFFEEDD)
-            .checkboxBg(0xFFFF8800)
-            .checkboxChecked(0xFFFFCC00)
+            .sliderBg(0xFF5C3612)
+            .sliderFg(0xFFFFDD44)
+            .sliderKnob(0xFFFFF0BB)
+            .checkboxBg(0xFFD89A4E)
+            .checkboxChecked(0xFFFFEE55)
 
-            // Orange and gold quick bags
-            .quickBagBg(0xE6FF8800)
-            .quickBagSlotBg(0xFFFF8800)
-            .quickBagSlotBorder(0xFFFFCC00)
+            .quickBagBg(0xFFCC9250)
+            .quickBagSlotBg(0x99996830)
+            .quickBagSlotBorder(0xFFFFDD44)
 
-            // Bright particle effects for festival lights
-            .enableSnowfall(false)  // Diwali doesn't typically have snow
-            .particleMultiplier(2.0f)  // Enhanced particles for diyas (lamps) effect
+            .enableSnowfall(false)
+            .particleMultiplier(1.6f)
         );
     }
 }

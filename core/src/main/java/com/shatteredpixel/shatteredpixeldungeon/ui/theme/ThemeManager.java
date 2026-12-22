@@ -24,7 +24,7 @@ package com.shatteredpixel.shatteredpixeldungeon.ui.theme;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.ui.theme.themes.*;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.Calendar;
 
@@ -33,32 +33,21 @@ import java.util.Calendar;
  *
  * DESIGN PHILOSOPHY (Creative Director Approved):
  * - Global themes only (culturally inclusive holidays)
- * - Full 51-color palettes required (architectural requirement)
+ * - Full color palettes with balanced tints for multiplicative NinePatch chrome
  * - Optional auto-application (never forced on players)
  * - Always offer default theme as neutral option
  *
- * Theme Selection Criteria:
- * ✓ APPROVED: Christmas, Halloween, Easter, Lunar New Year, Diwali, etc. (global)
- * ✗ REJECTED: Thanksgiving, St. Patrick's Day, Canada Day (regional only)
- * ✗ REJECTED: 3-color themes (insufficient palette for 51-color architecture)
- * ✗ REJECTED: Forced auto-application (respects player choice with opt-in)
- *
  * Responsibilities:
- * - Register all available themes (with full color palettes)
+ * - Register all available themes in deterministic Core-then-Seasonal order
  * - Resolve which theme should be active (manual > auto-detect > default)
  * - Provide theme access to UI components
  * - Handle theme persistence across game sessions
- *
- * Usage Pattern:
- * ThemeManager.init(); // Call once at startup
- * ThemeConfig theme = ThemeManager.getTheme(); // Get current theme
- * int color = theme.windowBg; // Access colors (all 51 defined)
- * ThemeManager.setTheme("christmas"); // Change theme manually
  */
 public class ThemeManager {
 
-    // ===== THEME REGISTRY =====
-    private static HashMap<String, ThemeConfig> themes = new HashMap<>();
+    // ===== THEME REGISTRY (LinkedHashMap preserves Core -> Seasonal order) =====
+    private static LinkedHashMap<String, ThemeConfig> themes = new LinkedHashMap<>();
+    private static ArrayList<ThemeConfig> coreThemes = new ArrayList<>();
     private static ArrayList<ThemeConfig> holidayThemes = new ArrayList<>();
 
     // ===== CURRENT THEME STATE =====
@@ -73,49 +62,28 @@ public class ThemeManager {
 
     /**
      * Initialize the theme system - must be called before any theme access
-     * Call this from SPDSettings.init() or early in game startup
-     *
-     * THEME SELECTION (Creative Director Approved - FIX I):
-     * ✓ Core themes: Default, Dark, High Contrast, Retro (always available)
-     * ✓ Global holidays: Christmas, Halloween, Easter, Lunar New Year, Diwali, Winter
-     * ✓ Cultural: Valentine's Day (observed globally)
-     * ✗ REMOVED: St. Patrick's Day (Irish/Western only)
-     * ✗ REMOVED: Thanksgiving (North America only - harvest themes culturally specific)
-     * ✗ REMOVED: Spring Break (not a holiday, not meaningful for serious game)
-     * ✗ REMOVED: 4th July/Canada Day (regional national holidays only)
-     * ✗ REMOVED: Remembrance Day (somber memorial, inappropriate for celebration)
-     *
-     * ARCHITECTURAL REQUIREMENT:
-     * - All themes must define 51 colors (windowBg, buttons, HUD, inventory, etc.)
-     * - 3-color proposals were REJECTED (insufficient for proper UI theming)
-     * - Each theme is a complete visual experience, not a quick holiday skin
      */
     public static void init() {
-        // ===== CORE THEMES (always available) =====
+        themes.clear();
+        coreThemes.clear();
+        holidayThemes.clear();
+
+        // ===== CORE THEMES (always available, ordered first) =====
         registerTheme(new DefaultTheme());
         registerTheme(new DarkTheme());
         registerTheme(new HighContrastTheme());
         registerTheme(new RetroTheme());
 
-        // ===== GLOBAL HOLIDAY THEMES (with full color palettes) =====
-        // These are universally recognized or celebrated across cultures
-        registerTheme(new ChristmasTheme());      // Christian holiday, widely celebrated secular
-        registerTheme(new ChristmasAccessibleTheme()); // Colorblind-friendly variant (blue/gold)
-        registerTheme(new EasterSaturatedTheme()); // Easter with saturated colors for accessibility
-        registerTheme(new HalloweenTheme());      // Secular/cultural celebration
-        registerTheme(new NewYearTheme());        // Universal (January 1)
-        registerTheme(new LunarNewYearTheme());   // East Asian (globally observed)
-        registerTheme(new DiwaliTheme());         // Hindu festival (global awareness)
-        registerTheme(new WinterTheme());         // Seasonal (applicable worldwide)
-        registerTheme(new ValentineTheme());      // Love theme (observed globally)
-
-        // ===== REJECTED THEMES (Creative Director Decision) =====
-        // St. Patrick's Day - Irish national holiday, North America cultural appropriation
-        // Thanksgiving - North America only, harvest festivals culturally specific to regions
-        // Spring Break - Not a holiday, not meaningful for serious roguelike game
-        // 4th July / Canada Day - National holidays (regional, not global)
-        // Remembrance Day - Somber memorial, inappropriate for celebration theme
-        // 3-color themes - Insufficient palette (need 51 colors for proper theming)
+        // ===== GLOBAL HOLIDAY / SEASONAL THEMES =====
+        registerTheme(new ChristmasTheme());
+        registerTheme(new ChristmasAccessibleTheme());
+        registerTheme(new EasterSaturatedTheme());
+        registerTheme(new HalloweenTheme());
+        registerTheme(new NewYearTheme());
+        registerTheme(new LunarNewYearTheme());
+        registerTheme(new DiwaliTheme());
+        registerTheme(new WinterTheme());
+        registerTheme(new ValentineTheme());
 
         // Load user preferences
         loadFromSettings();
@@ -131,31 +99,30 @@ public class ThemeManager {
         themes.put(theme.themeId, theme);
         if (theme.isHolidayTheme) {
             holidayThemes.add(theme);
+        } else {
+            coreThemes.add(theme);
         }
     }
 
     // ===== THEME RESOLUTION =====
 
     /**
-     * Determine which theme should be active right now
-     *
-     * THEME RESOLUTION PRIORITY (FIX I - Creative Director Approved):
-     * 1. Manual override (if user explicitly selected a theme)
-     * 2. Auto-detected holiday theme (ONLY if user opted-in to auto-application)
-     * 3. Default theme (neutral, always available fallback)
-     *
-     * KEY PRINCIPLE: Auto-application is OPT-IN, never forced on players.
-     * Players who don't enable auto-themes always see their chosen theme or default.
-     * This respects player choice and maintains the "serious roguelike" tone.
+     * Determine which theme should be active right now:
+     * 1. Non-custom mode -> always Default (without erasing saved manualOverride)
+     * 2. Manual override (if user explicitly selected a theme)
+     * 3. Auto-detected holiday theme (if user opted-in to auto-application)
+     * 4. Default theme fallback
      */
     private static void resolveTheme() {
-        // Force default theme if not in custom mode
-        // FIX I: Non-custom mode always uses default (no seasonal disruption)
+        if (themes.isEmpty()) {
+            return;
+        }
+
+        // Force default theme if not in custom mode (preserve saved manualOverride for when custom mode resumes)
         if (!SPDSettings.customMode()) {
             ThemeConfig defaultTheme = themes.get("default");
             if (currentTheme != defaultTheme) {
                 currentTheme = defaultTheme;
-                // Sync with SPDSettings so the rest of the game knows
                 SPDSettings.theme(currentTheme.themeId);
                 onThemeChanged();
             }
@@ -168,22 +135,17 @@ public class ThemeManager {
         if (manualOverride != null) {
             newTheme = themes.get(manualOverride);
             if (newTheme == null) {
-                // Invalid override, fall back to default
                 manualOverride = null;
                 saveToSettings();
             }
         }
 
-        // Priority 2: Auto-detected holiday theme
-        // FIX I: ONLY applied if user explicitly opted-in (isAutoThemesEnabled())
-        // Default is OFF - players must explicitly enable this feature
-        // This prevents intrusive seasonal theming that undermines serious game tone
+        // Priority 2: Auto-detected holiday theme (opt-in)
         if (newTheme == null && isAutoThemesEnabled()) {
             newTheme = detectHolidayTheme();
         }
 
-        // Priority 3: Default theme (safe fallback, always available)
-        // FIX I: Always offer neutral/default option for maximum player control
+        // Priority 3: Default theme fallback
         if (newTheme == null) {
             newTheme = themes.get("default");
         }
@@ -191,31 +153,16 @@ public class ThemeManager {
         // Apply theme if it changed
         if (currentTheme != newTheme) {
             currentTheme = newTheme;
-            // Sync with SPDSettings so the rest of the game knows
             SPDSettings.theme(currentTheme.themeId);
             onThemeChanged();
+        } else if (currentTheme != null && !currentTheme.themeId.equals(SPDSettings.theme())) {
+            SPDSettings.theme(currentTheme.themeId);
         }
     }
 
     /**
-     * Detect which holiday theme (if any) should be active based on current date
-     *
-     * CREATIVE DIRECTOR APPROVED THEMES ONLY:
-     * - Christmas (December 1-26): Global holiday
-     * - New Year (December 27-31, January 1-2): Universal date
-     * - Lunar New Year (varies by lunar calendar): East Asian, globally observed
-     * - Valentine's Day (February 14): Observed globally
-     * - Easter (calculated date ±2 days): Global Christian/cultural celebration
-     * - Diwali (October/November, varies): Hindu festival with global awareness
-     * - Halloween (October 24-31): Secular/cultural celebration
-     * - Winter (December-February): Seasonal theme for any winter holiday
-     *
-     * REJECTED THEMES (not detected):
-     * - St. Patrick's Day: Irish national holiday only (March 17)
-     * - Thanksgiving: North American only (November)
-     * - 4th July, Canada Day: Regional national holidays (not global)
-     * - Remembrance Day: Somber memorial (November 11)
-     * - Spring Break: Not a holiday, culturally narrow
+     * Detect which holiday theme (if any) should be active based on current date.
+     * Shorter / specific holidays are checked BEFORE broader overlapping seasonal windows.
      */
     private static ThemeConfig detectHolidayTheme() {
         Calendar cal = Calendar.getInstance();
@@ -223,36 +170,34 @@ public class ThemeManager {
         int day = cal.get(Calendar.DAY_OF_MONTH);
         int year = cal.get(Calendar.YEAR);
 
-        // Halloween - October 24-31 (secular/cultural celebration, global)
+        // Valentine's Day - February 14 (checked BEFORE Lunar New Year window Jan 21 - Feb 20!)
+        if (month == Calendar.FEBRUARY && day == 14) {
+            return themes.get("valentine");
+        }
+
+        // Halloween - October 24-31 (checked BEFORE Diwali window Oct 15 - Nov 15)
         if (month == Calendar.OCTOBER && day >= 24) {
             return themes.get("halloween");
         }
 
-        // Christmas - December 1-26 (global holiday, widely celebrated)
+        // Christmas - December 1-26
         if (month == Calendar.DECEMBER && day <= 26) {
             return themes.get("christmas");
         }
 
-        // New Year - December 27-31 and January 1-2 (universal date)
+        // New Year - December 27-31 and January 1-2
         if ((month == Calendar.DECEMBER && day >= 27) ||
                 (month == Calendar.JANUARY && day <= 2)) {
             return themes.get("newyear");
         }
 
-        // Lunar New Year - January 21 to February 20 (approximate range, globally observed)
-        // Note: Lunar New Year varies by year (January 21 to February 20 covers all possibilities)
+        // Lunar New Year - January 21 to February 20
         if ((month == Calendar.JANUARY && day >= 21) ||
                 (month == Calendar.FEBRUARY && day <= 20)) {
             return themes.get("lunaryear");
         }
 
-        // Valentine's Day - February 14 (observed globally)
-        if (month == Calendar.FEBRUARY && day == 14) {
-            return themes.get("valentine");
-        }
-
-        // Easter - Calculate date (global Christian/cultural celebration)
-        // Anonymous algorithm to calculate Easter date
+        // Easter - Anonymous Gregorian algorithm (±2 days)
         int a = year % 19;
         int b = year / 100;
         int c = year % 100;
@@ -268,100 +213,131 @@ public class ThemeManager {
         int easterMonth = (h + l - 7 * m + 114) / 31 - 1; // 0-indexed
         int easterDay = ((h + l - 7 * m + 114) % 31) + 1;
 
-        // Check if today is Easter (or within a few days)
         if (month == easterMonth && Math.abs(day - easterDay) <= 2) {
             return themes.get("easter");
         }
 
-        // Diwali - October/November (Hindu festival, varies by lunar calendar)
-        // Approximate range: mid-October to mid-November
+        // Diwali - October 15 to November 15
         if ((month == Calendar.OCTOBER && day >= 15) || (month == Calendar.NOVEMBER && day <= 15)) {
             return themes.get("diwali");
         }
 
-        // Winter - December, January, February (if no other holiday)
-        // Applies to any winter holiday or seasonal celebration
+        // Winter - December, January, February (fallback outside specific winter holidays)
         if (month == Calendar.DECEMBER || month == Calendar.JANUARY || month == Calendar.FEBRUARY) {
             return themes.get("winter");
         }
 
-        // No holiday detected
         return null;
+    }
+
+    /**
+     * Returns a human-readable date range for a holiday theme (used by WndHolidayNotification & UI).
+     */
+    public static String getHolidayDateRange(String themeId) {
+        if (themeId == null) return "Seasonal";
+        switch (themeId) {
+            case "christmas":
+            case "christmas_accessible":
+                return "Dec 1 - Dec 26";
+            case "newyear":
+                return "Dec 27 - Jan 2";
+            case "lunaryear":
+                return "Jan 21 - Feb 20";
+            case "valentine":
+                return "Feb 14";
+            case "easter":
+                return "Easter Week";
+            case "halloween":
+                return "Oct 24 - Oct 31";
+            case "diwali":
+                return "Oct 15 - Nov 15";
+            case "winter":
+                return "Dec - Feb";
+            default:
+                return "Seasonal";
+        }
     }
 
     // ===== PUBLIC API =====
 
     /**
      * Get the currently active theme
-     * All UI components should call this to get theme colors
      */
     public static ThemeConfig getTheme() {
         if (currentTheme == null) {
-            init(); // Lazy initialization fallback
+            init();
         }
         return currentTheme;
     }
 
     /**
      * Get a specific theme by ID (for settings menu preview)
-     * FIX: Validate themeId and ensure themes are initialized
      */
     public static ThemeConfig getThemeById(String themeId) {
-        // FIX: Validate input before lookup
         if (themeId == null || themeId.isEmpty()) {
-            return getTheme(); // Fall back to current theme
+            return getTheme();
         }
-
-        // CRITICAL FIX: Ensure themes are initialized before lookup
         if (themes == null || themes.isEmpty()) {
-            init(); // Force initialization if needed
+            init();
         }
-
         ThemeConfig theme = themes.get(themeId);
-        // Fallback to current theme if ID not found
         return theme != null ? theme : getTheme();
     }
 
     /**
-     * Get list of all available theme IDs
-     * FIX: Ensure themes are initialized and return non-null array
+     * Get list of all available theme IDs (Core first, then Seasonal)
      */
     public static String[] getAllThemeIds() {
-        // CRITICAL FIX: Ensure themes are initialized before returning
         if (themes == null || themes.isEmpty()) {
-            init(); // Force initialization if needed
+            init();
         }
-
         String[] result = themes.keySet().toArray(new String[0]);
-        // Defensive check: ensure we never return null
         return result != null ? result : new String[0];
     }
 
     /**
-     * Get list of all themes (for settings menu)
-     * FIX: Ensure themes are initialized and return non-null array
+     * Get list of all themes in deterministic order (Core first, then Seasonal)
      */
     public static ThemeConfig[] getAllThemes() {
-        // CRITICAL FIX: Ensure themes are initialized before returning
         if (themes == null || themes.isEmpty()) {
-            init(); // Force initialization if needed
+            init();
         }
-
         ThemeConfig[] result = themes.values().toArray(new ThemeConfig[0]);
-        // Defensive check: ensure we never return null
         return result != null ? result : new ThemeConfig[0];
     }
 
     /**
-     * Set theme manually (user selection in settings)
-     * Pass null to re-enable auto-detection
+     * Get only permanent Core themes in deterministic order
+     */
+    public static ThemeConfig[] getCoreThemes() {
+        if (themes == null || themes.isEmpty()) {
+            init();
+        }
+        return coreThemes.toArray(new ThemeConfig[0]);
+    }
+
+    /**
+     * Get only Seasonal / Holiday themes in deterministic order
+     */
+    public static ThemeConfig[] getHolidayThemes() {
+        if (themes == null || themes.isEmpty()) {
+            init();
+        }
+        return holidayThemes.toArray(new ThemeConfig[0]);
+    }
+
+    /**
+     * Set theme manually (user selection in settings).
+     * Pass null or "auto" to clear manual override and re-enable seasonal auto-detection.
      */
     public static void setTheme(String themeId) {
+        if (themes == null || themes.isEmpty()) {
+            init();
+        }
         if (themeId == null || themeId.equals("auto")) {
-            // Re-enable auto-detection
             manualOverride = null;
+            SPDSettings.put(KEY_AUTO_THEMES_ENABLED, true);
         } else {
-            // Set manual override
             if (!themes.containsKey(themeId)) {
                 throw new IllegalArgumentException("Unknown theme: " + themeId);
             }
@@ -370,6 +346,13 @@ public class ThemeManager {
 
         saveToSettings();
         resolveTheme();
+    }
+
+    /**
+     * True when seasonal auto-selection is active (no manual theme pinned).
+     */
+    public static boolean isAutoMode() {
+        return manualOverride == null && isAutoThemesEnabled();
     }
 
     /**
@@ -387,36 +370,39 @@ public class ThemeManager {
     }
 
     /**
-     * Check if auto-detection of holiday themes is enabled
-     * FIX I: Default is OFF (opt-in design) to respect player choice
+     * Check if auto-detection of holiday themes is enabled (opt-in, default false)
      */
     public static boolean isAutoThemesEnabled() {
         return SPDSettings.getBoolean(KEY_AUTO_THEMES_ENABLED, false);
     }
 
     /**
-     * Enable/disable auto-detection of holiday themes
+     * Enable/disable auto-detection of holiday themes.
+     * When turning auto-themes ON, clears manualOverride so seasonal detection can actually take effect.
      */
     public static void setAutoThemesEnabled(boolean enabled) {
         SPDSettings.put(KEY_AUTO_THEMES_ENABLED, enabled);
+        if (enabled) {
+            manualOverride = null;
+            saveToSettings();
+        }
         resolveTheme();
     }
 
     /**
-     * Force re-evaluation of theme (call when date changes)
-     * Should be called daily or when game resumes from background
+     * Force re-evaluation of theme (call on customMode toggle, scene entry, or date change)
      */
     public static void refresh() {
+        if (themes == null || themes.isEmpty()) {
+            init();
+            return;
+        }
         resolveTheme();
     }
 
     // ===== PERSISTENCE =====
 
-    /**
-     * Load theme preferences from SPDSettings
-     */
     private static void loadFromSettings() {
-        // Load manual override
         String saved = SPDSettings.getString(KEY_MANUAL_OVERRIDE, null);
         if (saved != null && !saved.equals("null") && !saved.isEmpty()) {
             manualOverride = saved;
@@ -425,9 +411,6 @@ public class ThemeManager {
         }
     }
 
-    /**
-     * Save theme preferences to SPDSettings
-     */
     private static void saveToSettings() {
         if (manualOverride != null) {
             SPDSettings.put(KEY_MANUAL_OVERRIDE, manualOverride);
@@ -438,54 +421,28 @@ public class ThemeManager {
 
     // ===== THEME CHANGE HANDLING =====
 
-    /**
-     * Called when the active theme changes
-     * Notifies PixelScene to refresh rendering
-     */
     private static void onThemeChanged() {
-        // Notify PixelScene to apply theme changes
-        // This will trigger re-rendering of all UI elements
         try {
-            // Use reflection to avoid circular dependency
             Class<?> pixelSceneClass = Class.forName(
                     "com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene");
             java.lang.reflect.Method method = pixelSceneClass.getMethod("applyThemeChanges");
             method.invoke(null);
         } catch (Exception e) {
-            // Fallback: just log error, theme will apply on next scene load
-            System.err.println("Failed to notify PixelScene of theme change: " + e);
+            // Theme will still apply on next update/scene load
         }
     }
 
     // ===== BACKWARD COMPATIBILITY =====
 
-    /**
-     * Migrate old theme system to new system
-     * Call this from SPDSettings on first run with new system
-     */
     public static void migrateOldTheme(String oldThemeString) {
-        // Map old theme values to new theme IDs
-        switch (oldThemeString) {
-            case "default":
-                setTheme("default");
-                break;
-            case "dark":
-                setTheme("dark");
-                break;
-            case "high_contrast":
-                setTheme("high_contrast");
-                break;
-            case "retro":
-                setTheme("retro");
-                break;
-            case "halloween":
-                // Old Halloween was always manual, migrate to manual override
-                setTheme("halloween");
-                break;
-            default:
-                // Unknown theme, fall back to auto
-                setTheme(null);
-                break;
+        if (oldThemeString == null) {
+            setTheme("default");
+            return;
+        }
+        if (themes.containsKey(oldThemeString)) {
+            setTheme(oldThemeString);
+        } else {
+            setTheme("default");
         }
     }
 

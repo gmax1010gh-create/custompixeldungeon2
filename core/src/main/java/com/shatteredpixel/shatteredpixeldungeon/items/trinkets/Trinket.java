@@ -53,7 +53,13 @@ public abstract class Trinket extends Item {
 		Trinket trinket = Dungeon.hero.belongings.getItem(trinketType);
 
 		if (trinket != null){
-			return trinket.buffedLvl();
+			int lvl = trinket.buffedLvl();
+			float mult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.TRINKET_EFFECT, 0.1f, 10.0f);
+			if (mult != 1.0f && lvl >= 0) {
+				lvl = Math.max(0, Math.min(3, Math.round((lvl + 1) * mult) - 1));
+			}
+			return lvl;
 		} else {
 			return -1;
 		}

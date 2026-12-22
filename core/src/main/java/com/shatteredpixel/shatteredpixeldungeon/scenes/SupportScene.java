@@ -30,7 +30,6 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.StyledButton;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.Image;
-import com.watabou.utils.DeviceCompat;
 
 /**
  * Support scene for bug reports, suggestions, and help requests.
@@ -64,27 +63,47 @@ public class SupportScene extends PixelScene {
             add(bg);
         }
 
-        boolean portraitMobile = (!DeviceCompat.isDesktop() && !PixelScene.landscape());
-        int margin = portraitMobile ? 8 : 16;
-        int contentWidth = Math.min(w - margin * 2, 300);
-        int buttonHeight = portraitMobile ? 32 : 28;
-        int buttonSpacing = 12;
+        com.watabou.utils.RectF insets = getCommonInsets();
+        float safeX = insets.left;
+        float safeY = insets.top;
+        float safeW = w - insets.left - insets.right;
+
+        boolean portrait = safeW < 220;
+        int margin = portrait ? 8 : 16;
+        int contentWidth = (int) Math.min(safeW - margin * 2, 300);
+        int buttonHeight = portrait ? 24 : 28;
+        int buttonSpacing = 10;
 
         // Center content horizontally
-        int startX = (w - contentWidth) / 2;
-        float pos = margin;
+        float startX = safeX + (safeW - contentWidth) / 2f;
+        float pos = safeY + margin;
+
+        // === EXIT BUTTON (top right corner, inset-safe) ===
+        ExitButton btnExit = new ExitButton() {
+            @Override
+            protected void onClick() {
+                onBackPressed();
+            }
+        };
+        btnExit.setRect(safeX + safeW - 22f, safeY + 2f, 20f, 20f);
+        add(btnExit);
 
         // === TITLE ===
         Image titleIcon = Icons.get(Icons.INFO);
+        if (portrait && titleIcon.height() > 12) {
+            titleIcon.scale.set(12f / titleIcon.height());
+        }
         titleIcon.x = startX;
         titleIcon.y = pos;
+        align(titleIcon);
         add(titleIcon);
 
-        RenderedTextBlock title = renderTextBlock("SUPPORT", 12);
+        RenderedTextBlock title = renderTextBlock("SUPPORT", portrait ? 9 : 12);
         title.hardlight(0x44AAFF);
-        title.setPos(titleIcon.x + titleIcon.width() + 6, pos + 2);
+        title.setPos(titleIcon.x + titleIcon.width() + 6, pos + (portrait ? 2 : 1));
+        align(title);
         add(title);
-        pos = title.bottom() + 12;
+        pos = Math.max(title.bottom(), titleIcon.y + titleIcon.height()) + 10;
 
         // === SUBTITLE ===
         RenderedTextBlock subtitle = renderTextBlock(
@@ -93,7 +112,7 @@ public class SupportScene extends PixelScene {
         subtitle.maxWidth(contentWidth);
         subtitle.setPos(startX, pos);
         add(subtitle);
-        pos = subtitle.bottom() + 24;
+        pos = subtitle.bottom() + 16;
 
         // === REPORT BUG BUTTON ===
         StyledButton btnBug = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Report a Bug") {
@@ -199,17 +218,12 @@ public class SupportScene extends PixelScene {
         emailText.setPos(startX, pos);
         add(emailText);
 
-        // === EXIT BUTTON (top right corner) ===
-        ExitButton btnExit = new ExitButton() {
-            @Override
-            protected void onClick() {
-                ShatteredPixelDungeon.switchNoFade(CustomizerScene.class);
-            }
-        };
-        btnExit.setPos(w - btnExit.width(), 0);
-        add(btnExit);
-
         fadeIn();
+    }
+
+    @Override
+    protected void onBackPressed() {
+        ShatteredPixelDungeon.switchNoFade(CustomizerScene.class);
     }
 
     private void openDonationPage() {

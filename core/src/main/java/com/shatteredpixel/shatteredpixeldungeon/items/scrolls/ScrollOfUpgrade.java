@@ -55,12 +55,20 @@ public class ScrollOfUpgrade extends InventoryScroll {
 
 	@Override
 	protected boolean usableOnItem(Item item) {
+		if (com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.getBooleanSafe(
+				com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.KEY_NO_UPGRADES, false)) {
+			return false;
+		}
 		return item.isUpgradable();
 	}
 
 	@Override
 	protected void onItemSelected( Item item ) {
-
+		if (com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.getBooleanSafe(
+				com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.KEY_NO_UPGRADES, false)) {
+			GLog.w("No Upgrades Challenge: Upgrading items is disabled!");
+			return;
+		}
 		GameScene.show(new WndUpgrade(this, item, identifiedByUse));
 
 	}
@@ -78,6 +86,11 @@ public class ScrollOfUpgrade extends InventoryScroll {
 	}
 
 	public Item upgradeItem( Item item ){
+		if (com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.getBooleanSafe(
+				com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.KEY_NO_UPGRADES, false)) {
+			GLog.w("No Upgrades Challenge: Upgrading items is disabled!");
+			return item;
+		}
 		upgrade( curUser );
 
 		Degrade.detach( curUser, Degrade.class );
@@ -135,6 +148,17 @@ public class ScrollOfUpgrade extends InventoryScroll {
 
 		} else {
 			item = item.upgrade();
+		}
+
+		// Bonus +1 upgrade when custom upgrade rate multiplier > 1.0x
+		float upgMult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.UPGRADE_CHANCE, 0.1f, 10.0f);
+		if (upgMult > 1.0f && item.isUpgradable()) {
+			float bonusChance = Math.min(1f, (upgMult - 1.0f) * 0.25f);
+			if (com.watabou.utils.Random.Float() < bonusChance) {
+				item = item.upgrade();
+				GLog.p("Bonus upgrade! " + item.name());
+			}
 		}
 
 		Badges.validateItemLevelAquired( item );

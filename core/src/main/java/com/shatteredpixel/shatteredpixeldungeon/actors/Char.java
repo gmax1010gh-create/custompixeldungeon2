@@ -397,8 +397,9 @@ public abstract class Char extends Actor {
 		boolean visibleFight = (Dungeon.level != null)
 				&& (Dungeon.level.heroFOV[pos] || Dungeon.level.heroFOV[enemy.pos]);
 
-		// Check for friendly fire rule (Customizer System 3.1)
-		if (!CustomizerSettings.getBooleanSafe(CustomizerSettings.KEY_FRIENDLY_FIRE, false)) {
+		// Check for friendly fire rule (only active in Custom Mode so vanilla mode is untouched)
+		if (com.shatteredpixel.shatteredpixeldungeon.Customizations.isActiveCustomGameplay()
+				&& !CustomizerSettings.isFriendlyFireEnabled()) {
 			// If friendly fire disabled, don't allow attacks on allies
 			if (this.isAlly(enemy) || enemy.isAlly(this)) {
 				if (visibleFight) {
@@ -450,35 +451,57 @@ public abstract class Char extends Actor {
 
 			dmg = dmg * dmgMulti;
 
-			// FIX: Apply custom run damage multipliers for enemies and bosses
-			// This applies enemyDamageMultiplier for all enemies and bossDamageMultiplier
-			// for bosses
-			if (Dungeon.isCustomRun() && Dungeon.customRunConfig != null && this instanceof Mob) {
-				Mob attackingMob = (Mob) this;
-				if (attackingMob.alignment == Alignment.ENEMY) {
-					dmg *= Dungeon.customRunConfig.combat.enemyDamageMultiplier;
-					// Additional multiplier for bosses
-					if (attackingMob.properties.contains(Property.BOSS)) {
-						dmg *= Dungeon.customRunConfig.combat.bossDamageMultiplier;
-					}
-				}
-			}
-
 			// flat damage bonus is affected by multipliers
 			dmg += dmgBonus;
 
-			// FIX Bug C-2: Check stealth multiplier with proper weapon validation
-			if (this == Dungeon.hero && enemy instanceof Mob) {
-				Mob mobEnemy = (Mob) enemy;
-				// Stealth bonus requires ALL: enemy sleeping, hero invisible, AND weapon
-				// capable of surprise attacks
-				boolean isStealthAttack = (mobEnemy.state == mobEnemy.SLEEPING)
-						&& (this.invisible > 0)
-						&& ((Hero) this).canSurpriseAttack();
+			// Critical Hit System (applied post-damageRoll so it works for Hero and all Mobs)
+			this.critLastTurn = false;
+			if (com.shatteredpixel.shatteredpixeldungeon.Customizations.isActiveCustomGameplay()) {
+				int critValue = CustomizerSettings.getCritSystemValue();
+				float critChance = 0f;
+				float critMultiplier = 1.5f;
 
-				if (isStealthAttack) {
+				switch (critValue) {
+					case 0: // DISABLED
+						critChance = 0f;
+						break;
+					case 1: // VANILLA (no random system crits; flat hero CRIT_CHANCE still applies if set)
+						critChance = 0f;
+						critMultiplier = 1.5f;
+						break;
+					case 2: // ENHANCED (15% / 1.5x)
+						critChance = 0.15f;
+						critMultiplier = 1.5f;
+						break;
+					case 3: // BRUTAL (25% / 2.0x)
+						critChance = 0.25f;
+						critMultiplier = 2.0f;
+						break;
+				}
+
+				if (this == Dungeon.hero && critValue != 0) {
+					int flatCritPct = com.shatteredpixel.shatteredpixeldungeon.Customizations.getInt(
+							com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.CRIT_CHANCE, 0, 100);
+					if (flatCritPct > 0) {
+						critChance = Math.min(1.0f, critChance + flatCritPct / 100f);
+					}
+				}
+
+				if (critChance > 0f && Random.Float() < critChance) {
+					dmg *= critMultiplier;
+					this.critLastTurn = true;
+				}
+			}
+
+			// Stealth attack multiplier: applies on all valid surprise attacks (doorways, grass, invisibility, v4.0.4 Vault stealth)
+			if (com.shatteredpixel.shatteredpixeldungeon.Customizations.isActiveCustomGameplay()
+					&& this == Dungeon.hero && enemy instanceof Mob) {
+				Mob mobEnemy = (Mob) enemy;
+				if (mobEnemy.surprisedBy(this)) {
 					float stealthMult = CustomizerSettings.getStealthMultiplier();
-					dmg *= stealthMult;
+					if (Math.abs(stealthMult - 1.0f) > 0.001f) {
+						dmg *= stealthMult;
+					}
 				}
 			}
 
@@ -515,38 +538,33 @@ public abstract class Char extends Actor {
 
 			dmg *= AscensionChallenge.statModifier(this);
 
-			// Apply custom run enemy damage multiplier
-			// FIX Bug C-1: Added nested null check for customRunConfig.combat to prevent
-			// NPE
-			if (com.shatteredpixel.shatteredpixeldungeon.Dungeon.isCustomRun()
-					&& com.shatteredpixel.shatteredpixeldungeon.Dungeon.customRunConfig != null
-					&& com.shatteredpixel.shatteredpixeldungeon.Dungeon.customRunConfig.combat != null
-					&& this instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob
-					&& alignment == Alignment.ENEMY) {
-				dmg *= com.shatteredpixel.shatteredpixeldungeon.Dungeon.customRunConfig.combat.enemyDamageMultiplier;
-			}
+			// Apply customization / custom run multipliers for ally, enemy, and boss damage (single pass, no double-stacking)
+			if (this instanceof Mob) {
+				Mob attackingMob = (Mob) this;
+				if (attackingMob.alignment == Alignment.ALLY) {
+					float allyDmg = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+							com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ALLY_DAMAGE, 0.1f, 10.0f);
+					dmg *= allyDmg;
+				} else if (attackingMob.alignment == Alignment.ENEMY) {
+					float enemyDmg = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+							com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ENEMY_DAMAGE, 0.1f, 10.0f);
+					if (Math.abs(enemyDmg - 1.0f) > 0.001f) {
+						dmg *= enemyDmg;
+					} else if (Dungeon.isCustomRun() && Dungeon.customRunConfig != null
+							&& Dungeon.customRunConfig.combat != null) {
+						dmg *= Dungeon.customRunConfig.combat.enemyDamageMultiplier;
+					}
 
-			// Apply customization settings for ally damage
-			if (this instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob
-					&& alignment == Alignment.ALLY) {
-				Float allyDamageOverride = com.shatteredpixel.shatteredpixeldungeon.Customizations
-						.overrideFloat("custom_ally_damage");
-				if (allyDamageOverride != null) {
-					dmg *= allyDamageOverride;
-				} else {
-					dmg *= com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getFloat("custom_ally_damage", 1.0f);
-				}
-			}
-
-			// Apply customization settings for enemy damage
-			if (this instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob
-					&& alignment == Alignment.ENEMY) {
-				Float enemyDamageOverride = com.shatteredpixel.shatteredpixeldungeon.Customizations
-						.overrideFloat("custom_enemy_damage");
-				if (enemyDamageOverride != null) {
-					dmg *= enemyDamageOverride;
-				} else {
-					dmg *= com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getFloat("custom_enemy_damage", 1.0f);
+					if (attackingMob.properties.contains(Property.BOSS)) {
+						float bossDmg = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+								com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.BOSS_DAMAGE, 0.1f, 10.0f);
+						if (Math.abs(bossDmg - 1.0f) > 0.001f) {
+							dmg *= bossDmg;
+						} else if (Dungeon.isCustomRun() && Dungeon.customRunConfig != null
+								&& Dungeon.customRunConfig.combat != null) {
+							dmg *= Dungeon.customRunConfig.combat.bossDamageMultiplier;
+						}
+					}
 				}
 			}
 
@@ -786,13 +804,8 @@ public abstract class Char extends Actor {
 		// Apply customization settings for enemy accuracy
 		if (attacker instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob
 				&& attacker.alignment == Alignment.ENEMY) {
-			Float enemyAccuracyOverride = com.shatteredpixel.shatteredpixeldungeon.Customizations
-					.overrideFloat("custom_enemy_accuracy");
-			if (enemyAccuracyOverride != null) {
-				acuRoll *= enemyAccuracyOverride;
-			} else {
-				acuRoll *= com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getFloat("custom_enemy_accuracy", 1.0f);
-			}
+			acuRoll *= com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ENEMY_ACCURACY, 0.1f, 5.0f);
 		}
 
 		acuRoll *= accMulti;
@@ -848,41 +861,7 @@ public abstract class Char extends Actor {
 	}
 
 	public int damageRoll() {
-		int baseDmg = 1;
-
-		// Apply critical hit system (System 3.2)
-		int critValue = CustomizerSettings.getCritSystemValue();
-
-		if (critValue > 0) { // Not disabled
-			float critChance = 0f;
-			float critMultiplier = 1f;
-
-			switch (critValue) {
-				case 1: // VANILLA
-					critChance = VANILLA_CRIT_CHANCE;
-					critMultiplier = VANILLA_CRIT_MULTIPLIER;
-					break;
-				case 2: // ENHANCED
-					critChance = ENHANCED_CRIT_CHANCE;
-					critMultiplier = ENHANCED_CRIT_MULTIPLIER;
-					break;
-				case 3: // BRUTAL
-					critChance = BRUTAL_CRIT_CHANCE;
-					critMultiplier = BRUTAL_CRIT_MULTIPLIER;
-					break;
-			}
-
-			if (Random.Float() < critChance) {
-				baseDmg = Math.round(baseDmg * critMultiplier);
-				this.critLastTurn = true; // Track for visual feedback
-			} else {
-				this.critLastTurn = false;
-			}
-		} else {
-			this.critLastTurn = false;
-		}
-
-		return baseDmg;
+		return 1;
 	}
 
 	// TODO it would be nice to have a pre-armor and post-armor proc.
@@ -1012,6 +991,21 @@ public abstract class Char extends Actor {
 		return cachedIncomingDOT;
 	}
 	
+	private static boolean isEnemyMagicDamageSource(Object src) {
+		if (src == null) return false;
+		Class<?> cls = (src instanceof Class) ? (Class<?>) src : src.getClass();
+		// Mob inner damage classes (DarkBolt, LightningBolt, DeathGaze, EarthenBolt, LightBeam, KingDamager, SpireSpike, etc.)
+		Class<?> enclosing = cls.getEnclosingClass();
+		if (enclosing != null && Mob.class.isAssignableFrom(enclosing)) {
+			return true;
+		}
+		// Direct enemy mob magical abilities listed in AntiMagic.RESISTS
+		if (src instanceof Mob && ((Mob) src).alignment == Alignment.ENEMY && AntiMagic.RESISTS.contains(cls)) {
+			return true;
+		}
+		return false;
+	}
+
 	public void damage( int dmg, Object src ) {
 		
 		if (!isAlive() || dmg < 0) {
@@ -1023,20 +1017,24 @@ public abstract class Char extends Actor {
 			return;
 		}
 
-		// Apply customization settings for ally invulnerability
-		if (this instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob && alignment == Alignment.ALLY) {
-			Boolean allyInvulnOverride = com.shatteredpixel.shatteredpixeldungeon.Customizations
-					.overrideBool("custom_ally_invulnerable");
-			boolean allyInvuln = false;
-			if (allyInvulnOverride != null) {
-				allyInvuln = allyInvulnOverride;
-			} else {
-				allyInvuln = com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getBoolean("custom_ally_invulnerable",
-						false);
-			}
-			if (allyInvuln) {
+		// Apply customization settings for ally invulnerability (skip Property.OBJECT)
+		if (this instanceof Mob && alignment == Alignment.ALLY && !properties().contains(Property.OBJECT)) {
+			if (com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ALLY_INVULNERABLE)) {
 				sprite.showStatus(CharSprite.POSITIVE, Messages.get(this, "invulnerable"));
 				return;
+			}
+		}
+
+		// Scale enemy ranged magic/zap/beam damage against Hero and Allies
+		if (com.shatteredpixel.shatteredpixeldungeon.Customizations.isActiveCustomGameplay()
+				&& (this == Dungeon.hero || alignment == Alignment.ALLY)
+				&& isEnemyMagicDamageSource(src)) {
+			float magicMult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ENEMY_MAGIC_DAMAGE, 0.1f, 10.0f);
+			if (Math.abs(magicMult - 1.0f) > 0.001f) {
+				dmg = Math.max(0, Math.round(dmg * magicMult));
+				if (dmg == 0) return;
 			}
 		}
 

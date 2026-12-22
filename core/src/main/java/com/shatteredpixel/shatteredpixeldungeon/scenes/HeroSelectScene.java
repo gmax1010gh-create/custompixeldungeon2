@@ -159,20 +159,6 @@ public class HeroSelectScene extends PixelScene {
 				Dungeon.initSeed();
 				ActionIndicator.clearAction();
 
-				// Only apply customizer settings if coming from CustomizerScene
-				if (ShatteredPixelDungeon.scene() instanceof com.shatteredpixel.shatteredpixeldungeon.scenes.CustomizerScene) {
-					int customLevel = com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getInt("custom_hero_starting_level", 1);
-					int customStrength = com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getInt("custom_hero_starting_strength", 10);
-					float customExpMult = com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getFloat("custom_hero_exp_gain_multiplier", 1.0f);
-					// Store these in SPDSettings for use in Hero constructor or game start logic
-					SPDSettings.put("apply_customizer_start", true);
-					SPDSettings.put("customizer_level", customLevel);
-					SPDSettings.put("customizer_strength", customStrength);
-					SPDSettings.put("customizer_exp_mult", customExpMult);
-				} else {
-					SPDSettings.put("apply_customizer_start", false);
-				}
-
 				InterlevelScene.mode = InterlevelScene.Mode.DESCEND;
 				Game.switchScene( InterlevelScene.class );
 			}
@@ -570,7 +556,9 @@ public class HeroSelectScene extends PixelScene {
 	@Override
 	protected void onBackPressed() {
 		if (btnExit.active){
-			if (SPDSettings.customMode()) {
+			if (SPDSettings.randomizerMode()) {
+				ShatteredPixelDungeon.switchScene(RandomizerScene.class);
+			} else if (SPDSettings.customMode()) {
 				ShatteredPixelDungeon.switchScene(CustomizerScene.class);
 			} else {
 				ShatteredPixelDungeon.switchScene(TitleScene.class);
@@ -907,7 +895,7 @@ public class HeroSelectScene extends PixelScene {
 				add(chkChals);
 
 				int max = Challenges.MAX_CHALS;
-				optChals = new OptionSlider(Messages.get(HeroSelectScene.class, "randomize_chals_title"), "0", Integer.toString(max), 0, max) {
+				optChals = new OptionSlider(Messages.get(HeroSelectScene.class, "randomize_chals_title"), "0", Integer.toString(max), 0, max, OptionSlider.SliderType.INTEGER) {
 					@Override
 					protected void onChange() {
 						//do nothing immediately

@@ -26,6 +26,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.CustomizerScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.RandomizerScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.TitleScene;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndKeyBindings;
 import com.watabou.input.GameAction;
@@ -45,12 +46,12 @@ public class ExitButton extends IconButton {
 	protected void onClick() {
 		if (Game.scene() instanceof TitleScene) {
 			Game.instance.finish();
+		} else if (SPDSettings.randomizerMode() && !(Game.scene() instanceof RandomizerScene)) {
+			ShatteredPixelDungeon.switchNoFade(RandomizerScene.class);
+		} else if (SPDSettings.customMode()) {
+			ShatteredPixelDungeon.switchNoFade(CustomizerScene.class);
 		} else {
-			if (SPDSettings.customMode()) {
-				ShatteredPixelDungeon.switchNoFade(CustomizerScene.class);
-			} else {
-				ShatteredPixelDungeon.switchNoFade(TitleScene.class);
-			}
+			ShatteredPixelDungeon.switchNoFade(TitleScene.class);
 		}
 	}
 

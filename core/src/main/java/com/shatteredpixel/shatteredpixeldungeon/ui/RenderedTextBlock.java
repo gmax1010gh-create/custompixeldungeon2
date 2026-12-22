@@ -146,7 +146,9 @@ public class RenderedTextBlock extends Component {
 		// detect global custom text color
 		boolean inCustom = com.shatteredpixel.shatteredpixeldungeon.SPDSettings.customMode();
 		int globalCustom = inCustom ? com.shatteredpixel.shatteredpixeldungeon.SPDSettings.customTextColor() : 0xFFFFFFFF;
-		boolean wantsBlack = inCustom && (globalCustom == 0xFF000000);
+		boolean isDefaultWhite = !inCustom || (globalCustom == 0xFFFFFFFF) || (globalCustom == 0x00FFFFFF);
+		boolean wantsBlack = inCustom && !isDefaultWhite && ((globalCustom & 0x00FFFFFF) == 0);
+
 		for (String str : tokens) {
 
 			// if highlighting is enabled, '_' or '**' is used to toggle highlighting on or
@@ -159,48 +161,46 @@ public class RenderedTextBlock extends Component {
 			} else if (str.equals(" ")) {
 				words.add(SPACE);
 			} else {
-				RenderedText word = new RenderedText(str, size, ArabicUtils.containsARChars(str));
+				boolean overlapping = ArabicUtils.containsARChars(str);
+				int wordBorder;
+				Integer wordFill;
+				int tintColor = -1;
 
 				if (!obeyGlobalCustomColor) {
-					// Default look: white fill, black border; only apply highlights/explicit color
-					word.fillColor(null);
-					word.borderColor(0xFF000000);
-					if (highlighting) {
-						word.hardlight(hightlightColor);
+					// Respect explicit block fill/border if set; otherwise standard white fill + black border
+					wordFill = this.fillColor;
+					wordBorder = this.borderColor;
+					if (this.fillColor != null) {
+						tintColor = 0xFFFFFFFF;
+					} else if (highlighting) {
+						tintColor = hightlightColor;
 					} else if (color != -1) {
-						word.hardlight(color);
+						tintColor = color;
 					}
 				} else if (wantsBlack) {
-					// Special case: global black text -> use intrinsic black fill and white border,
-					// and neutral white tint so border stays white.
-					word.fillColor(0xFF000000);
-					word.borderColor(0xFFFFFFFF);
-					word.hardlight(0xFFFFFFFF);
+					// Global black text -> intrinsic black fill, white outline, neutral tint so border stays white
+					wordFill = 0xFF000000;
+					wordBorder = 0xFFFFFFFF;
+					tintColor = 0xFFFFFFFF;
+				} else if (!isDefaultWhite) {
+					// Custom non-white color: intrinsic fill, black outline, keep highlights intact
+					wordFill = 0xFF000000 | (globalCustom & 0x00FFFFFF);
+					wordBorder = 0xFF000000;
+					tintColor = highlighting ? hightlightColor : 0xFFFFFFFF;
 				} else {
-					// Default case
-					if (inCustom && globalCustom != 0xFFFFFFFF) {
-						// For custom non-white colors: intrinsic fill, black border, neutral tint
-						word.fillColor(globalCustom);
-						word.borderColor(0xFF000000);
-						// If using custom color, DO NOT apply theme tint (color) unless it's a
-						// highlight
-						if (highlighting) {
-							word.hardlight(hightlightColor);
-						} else {
-							word.hardlight(0xFFFFFFFF);
-						}
-					} else {
-						// No custom color: white fill, black border, no tinting
-						word.fillColor(null);
-						word.borderColor(0xFF000000);
-
-						// Apply highlighting or explicit block color over the above when present
-						if (highlighting) {
-							word.hardlight(hightlightColor);
-						} else if (color != -1) {
-							word.hardlight(color);
-						}
+					// Default white text: preserve vanilla tinting (explicit block color & highlights)
+					wordFill = null;
+					wordBorder = 0xFF000000;
+					if (highlighting) {
+						tintColor = hightlightColor;
+					} else if (color != -1) {
+						tintColor = color;
 					}
+				}
+
+				RenderedText word = new RenderedText(str, size, overlapping, wordBorder, wordFill);
+				if (tintColor != -1) {
+					word.hardlight(tintColor);
 				}
 				word.scale.set(zoom);
 

@@ -47,7 +47,8 @@ public class ScrollOfMirrorImage extends Scroll {
 	@Override
 	public void doRead() {
 		detach(curUser.belongings.backpack);
-		if ( spawnImages(curUser, NIMAGES) > 0){
+		int copies = Math.max(1, Math.round(NIMAGES * customEffectMultiplier()));
+		if ( spawnImages(curUser, copies) > 0){
 			GLog.i(Messages.get(this, "copies"));
 		} else {
 			GLog.i(Messages.get(this, "no_copies"));

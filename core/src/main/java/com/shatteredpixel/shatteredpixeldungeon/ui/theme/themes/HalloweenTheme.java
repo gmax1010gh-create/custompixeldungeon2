@@ -33,78 +33,77 @@ public class HalloweenTheme extends ThemeConfig {
             .description("Spooky season! (Auto-applied Oct 24-31)")
             .holidayTheme(true)
 
-            // Vibrant orange and deep purple windows for spooky feel
-            .windowBg(0xE6110000)              // Deep red-black
-            .windowBorder(0xFFFF6600)          // Bright pumpkin orange
-            .windowShadow(0x88440000)          // Dark red shadow
-            .windowTitleBg(0xFF440011)         // Deep purple-black
-            .windowTitleText(0xFFFF6600)       // Bright orange
+            // Rich twilight purple & pumpkin orange tints (calibrated for NinePatch hardlight)
+            .windowBg(0xFF7D5588)              // Twilight purple chrome
+            .windowBorder(0xFFFF7722)          // Bright pumpkin orange
+            .windowShadow(0x88330022)
+            .windowTitleBg(0xFF6A4078)
+            .windowTitleText(0xFFFF8833)
 
-            // Orange buttons with purple accents
-            .buttonBg(0xFF550022)              // Dark purple buttons
-            .buttonBgPressed(0xFF770033)
-            .buttonBgDisabled(0xFF330011)
-            .buttonText(0xFFFF6600)
-            .buttonTextDisabled(0xFFBB4400)
-            .buttonBorder(0xFFFF6600)
-            .styledButtonBg(0xFF550022)
-            .styledButtonIcon(0xFFFF6600)
+            // Spooky plum & orange buttons
+            .buttonBg(0xFF8C5A96)
+            .buttonBgPressed(0xFFA870B5)
+            .buttonBgDisabled(0xFF55385C)
+            .buttonText(0xFFFFAA55)
+            .buttonTextDisabled(0xFFAA6633)
+            .buttonBorder(0xFFFF7722)
+            .styledButtonBg(0xFF8C5A96)
+            .styledButtonIcon(0xFFFF8833)
 
-            // Vivid orange and purple HUD for spooky vibe
-            .hudHealthBar(0xFFFF3300)          // Bright blood red
-            .hudHealthBarBg(0xFF660000)
-            .hudExpBar(0xFFCC44FF)             // Bright purple
-            .hudExpBarBg(0xFF440088)
-            .hudShieldBar(0xFFFF6600)          // Bright orange shield
-            .hudLevelText(0xFFFF6600)
-            .hudDepthText(0xFFFF6600)
-            .toolbarBg(0xE6110000)
-            .toolbarSlotBg(0xFF550022)
-            .toolbarSlotBorder(0xFFFF6600)
+            // Vivid orange and purple HUD
+            .hudHealthBar(0xFFFF4422)
+            .hudHealthBarBg(0xFF661100)
+            .hudExpBar(0xFFCC66FF)
+            .hudExpBarBg(0xFF441166)
+            .hudShieldBar(0xFFFF8833)
+            .hudLevelText(0xFFFF9944)
+            .hudDepthText(0xFFFF9944)
+            .toolbarBg(0xFF7D5588)
+            .toolbarSlotBg(0xFF8C5A96)
+            .toolbarSlotBorder(0xFFFF7722)
             .toolbarDangerMode(0xFFFF3300)
-            .inventoryBg(0xE6110000)
-            .inventorySlotBg(0xFF550022)
-            .inventorySlotBorder(0xFFFF6600)
-            .inventoryGoldText(0xFFFFAA00)
+            .inventoryBg(0xFF7D5588)
+            .inventorySlotBg(0x996B3D78)
+            .inventorySlotBorder(0xFFFF7722)
+            .inventoryGoldText(0xFFFFAA33)
 
-            // Purple-tinted fog for eerie spooky atmosphere
-            .fogOfWarColor(0x88220055)
-            .fogOfWarAlpha(0.7f)
-            .shadowColor(0x88440000)
-            .levelBgTint(0xFFFFAA77)           // Warm spooky orange
-            .levelBgBrightness(0.85f)          // Darker for spooky feel
+            // Eerie dark purple fog
+            .fogOfWarColor(0xAA160A24)
+            .fogOfWarAlpha(0.68f)
+            .shadowColor(0x88220033)
+            .levelBgTint(0xFFFFCCAA)
+            .levelBgBrightness(0.90f)
 
-            // Orange and purple text
-            .textPrimary(0xFFFFDDCC)
-            .textSecondary(0xFFDD9966)
-            .textPositive(0xFFFF6600)
-            .textNegative(0xFFFF3300)
-            .textWarning(0xFFFF6600)
-            .textHighlight(0xFFFF9933)
-            .textTitle(0xFFFF6600)
+            // Orange and warm cream text
+            .textPrimary(0xFFFFEEDD)
+            .textSecondary(0xFFDDAA88)
+            .textPositive(0xFFFF9933)
+            .textNegative(0xFFFF4422)
+            .textWarning(0xFFFF7722)
+            .textHighlight(0xFFFFAA44)
+            .textTitle(0xFFFF8822)
 
             // Purple and orange tabs
-            .tabBg(0xFF550022)
-            .tabBgSelected(0xFF770033)
-            .tabBorder(0xFFFF6600)
-            .tabIcon(0xFFDD6600)
-            .tabIconSelected(0xFFFF6600)
+            .tabBg(0xFF70487A)
+            .tabBgSelected(0xFF9464A0)
+            .tabBorder(0xFFFF7722)
+            .tabIcon(0xFFDD7722)
+            .tabIconSelected(0xFFFF9933)
 
             // Orange sliders with purple track
-            .sliderBg(0xFF440011)
-            .sliderFg(0xFFFF6600)
-            .sliderKnob(0xFFFF6600)
-            .checkboxBg(0xFF550022)
-            .checkboxChecked(0xFFFF6600)
+            .sliderBg(0xFF331844)
+            .sliderFg(0xFFFF7722)
+            .sliderKnob(0xFFFF8833)
+            .checkboxBg(0xFF8C5A96)
+            .checkboxChecked(0xFFFF8833)
 
             // Purple and orange quick bags
-            .quickBagBg(0xE6110000)
-            .quickBagSlotBg(0xFF550022)
-            .quickBagSlotBorder(0xFFFF6600)
+            .quickBagBg(0xFF7D5588)
+            .quickBagSlotBg(0x996B3D78)
+            .quickBagSlotBorder(0xFFFF7722)
 
-            // Enable firefly particles for full spooky Halloween effect
             .enableFireflies(true)
-            .particleMultiplier(1.8f)
+            .particleMultiplier(1.5f)
         );
     }
 }

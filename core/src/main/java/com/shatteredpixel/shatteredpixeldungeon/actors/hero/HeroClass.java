@@ -153,6 +153,9 @@ public enum HeroClass {
 			}
 		}
 
+		// Grant any configured custom starting bonus items (Upgrade Scrolls, Healing Potions, Bags)
+		com.shatteredpixel.shatteredpixeldungeon.Customizations.applyStartingBonusItems(hero);
+
 	}
 
 	public Badges.Badge masteryBadge() {

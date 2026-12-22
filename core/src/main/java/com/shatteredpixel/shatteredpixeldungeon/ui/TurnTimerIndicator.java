@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -28,33 +28,34 @@ import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.ui.Component;
 
+import java.util.Locale;
+
 /**
- * HUD component that displays turn count and time trial information.
- * Shows turn count with color-coded warnings when approaching turn limit.
+ * HUD component that displays turn count and active turn-limit progress.
+ * Gated on Custom Mode and uses canonical CustomizerSettings.getTurnLimitTurns().
  */
 public class TurnTimerIndicator extends Component {
 
-	private static final float WIDTH = 60;
-	private static final float HEIGHT = 10;
+	private static final float MIN_WIDTH = 52f;
+	private static final float HEIGHT = 10f;
 
 	private ColorBlock background;
 	private RenderedTextBlock turnText;
 
 	private int lastTurnCount = -1;
+	private int lastTurnLimit = -1;
 	private int updateCounter = 0;
 
 	public TurnTimerIndicator() {
 		super();
 
-		// Background
-		background = new ColorBlock(WIDTH, HEIGHT, 0xAA000000);
+		background = new ColorBlock(MIN_WIDTH, HEIGHT, 0xBB000000);
 		add(background);
 
-		// Turn text
 		turnText = PixelScene.renderTextBlock(6);
 		add(turnText);
 
-		setSize(WIDTH, HEIGHT);
+		setSize(MIN_WIDTH, HEIGHT);
 		updateTurns();
 	}
 
@@ -62,107 +63,103 @@ public class TurnTimerIndicator extends Component {
 	protected void layout() {
 		super.layout();
 
-		background.size(WIDTH, HEIGHT);
+		float w = Math.max(width > 0 ? width : MIN_WIDTH, turnText.width() + 6f);
+		float h = height > 0 ? height : HEIGHT;
+
+		background.size(w, h);
 		background.x = x;
 		background.y = y;
 
 		turnText.setPos(
-			x + (WIDTH - turnText.width()) / 2,
-			y + (HEIGHT - turnText.height()) / 2
-		);
+				x + (w - turnText.width()) / 2f,
+				y + (h - turnText.height()) / 2f);
+		PixelScene.align(turnText);
 	}
 
 	@Override
 	public void update() {
 		super.update();
 
-		// Check if turn timer display is enabled
-		if (!CustomizerSettings.getBooleanSafe(CustomizerSettings.KEY_TURN_TIMER_DISPLAY, false)) {
+		if (!isEnabled()) {
 			visible = false;
 			return;
 		}
 
 		visible = true;
 
-		// Update every 10 frames for performance
 		updateCounter++;
 		if (updateCounter % 10 == 0) {
 			updateTurns();
 		}
 	}
 
+	private static boolean isEnabled() {
+		return SPDSettings.customMode()
+				&& CustomizerSettings.getBooleanSafe(CustomizerSettings.KEY_TURN_TIMER_DISPLAY, false);
+	}
+
 	/**
-	 * Update the turn display.
-	 * Called automatically, but can be called manually for immediate update.
+	 * Update the turn display immediately.
 	 */
 	public void updateTurns() {
-		// Check if turn timer display is enabled
-		if (!CustomizerSettings.getBooleanSafe(CustomizerSettings.KEY_TURN_TIMER_DISPLAY, false)) {
+		if (!isEnabled()) {
 			visible = false;
 			return;
 		}
 
 		visible = true;
 
-		// Get current turn count
 		int currentTurns = Dungeon.turnCount;
+		int turnLimit = CustomizerSettings.getTurnLimitTurns();
 
-		// Only update if changed
-		if (currentTurns == lastTurnCount) {
+		if (currentTurns == lastTurnCount && turnLimit == lastTurnLimit) {
 			return;
 		}
 
 		lastTurnCount = currentTurns;
+		lastTurnLimit = turnLimit;
 
-		// Get turn limit
-		int turnLimit = SPDSettings.getInt(CustomizerSettings.KEY_TURN_LIMIT, 0);
-
-		// Update turn text
 		if (turnLimit > 0) {
-			int remaining = turnLimit - currentTurns;
-			turnText.text(String.format("Turns: %d/%d", currentTurns, turnLimit));
+			turnText.text(String.format(Locale.ROOT, "T:%d/%d", currentTurns, turnLimit));
 		} else {
-			turnText.text(String.format("Turns: %d", currentTurns));
+			turnText.text(String.format(Locale.ROOT, "Turns: %d", currentTurns));
 		}
 
-		// Color-code by remaining turns
 		int color = getTurnColor(currentTurns, turnLimit);
 		turnText.hardlight(color);
-		background.color(0xAA000000 | ((color & 0xFF0000) >> 1) | ((color & 0x00FF00) >> 1) | ((color & 0x0000FF) >> 1));
+		background.color(darkenForBackground(color));
 
 		layout();
 	}
 
-	/**
-	 * Get color based on remaining turns.
-	 */
-	private int getTurnColor(int currentTurns, int turnLimit) {
+	private static int getTurnColor(int currentTurns, int turnLimit) {
 		if (turnLimit <= 0) {
-			return 0xFFFFFF; // White (no limit)
+			return 0xFFFFFF;
 		}
 
 		int remaining = turnLimit - currentTurns;
-
-		if (remaining < 100) {
-			return 0xFF4444; // Red (critical)
-		} else if (remaining < 500) {
-			return 0xFFAA00; // Yellow (warning)
+		if (remaining <= 100) {
+			return 0xFF4444; // Critical
+		} else if (remaining <= 500) {
+			return 0xFFCC44; // Warning
 		} else {
-			return 0xFFFFFF; // White (safe)
+			return 0xFFFFFF; // Safe
 		}
 	}
 
-	/**
-	 * Force a turn update (call after actions that might change turn count).
-	 */
+	private static int darkenForBackground(int rgb) {
+		int r = ((rgb >> 16) & 0xFF) >> 2;
+		int g = ((rgb >> 8) & 0xFF) >> 2;
+		int b = (rgb & 0xFF) >> 2;
+		return 0xBB000000 | (r << 16) | (g << 8) | b;
+	}
+
 	public void forceUpdate() {
-		lastTurnCount = -1; // Reset to force update
+		lastTurnCount = -1;
+		lastTurnLimit = -1;
 		updateTurns();
 	}
 
-	/**
-	 * Show/hide the indicator.
-	 */
 	public void setVisible(boolean visible) {
 		this.visible = visible;
 	}

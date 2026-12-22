@@ -143,6 +143,7 @@ public abstract class Mob extends Char {
 	protected static final float TIME_TO_WAKE_UP = 1f;
 
 	protected boolean firstAdded = true;
+	protected boolean provoked = false;
 
 	protected void onAdd() {
 		if (firstAdded) {
@@ -150,40 +151,53 @@ public abstract class Mob extends Char {
 			float percent = HP / (float) HT;
 			HT = Math.max(1, Math.round(HT * AscensionChallenge.statModifier(this)));
 
-			// Apply custom run enemy health multiplier
-			// FIX Bug #1: Added null check for customRunConfig to prevent NPE
-			if (Dungeon.isCustomRun() && Dungeon.customRunConfig != null && alignment == Alignment.ENEMY) {
-				HT = Math.max(1, Math.round(HT * Dungeon.customRunConfig.combat.enemyHealthMultiplier));
+			boolean isObject = properties.contains(Property.OBJECT);
 
-				// FIX: Apply boss-specific health multiplier for bosses
-				// This uses bossHealthMultiplier which is SEPARATE from enemyHealthMultiplier
-				// Bosses are identified by having Property.BOSS in their properties set
+			// Apply customization settings for ally health and max allies cap
+			if (alignment == Alignment.ALLY && !isObject) {
+				float allyHealth = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+						com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ALLY_HEALTH, 0.1f, 10.0f);
+				HT = Math.max(1, Math.round(HT * allyHealth));
+
+				// Enforce Max Allies cap only when explicitly configured in custom gameplay
+				if (com.shatteredpixel.shatteredpixeldungeon.Customizations.isActiveCustomGameplay()
+						&& com.shatteredpixel.shatteredpixeldungeon.Customizations.isModified(
+								com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.MAX_ALLIES)
+						&& Dungeon.level != null && Dungeon.level.mobs != null) {
+					int maxAllies = com.shatteredpixel.shatteredpixeldungeon.Customizations.getInt(
+							com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.MAX_ALLIES, 1, 20);
+					ArrayList<Mob> existingAllies = new ArrayList<>();
+					for (Mob m : Dungeon.level.mobs) {
+						if (m != this && m.isAlive() && m.alignment == Alignment.ALLY
+								&& !m.properties().contains(Property.OBJECT)) {
+							existingAllies.add(m);
+						}
+					}
+					while (existingAllies.size() >= maxAllies && !existingAllies.isEmpty()) {
+						Mob oldest = existingAllies.remove(0);
+						oldest.die(null);
+					}
+				}
+			}
+
+			// Apply customization settings for enemy and boss health (preventing CustomRunConfig double-application)
+			if (alignment == Alignment.ENEMY && !isObject) {
+				float enemyHealth = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+						com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ENEMY_HEALTH, 0.1f, 10.0f);
+				if (Math.abs(enemyHealth - 1.0f) > 0.001f) {
+					HT = Math.max(1, Math.round(HT * enemyHealth));
+				} else if (Dungeon.isCustomRun() && Dungeon.customRunConfig != null) {
+					HT = Math.max(1, Math.round(HT * Dungeon.customRunConfig.combat.enemyHealthMultiplier));
+				}
+
 				if (properties.contains(Property.BOSS)) {
-					HT = Math.max(1, Math.round(HT * Dungeon.customRunConfig.combat.bossHealthMultiplier));
-				}
-			}
-
-			// Apply customization settings for ally health
-			if (alignment == Alignment.ALLY) {
-				Float allyHealthOverride = com.shatteredpixel.shatteredpixeldungeon.Customizations
-						.overrideFloat("custom_ally_health");
-				if (allyHealthOverride != null) {
-					HT = Math.max(1, Math.round(HT * allyHealthOverride));
-				} else {
-					HT = Math.max(1, Math.round(HT * com.shatteredpixel.shatteredpixeldungeon.SPDSettings
-							.getFloat("custom_ally_health", 1.0f)));
-				}
-			}
-
-			// Apply customization settings for enemy health
-			if (alignment == Alignment.ENEMY) {
-				Float enemyHealthOverride = com.shatteredpixel.shatteredpixeldungeon.Customizations
-						.overrideFloat("custom_enemy_health");
-				if (enemyHealthOverride != null) {
-					HT = Math.max(1, Math.round(HT * enemyHealthOverride));
-				} else {
-					HT = Math.max(1, Math.round(HT * com.shatteredpixel.shatteredpixeldungeon.SPDSettings
-							.getFloat("custom_enemy_health", 1.0f)));
+					float bossHealth = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+							com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.BOSS_HEALTH, 0.1f, 20.0f);
+					if (Math.abs(bossHealth - 1.0f) > 0.001f) {
+						HT = Math.max(1, Math.round(HT * bossHealth));
+					} else if (Dungeon.isCustomRun() && Dungeon.customRunConfig != null) {
+						HT = Math.max(1, Math.round(HT * Dungeon.customRunConfig.combat.bossHealthMultiplier));
+					}
 				}
 			}
 
@@ -200,6 +214,7 @@ public abstract class Mob extends Char {
 	private static final String ENEMY_ID = "enemy_id";
 
 	private static final String SWARM_TIME = "swarm_time";
+	private static final String PROVOKED = "provoked";
 
 	//for stealth gameplay
 	private static final String USING_STEALTH = "using_stealth";
@@ -233,6 +248,7 @@ public abstract class Mob extends Char {
 		}
 
 		bundle.put(SWARM_TIME, timeSeenAt);
+		bundle.put(PROVOKED, provoked);
 
 		bundle.put( USING_STEALTH, usingStealthGamePlay );
 		if (usingStealthGamePlay){
@@ -285,6 +301,7 @@ public abstract class Mob extends Char {
 		}
 
 		timeSeenAt = bundle.getFloat( SWARM_TIME );
+		provoked = bundle.getBoolean(PROVOKED);
 
 		//no need to actually save this, must be false
 		firstAdded = false;
@@ -305,18 +322,10 @@ public abstract class Mob extends Char {
 
 		super.act();
 
-		// Apply customization settings for ally fast regeneration
-		if (alignment == Alignment.ALLY && HP < HT) {
-			Boolean allyFastRegenOverride = com.shatteredpixel.shatteredpixeldungeon.Customizations
-					.overrideBool("custom_ally_fast_regen");
-			boolean allyFastRegen = false;
-			if (allyFastRegenOverride != null) {
-				allyFastRegen = allyFastRegenOverride;
-			} else {
-				allyFastRegen = com.shatteredpixel.shatteredpixeldungeon.SPDSettings
-						.getBoolean("custom_ally_fast_regen", false);
-			}
-			if (allyFastRegen) {
+		// Apply customization settings for ally fast regeneration (skip Property.OBJECT)
+		if (alignment == Alignment.ALLY && !properties.contains(Property.OBJECT) && HP < HT) {
+			if (com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ALLY_FAST_REGEN)) {
 				// Regenerate 1 HP per turn (fast regen)
 				HP = Math.min(HP + 1, HT);
 			}
@@ -344,9 +353,22 @@ public abstract class Mob extends Char {
 			state = FLEEING;
 		}
 
-		enemy = chooseEnemy();
+		// Passive Enemies: enemies remain peaceful until damaged/provoked
+		boolean passivePeaceful = alignment == Alignment.ENEMY
+				&& !provoked
+				&& com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+						com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.PASSIVE_ENEMIES);
+		if (passivePeaceful) {
+			if (state == HUNTING || state == INVESTIGATING) {
+				state = WANDERING;
+			}
+			enemy = null;
+			justAlerted = false;
+		} else {
+			enemy = chooseEnemy();
+		}
 
-		boolean enemyInFOV = enemy != null && enemy.isAlive() && fieldOfView[enemy.pos] && enemy.invisible <= 0;
+		boolean enemyInFOV = !passivePeaceful && enemy != null && enemy.isAlive() && fieldOfView[enemy.pos] && enemy.invisible <= 0;
 
 		// prevents action, but still updates enemy seen status
 		if (buff(Feint.AfterImage.FeintConfusion.class) != null) {
@@ -904,12 +926,17 @@ public abstract class Mob extends Char {
 				&& !(alignment == Alignment.ALLY && enemy == Dungeon.hero)) {
 			int defense = this.defenseSkill;
 
-			// FIX C-4: Apply custom run enemy evasion multiplier
-			if (Dungeon.isCustomRun()
-					&& Dungeon.customRunConfig != null
-					&& Dungeon.customRunConfig.combat != null
-					&& this.alignment == Alignment.ENEMY) {
-				defense = Math.round(defense * Dungeon.customRunConfig.combat.enemyEvasionMultiplier);
+			// Apply enemy evasion multiplier (single pass vs CustomRunConfig)
+			if (this.alignment == Alignment.ENEMY && !properties.contains(Property.OBJECT)) {
+				float evaMult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+						com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ENEMY_EVASION_MULTIPLIER, 0.1f, 5.0f);
+				if (Math.abs(evaMult - 1.0f) > 0.001f) {
+					defense = Math.round(defense * evaMult);
+				} else if (Dungeon.isCustomRun()
+						&& Dungeon.customRunConfig != null
+						&& Dungeon.customRunConfig.combat != null) {
+					defense = Math.round(defense * Dungeon.customRunConfig.combat.enemyEvasionMultiplier);
+				}
 			}
 
 			return defense;
@@ -986,31 +1013,29 @@ public abstract class Mob extends Char {
 	public float speed() {
 		float speed = super.speed() * AscensionChallenge.enemySpeedModifier(this);
 
-		// Apply custom run enemy speed multiplier
-		// FIX Bug #1: Added null check for customRunConfig to prevent NPE
-		if (Dungeon.isCustomRun() && Dungeon.customRunConfig != null && alignment == Alignment.ENEMY) {
-			speed *= Dungeon.customRunConfig.combat.enemySpeedMultiplier;
+		if (properties.contains(Property.OBJECT)) {
+			return speed;
 		}
 
 		// Apply customization settings for ally speed
 		if (alignment == Alignment.ALLY) {
-			Float allySpeedOverride = com.shatteredpixel.shatteredpixeldungeon.Customizations
-					.overrideFloat("custom_ally_speed");
-			if (allySpeedOverride != null) {
-				speed *= allySpeedOverride;
-			} else {
-				speed *= com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getFloat("custom_ally_speed", 1.0f);
-			}
+			speed *= com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ALLY_SPEED, 0.1f, 5.0f);
 		}
 
-		// Apply customization settings for enemy speed
+		// Apply customization / custom run settings for enemy speed (single pass, no double-stacking)
 		if (alignment == Alignment.ENEMY) {
-			Float enemySpeedOverride = com.shatteredpixel.shatteredpixeldungeon.Customizations
-					.overrideFloat("custom_enemy_speed");
-			if (enemySpeedOverride != null) {
-				speed *= enemySpeedOverride;
-			} else {
-				speed *= com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getFloat("custom_enemy_speed", 1.0f);
+			float enemySpeed = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ENEMY_SPEED, 0.1f, 5.0f);
+			if (Math.abs(enemySpeed - 1.0f) > 0.001f) {
+				speed *= enemySpeed;
+			} else if (Dungeon.isCustomRun() && Dungeon.customRunConfig != null) {
+				speed *= Dungeon.customRunConfig.combat.enemySpeedMultiplier;
+			}
+
+			// Scale stealth patrol speed in v4.0.4 Vault quest
+			if (usingStealthGamePlay && Dungeon.level instanceof VaultLevel) {
+				speed *= VaultLevel.stealthDifficultyMultiplier();
 			}
 		}
 
@@ -1074,6 +1099,7 @@ public abstract class Mob extends Char {
 		}
 
 		if (!isInvulnerable(src.getClass())) {
+			provoked = true;
 			if (state == SLEEPING) {
 				state = WANDERING;
 			}
@@ -1116,6 +1142,17 @@ public abstract class Mob extends Char {
 				Statistics.qualifiedForNoKilling = false;
 				Bestiary.setSeen(getClass());
 				Bestiary.countEncounter(getClass());
+
+				// Enforce Pacifist Challenge: killing any non-object enemy ends the run
+				if (!properties.contains(Property.OBJECT)
+						&& com.shatteredpixel.shatteredpixeldungeon.Customizations.isActiveCustomGameplay()
+						&& com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.getBooleanSafe(
+								com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.MECH_PACIFIST_CHALLENGE, false)) {
+					GLog.n("Pacifist Challenge failed! You slew " + name() + ".");
+					Dungeon.fail(this);
+					Hero.reallyDie(this);
+					return;
+				}
 
 				AscensionChallenge.processEnemyKill(this);
 
@@ -1252,14 +1289,8 @@ public abstract class Mob extends Char {
 
 		// Apply customization settings for enemy drop rate
 		if (alignment == Alignment.ENEMY) {
-			Float enemyDropOverride = com.shatteredpixel.shatteredpixeldungeon.Customizations
-					.overrideFloat("custom_enemy_drop_rate");
-			if (enemyDropOverride != null) {
-				dropBonus *= enemyDropOverride;
-			} else {
-				dropBonus *= com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getFloat("custom_enemy_drop_rate",
-						1.0f);
-			}
+			dropBonus *= com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ENEMY_DROP_RATE, 0.1f, 10.0f);
 		}
 
 		return lootChance * dropBonus;
@@ -1783,7 +1814,10 @@ public abstract class Mob extends Char {
 			if (investigatingTurns == 1 && chance <= 1){
 				chance -= 0.33f;
 			}
-			return chance;
+			if (Dungeon.level instanceof VaultLevel) {
+				chance *= VaultLevel.stealthDifficultyMultiplier();
+			}
+			return Math.max(0f, chance);
 		}
 	}
 
@@ -1805,22 +1839,23 @@ public abstract class Mob extends Char {
 
 		@Override
 		protected float detectionChance( Char enemy ){
+			float vaultMult = (Dungeon.level instanceof VaultLevel) ? VaultLevel.stealthDifficultyMultiplier() : 1.0f;
 			//defaults to 1 in (distance + stealth) (classic sleeping detection)
 			if (!Dungeon.level.adjacent(pos, previousPos)){
-				return 1 / (distance( enemy ) + enemy.stealth());
+				return (1 / (distance( enemy ) + enemy.stealth())) * vaultMult;
 			}
 
-			float movementDir = PointF.angle(Dungeon.level.cellToPoint(previousPos), Dungeon.level.cellToPoint(pos))/PointF.G2R;;
+			float movementDir = PointF.angle(Dungeon.level.cellToPoint(previousPos), Dungeon.level.cellToPoint(pos))/PointF.G2R;
 			float enemyDir = PointF.angle(Dungeon.level.cellToPoint(pos), Dungeon.level.cellToPoint(enemy.pos))/PointF.G2R;
 			//classic wandering detection if enemy is touching a 75 degree cone of vision and within 6 tiles
 			if (Math.abs(enemyDir - movementDir) <= 37.5f && Dungeon.level.distance(pos, enemy.pos) <= 6){
-				return 1 / (distance( enemy ) / 2f + enemy.stealth());
+				return (1 / (distance( enemy ) / 2f + enemy.stealth())) * vaultMult;
 			//classic sleeping (i.e. default) detection if enemy is touching a 150 degree vision cone
 			} else if (Math.abs(enemyDir - movementDir) <= 75f){
-				return 1 / (distance( enemy ) + enemy.stealth());
+				return (1 / (distance( enemy ) + enemy.stealth())) * vaultMult;
 			//otherwise uses very low chance detection (1/8 at 2 tiles, 0% at 3+)
 			} else {
-				float chance = 1 / (float)Math.pow((distance( enemy ) + enemy.stealth()), 3);
+				float chance = (1 / (float)Math.pow((distance( enemy ) + enemy.stealth()), 3)) * vaultMult;
 				if (chance < 0.1f){
 					return 0;
 				} else {
@@ -1901,6 +1936,9 @@ public abstract class Mob extends Char {
 		@Override
 		protected float detectionChance( Char enemy ){
 			float chance = 1 / (float)Math.pow((distance( enemy ) + enemy.stealth()), 2);
+			if (Dungeon.level instanceof VaultLevel) {
+				chance *= VaultLevel.stealthDifficultyMultiplier();
+			}
 			if (chance < 0.1f){
 				return 0;
 			} else {

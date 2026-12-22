@@ -129,6 +129,11 @@ public abstract class Plant implements Bundlable {
 		}
 		return desc;
 	}
+
+	public static float customEffectMultiplier() {
+		return com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.SEED_EFFECT, 0.1f, 10.0f);
+	}
 	
 	public static class Seed extends Item {
 
@@ -160,6 +165,15 @@ public abstract class Plant implements Bundlable {
 			} else {
 				Catalog.countUse(getClass());
 				Dungeon.level.plant( this, cell );
+				if (com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+						com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.INFINITE_CONSUMABLES)
+						&& Dungeon.hero != null && Dungeon.hero.belongings != null) {
+					Item refund = duplicate();
+					if (refund != null) {
+						refund.quantity(1);
+						refund.collect(Dungeon.hero.belongings.backpack);
+					}
+				}
 				if (Dungeon.hero.subClass == HeroSubClass.WARDEN) {
 					for (int i : PathFinder.NEIGHBOURS8) {
 						int c = Dungeon.level.map[cell + i];

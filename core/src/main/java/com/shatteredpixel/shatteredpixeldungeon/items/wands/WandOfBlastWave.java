@@ -119,6 +119,11 @@ public class WandOfBlastWave extends DamageWand {
 
 	public static void throwChar(final Char ch, final Ballistica trajectory, int power,
 	                             boolean closeDoors, boolean collideDmg, Object cause){
+		float kbMult = com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.getKnockbackStrength();
+		if (kbMult != 1.0f) {
+			power = Math.round(power * kbMult);
+			if (power <= 0) return;
+		}
 		if (ch.properties().contains(Char.Property.BOSS)) {
 			power = (power+1)/2;
 		}

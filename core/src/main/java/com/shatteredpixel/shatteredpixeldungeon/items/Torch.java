@@ -69,7 +69,9 @@ public class Torch extends Item {
 			detach( hero.belongings.backpack );
 			Catalog.countUse(getClass());
 			
-			Buff.affect(hero, Light.class, Light.DURATION);
+			float torchMult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.TORCH_DURATION, 0.1f, 10.0f);
+			Buff.affect(hero, Light.class, Light.DURATION * torchMult);
 			Sample.INSTANCE.play(Assets.Sounds.BURNING);
 			
 			Emitter emitter = hero.sprite.centerEmitter();

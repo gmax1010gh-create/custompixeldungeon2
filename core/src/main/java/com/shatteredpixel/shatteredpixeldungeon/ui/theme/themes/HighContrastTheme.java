@@ -32,38 +32,52 @@ public class HighContrastTheme extends ThemeConfig {
             .description("Maximum visibility for accessibility")
             .holidayTheme(false)
 
-            // Pure black and white windows
-            .windowBg(0xFF000000)
+            // Crisp dark charcoal chrome with vivid high-contrast accents (legible NinePatch borders)
+            .windowBg(0xFF585858)
             .windowBorder(0xFFFFFFFF)
-            .windowShadow(0x00000000)
-            .windowTitleBg(0xFF000000)
-            .windowTitleText(0xFFFFFFFF)
+            .windowShadow(0x88000000)
+            .windowTitleBg(0xFF484848)
+            .windowTitleText(0xFFFFFF00)
 
             // High contrast buttons
-            .buttonBg(0xFF000000)
-            .buttonBgPressed(0xFF333333)
+            .buttonBg(0xFF666666)
+            .buttonBgPressed(0xFF999999)
             .buttonText(0xFFFFFFFF)
             .buttonBorder(0xFFFFFFFF)
 
             // Bright, saturated HUD
-            .hudHealthBar(0xFFFF0000)
-            .hudHealthBarBg(0xFF330000)
-            .hudExpBar(0xFF00FF00)
-            .hudExpBarBg(0xFF003300)
-            .toolbarBg(0xFF000000)
+            .hudHealthBar(0xFFFF2222)
+            .hudHealthBarBg(0xFF440000)
+            .hudExpBar(0xFF00FFFF)
+            .hudExpBarBg(0xFF004444)
+            .hudLevelText(0xFFFFFF00)
+            .toolbarBg(0xFF585858)
+            .toolbarSlotBg(0xFF6E6E6E)
             .toolbarSlotBorder(0xFFFFFFFF)
+            .inventoryBg(0xFF585858)
+            .inventorySlotBg(0x99707070)
+            .inventoryGoldText(0xFFFFFF00)
 
-            // Pure white text
+            // High-contrast dark fog
+            .fogOfWarColor(0xAA000000)
+            .fogOfWarAlpha(0.67f)
+
+            // Pure white & vivid accent text
             .textPrimary(0xFFFFFFFF)
-            .textSecondary(0xFFCCCCCC)
+            .textSecondary(0xFFEEEEEE)
             .textPositive(0xFF00FF00)
-            .textNegative(0xFFFF0000)
+            .textNegative(0xFFFF3333)
             .textWarning(0xFFFFFF00)
+            .textHighlight(0xFFFFFF00)
+            .textTitle(0xFFFFFF00)
 
-            // High contrast tabs
-            .tabBg(0xFF000000)
-            .tabBgSelected(0xFF333333)
+            // High contrast tabs, sliders & quick bag
+            .tabBg(0xFF585858)
+            .tabBgSelected(0xFF888888)
             .tabBorder(0xFFFFFFFF)
+            .sliderBg(0xFF181818)
+            .sliderKnob(0xFFFFFF00)
+            .quickBagBg(0xFF585858)
 
             // Increase saturation
             .uiSaturation(1.3f)

@@ -89,6 +89,11 @@ public class Gold extends Item {
 	@Override
 	public Item random() {
 		quantity = Random.IntRange( 30 + Dungeon.depth * 10, 60 + Dungeon.depth * 20 );
+		float mult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.GOLD_DROP, 0.1f, 10.0f);
+		if (mult != 1.0f) {
+			quantity = Math.max(1, Math.round(quantity * mult));
+		}
 		return this;
 	}
 

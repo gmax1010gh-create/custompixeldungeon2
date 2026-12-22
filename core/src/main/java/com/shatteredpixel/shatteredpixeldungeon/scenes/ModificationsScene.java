@@ -32,7 +32,6 @@ import com.shatteredpixel.shatteredpixeldungeon.windows.WndModManager;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndModMarketplace;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.Image;
-import com.watabou.utils.DeviceCompat;
 
 /**
  * Full-screen scene for mod management.
@@ -67,27 +66,51 @@ public class ModificationsScene extends PixelScene {
             add(bg);
         }
 
-        boolean portraitMobile = (!DeviceCompat.isDesktop() && !PixelScene.landscape());
-        int margin = portraitMobile ? 8 : 16;
-        int contentWidth = Math.min(w - margin * 2, 280);
-        int buttonHeight = portraitMobile ? 18 : 24;
+        com.watabou.utils.RectF insets = getCommonInsets();
+        float safeX = insets.left;
+        float safeY = insets.top;
+        float safeW = w - insets.left - insets.right;
+
+        boolean portrait = safeW < 220;
+        int margin = portrait ? 8 : 16;
+        int contentWidth = (int) Math.min(safeW - margin * 2, 280);
+        int buttonHeight = portrait ? 20 : 24;
         int buttonSpacing = 8;
 
         // Center content horizontally
-        int startX = (w - contentWidth) / 2;
-        float pos = margin;
+        float startX = safeX + (safeW - contentWidth) / 2f;
+        float pos = safeY + margin;
+
+        // === EXIT BUTTON (top right corner, inset-safe) ===
+        ExitButton btnExit = new ExitButton() {
+            @Override
+            protected void onClick() {
+                onBackPressed();
+            }
+        };
+        btnExit.setRect(safeX + safeW - 22f, safeY + 2f, 20f, 20f);
+        add(btnExit);
 
         // === TITLE WITH ICON ===
         Image titleIcon = Icons.get(Icons.PREFS);
+        if (portrait && titleIcon.height() > 12) {
+            titleIcon.scale.set(12f / titleIcon.height());
+        }
         titleIcon.x = startX;
         titleIcon.y = pos;
+        align(titleIcon);
         add(titleIcon);
 
-        RenderedTextBlock title = renderTextBlock("MODIFICATIONS", 12);
+        RenderedTextBlock title = renderTextBlock("MODIFICATIONS", portrait ? 9 : 12);
         title.hardlight(0xFFCC00);
-        title.setPos(titleIcon.x + titleIcon.width() + 6, pos + 2);
+        float titleMaxW = Math.max(60f, btnExit.left() - (titleIcon.x + titleIcon.width() + 6f) - 2f);
+        if (title.width() > titleMaxW) {
+            title.maxWidth((int) titleMaxW);
+        }
+        title.setPos(titleIcon.x + titleIcon.width() + 6, pos + (portrait ? 2 : 1));
+        align(title);
         add(title);
-        pos = title.bottom() + 16;
+        pos = Math.max(title.bottom(), titleIcon.y + titleIcon.height()) + 12;
 
         // === SUBTITLE ===
         RenderedTextBlock subtitle = renderTextBlock("Mods can add new content, change sprites, and modify gameplay",
@@ -96,13 +119,13 @@ public class ModificationsScene extends PixelScene {
         subtitle.maxWidth(contentWidth);
         subtitle.setPos(startX, pos);
         add(subtitle);
-        pos = subtitle.bottom() + 20;
+        pos = subtitle.bottom() + 16;
 
         // === MANAGE MODS BUTTON ===
         StyledButton btnManageMods = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Manage Mods") {
             @Override
             protected void onClick() {
-                ShatteredPixelDungeon.scene().add(new WndModManager());
+                ShatteredPixelDungeon.scene().addToFront(new WndModManager());
             }
         };
         btnManageMods.icon(Icons.get(Icons.CHECKED));
@@ -113,6 +136,7 @@ public class ModificationsScene extends PixelScene {
         // Manage mods description
         RenderedTextBlock manageDesc = renderTextBlock("Enable or disable installed mods", 6);
         manageDesc.hardlight(0x888888);
+        manageDesc.maxWidth(contentWidth - 8);
         manageDesc.setPos(startX + 4, pos);
         add(manageDesc);
         pos = manageDesc.bottom() + 12;
@@ -121,7 +145,7 @@ public class ModificationsScene extends PixelScene {
         StyledButton btnMarketplace = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Browse Marketplace") {
             @Override
             protected void onClick() {
-                ShatteredPixelDungeon.scene().add(new WndModMarketplace());
+                ShatteredPixelDungeon.scene().addToFront(new WndModMarketplace());
             }
         };
         btnMarketplace.icon(Icons.get(Icons.NEWS));
@@ -132,6 +156,7 @@ public class ModificationsScene extends PixelScene {
         // Marketplace description
         RenderedTextBlock marketDesc = renderTextBlock("Download mods from the online marketplace", 6);
         marketDesc.hardlight(0x888888);
+        marketDesc.maxWidth(contentWidth - 8);
         marketDesc.setPos(startX + 4, pos);
         add(marketDesc);
         pos = marketDesc.bottom() + 12;
@@ -140,7 +165,7 @@ public class ModificationsScene extends PixelScene {
         StyledButton btnModCreator = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Mod Creator") {
             @Override
             protected void onClick() {
-                ShatteredPixelDungeon.scene().add(new WndModCreator());
+                ShatteredPixelDungeon.scene().addToFront(new WndModCreator());
             }
         };
         btnModCreator.icon(Icons.get(Icons.CHANGES));
@@ -151,20 +176,15 @@ public class ModificationsScene extends PixelScene {
         // Creator description
         RenderedTextBlock creatorDesc = renderTextBlock("Create your own mods to share or sell", 6);
         creatorDesc.hardlight(0x888888);
+        creatorDesc.maxWidth(contentWidth - 8);
         creatorDesc.setPos(startX + 4, pos);
         add(creatorDesc);
-        pos = creatorDesc.bottom() + 24;
-
-        // === EXIT BUTTON (top right corner for back navigation) ===
-        ExitButton btnExit = new ExitButton() {
-            @Override
-            protected void onClick() {
-                ShatteredPixelDungeon.switchNoFade(CustomizerScene.class);
-            }
-        };
-        btnExit.setPos(w - btnExit.width(), 0);
-        add(btnExit);
 
         fadeIn();
+    }
+
+    @Override
+    protected void onBackPressed() {
+        ShatteredPixelDungeon.switchNoFade(CustomizerScene.class);
     }
 }

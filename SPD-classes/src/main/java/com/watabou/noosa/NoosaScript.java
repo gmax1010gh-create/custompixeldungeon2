@@ -152,19 +152,20 @@ public class NoosaScript extends Script {
 	}
 
 	public static float brightnessMulti = 1f;
-	
-	public void lighting( float rm, float gm, float bm, float am, float ra, float ga, float ba, float aa ) {
-		rm *= brightnessMulti;
-		gm *= brightnessMulti;
-		bm *= brightnessMulti;
 
-		if (Visual.isGlobalInvert()) {
-			// Invert RGB: col.rgb = 1 - (tex.rgb*rm + ra)
-			// Preserve alpha: col.a = tex.a*am + aa
-			uColorM.value4f( -rm, -gm, -bm, am );
-			uColorA.value4f( 1f - ra, 1f - ga, 1f - ba, aa );
+	// Allows specific overlays (e.g. FogOfWar) to bypass global color inversion
+	// so unexplored black tiles do not become blinding solid white.
+	public static boolean suppressInvert = false;
+
+	public void lighting( float rm, float gm, float bm, float am, float ra, float ga, float ba, float aa ) {
+		if (Visual.isGlobalInvert() && !suppressInvert) {
+			// First invert un-brightened RGB: inv = 1 - (tex*rm + ra)
+			// Then apply brightnessMulti so increasing brightness still brightens inverted output:
+			// out = brightnessMulti * (1 - (tex*rm + ra)) = tex*(-rm*brightnessMulti) + (1 - ra)*brightnessMulti
+			uColorM.value4f( -rm * brightnessMulti, -gm * brightnessMulti, -bm * brightnessMulti, am );
+			uColorA.value4f( (1f - ra) * brightnessMulti, (1f - ga) * brightnessMulti, (1f - ba) * brightnessMulti, aa );
 		} else {
-			uColorM.value4f( rm, gm, bm, am );
+			uColorM.value4f( rm * brightnessMulti, gm * brightnessMulti, bm * brightnessMulti, am );
 			uColorA.value4f( ra, ga, ba, aa );
 		}
 	}

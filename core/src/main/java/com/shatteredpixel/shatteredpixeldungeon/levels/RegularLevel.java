@@ -221,6 +221,10 @@ public abstract class RegularLevel extends Level {
 	
 	@Override
 	public int mobLimit() {
+		if (com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getBoolean(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.DISABLE_ENEMIES, false)) {
+			return 0;
+		}
 		if (Dungeon.depth <= 1){
 			if (!Statistics.amuletObtained) return 0;
 			else                            return 10;
@@ -230,13 +234,31 @@ public abstract class RegularLevel extends Level {
 		if (feeling == Feeling.LARGE){
 			mobs = (int)Math.ceil(mobs * 1.33f);
 		}
+		float spawnRate = com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ENEMY_SPAWN_RATE, 1.0f);
+		if (spawnRate <= 0f) return 0;
+		if (Math.abs(spawnRate - 1.0f) > 0.01f) {
+			mobs = Math.max(1, Math.round(mobs * spawnRate));
+		}
 		return mobs;
 	}
 	
 	@Override
 	protected void createMobs() {
+		if (com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getBoolean(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.DISABLE_ENEMIES, false)) {
+			return;
+		}
 		//on floor 1, 8 pre-set mobs are created so the player can get level 2.
-		int mobsToSpawn = Dungeon.depth == 1 ? 8 : mobLimit();
+		int mobsToSpawn;
+		if (Dungeon.depth == 1) {
+			float spawnRate = com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getFloat(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ENEMY_SPAWN_RATE, 1.0f);
+			mobsToSpawn = spawnRate <= 0f ? 0 : Math.max(1, Math.round(8 * spawnRate));
+		} else {
+			mobsToSpawn = mobLimit();
+		}
+		if (mobsToSpawn <= 0) return;
 
 		ArrayList<Room> stdRooms = new ArrayList<>();
 		for (Room room : rooms) {
@@ -275,13 +297,16 @@ public abstract class RegularLevel extends Level {
 			spawning.add(mob);
 		}
 
-		while (!spawning.isEmpty()) {
+		int maxAttempts = Math.max(100, mobsToSpawn * 15);
+		int attempts = 0;
+		while (!spawning.isEmpty() && attempts++ < maxAttempts) {
 			Mob mob = spawning.get(0);
 			Room roomToSpawn;
 			
 			if (!stdRoomIter.hasNext()) {
 				stdRoomIter = stdRooms.iterator();
 			}
+			if (!stdRoomIter.hasNext()) break;
 			roomToSpawn = stdRoomIter.next();
 
 			int tries = 30;
@@ -332,64 +357,6 @@ public abstract class RegularLevel extends Level {
 				losBlocking[m.pos] = false;
 			}
 
-		}
-
-		// Ensure required Halloween spawns are present on qualifying floors (non-boss regular levels)
-		ensureHalloweenGuaranteedMobs();
-	}
-
-	// Adds missing required mobs for Halloween theme after standard spawning.
-	private void ensureHalloweenGuaranteedMobs(){
-		if (!"halloween".equals(com.shatteredpixel.shatteredpixeldungeon.SPDSettings.theme())) return;
-		ArrayList<Class<? extends Mob>> required = new ArrayList<>();
-		if (Dungeon.depth > 4)  required.add(com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Slime.class);
-		if (Dungeon.depth > 6)  required.add(com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Skeleton.class);
-		if (Dungeon.depth > 11) required.add(com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Bat.class);
-		if (Dungeon.depth > 16) required.add(com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Ghoul.class);
-		if (required.isEmpty()) return;
-		java.util.function.Predicate<Class<? extends Mob>> present = cls -> {
-			for (Mob m : mobs){ if (cls.isInstance(m)) return true; }
-			return false;
-		};
-		for (Class<? extends Mob> cls : required){
-			if (present.test(cls)) continue;
-			Mob add = com.watabou.utils.Reflection.newInstance(cls);
-			if (add == null) continue;
-			int cell = randomDestination(add);
-			if (cell == -1) cell = randomRespawnCell(add);
-			if (cell == -1) continue;
-			add.pos = cell;
-			if (mobs.size() >= mobLimit()){
-				Mob replaceCandidate = null;
-				outerLoop:
-				for (Mob cur : mobs){
-					for (Class<? extends Mob> req : required){
-						if (req.isInstance(cur)){
-							continue outerLoop; // skip required mobs
-						}
-					}
-					replaceCandidate = cur;
-					break;
-				}
-				if (replaceCandidate != null){
-					int pos = replaceCandidate.pos;
-					mobs.remove(replaceCandidate);
-					add.pos = pos; // inherit position of removed mob
-					mobs.add(add);
-				} else {
-					continue; // no non-required mob available to replace
-				}
-			} else {
-				mobs.add(add);
-			}
-			com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff.affect(
-					add,
-					com.shatteredpixel.shatteredpixeldungeon.actors.buffs.ChampionEnemy.HalloweenScaled.class
-			);
-			if (map[add.pos] == Terrain.HIGH_GRASS || map[add.pos] == Terrain.FURROWED_GRASS) {
-				map[add.pos] = Terrain.GRASS;
-				losBlocking[add.pos] = false;
-			}
 		}
 	}
 
@@ -459,6 +426,11 @@ public abstract class RegularLevel extends Level {
 
 		if (feeling == Feeling.LARGE){
 			nItems += 2;
+		}
+
+		float dropMult = Generator.customDropRateMultiplier();
+		if (Math.abs(dropMult - 1.0f) > 0.001f) {
+			nItems = Math.max(0, Math.round(nItems * dropMult));
 		}
 		
 		for (int i=0; i < nItems; i++) {

@@ -54,8 +54,9 @@ public class Regeneration extends Buff {
 				Buff.affect(Dungeon.hero, ChaoticCenser.CenserGasTracker.class);
 			}
 
-			// Get regen mode from customizer
-			int regenMode = CustomizerSettings.getRegenSystem();
+			// Get regen mode from customizer (canonical key, guarded by customMode)
+			int regenMode = com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getInt(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.MECH_REGEN_SYSTEM, 0);
 			// FIX Bug R-1/R-2: Check instanceof and null safety before casting
 			if (!(target instanceof Hero)) {
 				spend(TICK);
@@ -84,6 +85,9 @@ public class Regeneration extends Buff {
 					break;
 				case 4: // OUT OF COMBAT ONLY - only regen when no enemies visible
 					customRegenAllowed = (hero.visibleEnemies() == 0);
+					break;
+				case 5: // DISABLED - no natural regeneration
+					customRegenAllowed = false;
 					break;
 			}
 

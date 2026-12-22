@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -22,86 +22,115 @@
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.ui.Component;
 
 /**
- * Phase 3 Tier 4 - System 3.9D: Danger Level Indicator
- * Visual warning indicator that changes color based on danger level (0-5)
+ * Compact HUD danger-level badge showing current combat danger (1-5).
+ * Gated on Custom Mode and hidden when danger level is 0 (safe).
  */
 public class DangerLevelIndicator extends Component {
 
-    private static final float WIDTH = 20;
-    private static final float HEIGHT = 20;
+	private static final float WIDTH = 14f;
+	private static final float HEIGHT = 14f;
 
-    private ColorBlock bg;
-    private int lastDangerLevel = -1;
+	private ColorBlock border;
+	private ColorBlock fill;
+	private RenderedTextBlock label;
+	private int lastDangerLevel = -1;
 
-    public DangerLevelIndicator() {
-        super();
+	public DangerLevelIndicator() {
+		super();
 
-        bg = new ColorBlock(WIDTH, HEIGHT, 0xFF000000);
-        add(bg);
+		border = new ColorBlock(WIDTH, HEIGHT, 0xCC111111);
+		add(border);
 
-        setSize(WIDTH, HEIGHT);
-    }
+		fill = new ColorBlock(WIDTH - 2, HEIGHT - 2, 0xFF000000);
+		add(fill);
 
-    @Override
-    protected void layout() {
-        bg.x = x;
-        bg.y = y;
-    }
+		label = PixelScene.renderTextBlock("!", 7);
+		add(label);
 
-    @Override
-    public void update() {
-        super.update();
+		setSize(WIDTH, HEIGHT);
+		visible = false;
+	}
 
-        // Only show if feature is enabled
-        if (!CustomizerSettings.isDangerIndicatorsEnabled()) {
-            visible = false;
-            return;
-        }
+	@Override
+	protected void layout() {
+		super.layout();
+		border.size(WIDTH, HEIGHT);
+		border.x = x;
+		border.y = y;
 
-        visible = true;
+		fill.size(WIDTH - 2, HEIGHT - 2);
+		fill.x = x + 1;
+		fill.y = y + 1;
 
-        // Get danger level from hero
-        if (Dungeon.hero == null || !Dungeon.hero.isAlive()) {
-            visible = false;
-            return;
-        }
+		label.setPos(
+				x + (WIDTH - label.width()) / 2f,
+				y + (HEIGHT - label.height()) / 2f);
+		PixelScene.align(label);
+	}
 
-        int dangerLevel = Dungeon.hero.getDangerLevel();
+	@Override
+	public void update() {
+		super.update();
 
-        // Only update color if danger level changed
-        if (dangerLevel != lastDangerLevel) {
-            lastDangerLevel = dangerLevel;
+		if (!SPDSettings.customMode() || !CustomizerSettings.isDangerIndicatorsEnabled()) {
+			visible = false;
+			return;
+		}
 
-            int color;
+		if (Dungeon.hero == null || !Dungeon.hero.isAlive()) {
+			visible = false;
+			return;
+		}
 
-            switch(dangerLevel) {
-                case 0:
-                    color = 0xFF000000; // Black - safe
-                    break;
-                case 1:
-                    color = 0xFF00FF00; // Green - caution
-                    break;
-                case 2:
-                    color = 0xFFFFFF00; // Yellow - warning
-                    break;
-                case 3:
-                    color = 0xFFFF8800; // Orange - danger
-                    break;
-                case 4:
-                    color = 0xFFFF4400; // Red-orange - high danger
-                    break;
-                case 5:
-                default:
-                    color = 0xFFFF0000; // Red - critical
-                    break;
-            }
+		int dangerLevel = Dungeon.hero.getDangerLevel();
+		if (dangerLevel <= 0) {
+			visible = false;
+			lastDangerLevel = 0;
+			return;
+		}
 
-            bg.color(color);
-        }
-    }
+		visible = true;
+
+		if (dangerLevel != lastDangerLevel) {
+			lastDangerLevel = dangerLevel;
+
+			int fillColor;
+			String glyph;
+			switch (dangerLevel) {
+				case 1:
+					fillColor = 0xCC228833; // Green - caution
+					glyph = "1";
+					break;
+				case 2:
+					fillColor = 0xCCAA9900; // Yellow - warning
+					glyph = "2";
+					break;
+				case 3:
+					fillColor = 0xCCCC6600; // Orange - danger
+					glyph = "!";
+					break;
+				case 4:
+					fillColor = 0xCCDD3300; // Red-orange - high danger
+					glyph = "!";
+					break;
+				case 5:
+				default:
+					fillColor = 0xCCDD0000; // Red - critical
+					glyph = "!!";
+					break;
+			}
+
+			fill.color(fillColor);
+			label.text(glyph);
+			label.hardlight(0xFFFFFF);
+			layout();
+		}
+	}
 }

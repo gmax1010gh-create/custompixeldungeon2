@@ -158,9 +158,54 @@ public class ScrollPane extends Component {
 		return content;
 	}
 
+	/**
+	 * Restores scroll controller pointer priority above dynamically rebuilt content children.
+	 * Call after clearing and repopulating content inside an active window/scene.
+	 */
+	public void giveScrollPriority() {
+		if (controller != null) {
+			controller.givePointerPriority();
+		}
+	}
+
 	//TODO might be nice to have pointer down and up here too!
 	// this would allow sub-elements to behave more like real buttons
 	public void onClick( float x, float y ) {
+	}
+
+	private static final java.lang.reflect.Field GROUP_MEMBERS_FIELD;
+	static {
+		java.lang.reflect.Field f = null;
+		try {
+			f = com.watabou.noosa.Group.class.getDeclaredField("members");
+			f.setAccessible(true);
+		} catch (Throwable ignored) {
+		}
+		GROUP_MEMBERS_FIELD = f;
+	}
+
+	@SuppressWarnings("unchecked")
+	private static void cancelChildPointers( com.watabou.noosa.Group group, PointerEvent source ) {
+		if (group == null || GROUP_MEMBERS_FIELD == null) return;
+		java.util.ArrayList<com.watabou.noosa.Gizmo> list;
+		try {
+			list = (java.util.ArrayList<com.watabou.noosa.Gizmo>) GROUP_MEMBERS_FIELD.get(group);
+		} catch (Throwable ignored) {
+			return;
+		}
+		if (list == null) return;
+		PointerEvent cancelEvt = new PointerEvent(
+				(int) source.current.x, (int) source.current.y,
+				source.id, PointerEvent.Type.CANCEL, source.button);
+		for (int i = 0; i < list.size(); i++) {
+			com.watabou.noosa.Gizmo g = list.get(i);
+			if (g == null || !g.exists) continue;
+			if (g instanceof com.watabou.noosa.PointerArea) {
+				((com.watabou.noosa.PointerArea) g).onSignal(cancelEvt);
+			} else if (g instanceof com.watabou.noosa.Group) {
+				cancelChildPointers((com.watabou.noosa.Group) g, source);
+			}
+		}
 	}
 
 	public class PointerController extends ScrollArea {
@@ -170,8 +215,8 @@ public class ScrollPane extends Component {
 		public PointerController() {
 			super( 0, 0, 0, 0 );
 			dragThreshold = PixelScene.defaultZoom * 8;
-		blockLevel = NEVER_BLOCK;
-	}
+			blockLevel = NEVER_BLOCK;
+		}
 		
 		@Override
 		protected void onScroll(ScrollEvent event) {
@@ -207,10 +252,24 @@ public class ScrollPane extends Component {
 
 			} else if (PointF.distance( event.current, event.start ) > dragThreshold) {
 
+				boolean canScrollH = content.width() > width + 1;
+				boolean canScrollV = content.height() > height + 1;
+				float dx = Math.abs(event.current.x - event.start.x);
+				float dy = Math.abs(event.current.y - event.start.y);
+
+				// Let horizontal gestures pass through to OptionSliders when only vertical scrolling applies
+				if (!canScrollH && dx > dy * 1.25f) {
+					return;
+				}
+				if (!canScrollV && !canScrollH) {
+					return;
+				}
+
 				dragging = true;
 				lastPos.set( event.current );
 				thumb.am = 1;
-
+				// Cancel any in-progress child Button/CheckBox/OptionSlider press inside content
+				cancelChildPointers(content, event);
 			}
 		}
 		
@@ -232,7 +291,9 @@ public class ScrollPane extends Component {
 				c.scroll.y = 0;
 			}
 			
-			thumb.y = y + height * c.scroll.y / content.height();
+			if (content.height() > 0) {
+				thumb.y = y + height * c.scroll.y / content.height();
+			}
 			
 			lastPos.set( current );
 			

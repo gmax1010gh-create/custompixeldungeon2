@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -23,33 +23,39 @@ package com.shatteredpixel.shatteredpixeldungeon.customruns.randomization;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig;
-import com.shatteredpixel.shatteredpixeldungeon.items.*;
-import com.shatteredpixel.shatteredpixeldungeon.items.armor.*;
-import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.*;
-import com.shatteredpixel.shatteredpixeldungeon.items.potions.*;
-import com.shatteredpixel.shatteredpixeldungeon.items.rings.*;
-import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.*;
-import com.shatteredpixel.shatteredpixeldungeon.items.weapon.*;
-import com.shatteredpixel.shatteredpixeldungeon.items.weapon.curses.*;
-import com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.*;
-import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.*;
-import com.shatteredpixel.shatteredpixeldungeon.items.wands.*;
+import com.shatteredpixel.shatteredpixeldungeon.items.Generator;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.CloakOfShadows;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
+import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfIdentify;
+import com.shatteredpixel.shatteredpixeldungeon.items.trinkets.Trinket;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Blazing;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.curses.Wayward;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.WornShortsword;
 import com.watabou.utils.Random;
+import com.watabou.utils.Reflection;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
 
 /**
- * ItemRandomizer - Backend for Item Randomization Options
- * 
- * Handles:
- * 1. Random Drop Tables - Randomizes loot pools
- * 2. Random Enchants/Glyphs - Randomizes or rerolls enchantments
- * 3. Random Consumable Effects - Shuffles potion/scroll identities
- * 4. Shuffle Artifact Pool - Redistributes artifact appearances
- * 5. Shuffle Ring Pool - Redistributes ring appearances
- * 6. Shuffle Weapon Types - Mixes weapon types across tiers
- * 
- * Uses seeded RNG for reproducible randomization.
+ * ItemRandomizer - Backend for Item Randomization Options.
+ *
+ * Pulls live pools directly from SPD v4.0.4 registries (Weapon.Enchantment,
+ * Armor.Glyph, Generator.Category) so new items/enchantments/curses/trinkets
+ * (Crystal, Eldritch, Venomous, Vorpal, Pressurized, Wondrous, SkeletonKey artifact,
+ * RingOfArcana, Rapier, Cudgel, Sickle, Katana, WarScythe, CrackedSpyglass) are
+ * automatically included and never drift out of sync.
  */
 public class ItemRandomizer {
 
@@ -60,102 +66,79 @@ public class ItemRandomizer {
     // Pool shuffles
     private static ArrayList<Class<? extends Artifact>> shuffledArtifacts;
     private static ArrayList<Class<? extends Ring>> shuffledRings;
+    private static ArrayList<Class<? extends Trinket>> shuffledTrinkets;
     private static HashMap<Integer, ArrayList<Class<? extends MeleeWeapon>>> shuffledWeaponsByTier;
 
-    // All potion classes
-    private static final Class<?>[] ALL_POTIONS = {
-            PotionOfHealing.class,
-            PotionOfStrength.class,
-            PotionOfToxicGas.class,
-            PotionOfLiquidFlame.class,
-            PotionOfParalyticGas.class,
-            PotionOfLevitation.class,
-            PotionOfMindVision.class,
-            PotionOfPurity.class,
-            PotionOfInvisibility.class,
-            PotionOfExperience.class,
-            PotionOfFrost.class,
-            PotionOfHaste.class
-    };
+    /** Build live weapon enchantment pool from Weapon.Enchantment (includes v4.0.4 additions). */
+    private static ArrayList<Class<? extends Weapon.Enchantment>> getAllEnchantClasses() {
+        ArrayList<Class<? extends Weapon.Enchantment>> list = new ArrayList<>();
+        for (Class<?> c : Weapon.Enchantment.common) {
+            list.add((Class<? extends Weapon.Enchantment>) c);
+        }
+        for (Class<?> c : Weapon.Enchantment.uncommon) {
+            list.add((Class<? extends Weapon.Enchantment>) c);
+        }
+        for (Class<?> c : Weapon.Enchantment.rare) {
+            list.add((Class<? extends Weapon.Enchantment>) c);
+        }
+        return list;
+    }
 
-    // All scroll classes
-    private static final Class<?>[] ALL_SCROLLS = {
-            ScrollOfIdentify.class,
-            ScrollOfRemoveCurse.class,
-            ScrollOfUpgrade.class,
-            ScrollOfRecharging.class,
-            ScrollOfMagicMapping.class,
-            ScrollOfTeleportation.class,
-            ScrollOfLullaby.class,
-            ScrollOfMirrorImage.class,
-            ScrollOfRage.class,
-            ScrollOfRetribution.class,
-            ScrollOfTerror.class,
-            ScrollOfTransmutation.class
-    };
+    /** Build live weapon curse pool from Weapon.Enchantment.curses (includes v4.0.4 additions). */
+    private static ArrayList<Class<? extends Weapon.Enchantment>> getAllCurseClasses() {
+        ArrayList<Class<? extends Weapon.Enchantment>> list = new ArrayList<>();
+        for (Class<?> c : Weapon.Enchantment.curses) {
+            list.add((Class<? extends Weapon.Enchantment>) c);
+        }
+        return list;
+    }
 
-    // All artifact classes
-    private static final Class<?>[] ALL_ARTIFACTS = {
-            CloakOfShadows.class,
-            AlchemistsToolkit.class,
-            DriedRose.class,
-            EtherealChains.class,
-            HornOfPlenty.class,
-            MasterThievesArmband.class,
-            SandalsOfNature.class,
-            TalismanOfForesight.class,
-            TimekeepersHourglass.class,
-            UnstableSpellbook.class,
-            ChaliceOfBlood.class
-    };
+    /** Build live lootable artifact pool (includes v4.0.4 SkeletonKey, excludes class-unique CloakOfShadows/HolyTome). */
+    private static ArrayList<Class<? extends Artifact>> getAllArtifactClasses() {
+        ArrayList<Class<? extends Artifact>> list = new ArrayList<>();
+        for (Class<?> c : Generator.Category.ARTIFACT.classes) {
+            if (c == CloakOfShadows.class || c == HolyTome.class) continue;
+            list.add((Class<? extends Artifact>) c);
+        }
+        return list;
+    }
 
-    // All ring classes
-    private static final Class<?>[] ALL_RINGS = {
-            RingOfAccuracy.class,
-            RingOfElements.class,
-            RingOfEnergy.class,
-            RingOfEvasion.class,
-            RingOfForce.class,
-            RingOfFuror.class,
-            RingOfHaste.class,
-            RingOfMight.class,
-            RingOfSharpshooting.class,
-            RingOfTenacity.class,
-            RingOfWealth.class
-    };
+    /** Build live ring pool (includes RingOfArcana). */
+    private static ArrayList<Class<? extends Ring>> getAllRingClasses() {
+        ArrayList<Class<? extends Ring>> list = new ArrayList<>();
+        for (Class<?> c : Generator.Category.RING.classes) {
+            list.add((Class<? extends Ring>) c);
+        }
+        return list;
+    }
 
-    // Weapon enchantment classes
-    private static final Class<?>[] ALL_ENCHANTS = {
-            Blazing.class,
-            Chilling.class,
-            Kinetic.class,
-            Shocking.class,
-            Blocking.class,
-            Blooming.class,
-            Elastic.class,
-            Lucky.class,
-            Projecting.class,
-            Unstable.class,
-            Corrupting.class,
-            Grim.class,
-            Vampiric.class
-    };
+    /** Build live trinket pool (includes v4.0.4 CrackedSpyglass). */
+    private static ArrayList<Class<? extends Trinket>> getAllTrinketClasses() {
+        ArrayList<Class<? extends Trinket>> list = new ArrayList<>();
+        for (Class<?> c : Generator.Category.TRINKET.classes) {
+            list.add((Class<? extends Trinket>) c);
+        }
+        return list;
+    }
 
-    // Weapon curse classes
-    private static final Class<?>[] ALL_CURSES = {
-            Annoying.class,
-            Displacing.class,
-            Dazzling.class,
-            Explosive.class,
-            Sacrificial.class,
-            Wayward.class,
-            Polarized.class,
-            Friendly.class
-    };
+    private static ArrayList<Class<? extends Potion>> getAllPotionClasses() {
+        ArrayList<Class<? extends Potion>> list = new ArrayList<>();
+        for (Class<?> c : Generator.Category.POTION.classes) {
+            list.add((Class<? extends Potion>) c);
+        }
+        return list;
+    }
+
+    private static ArrayList<Class<? extends Scroll>> getAllScrollClasses() {
+        ArrayList<Class<? extends Scroll>> list = new ArrayList<>();
+        for (Class<?> c : Generator.Category.SCROLL.classes) {
+            list.add((Class<? extends Scroll>) c);
+        }
+        return list;
+    }
 
     /**
      * Initialize all randomization mappings for a new run.
-     * Call once at game start with the run seed.
      */
     public static void initialize(long seed) {
         Random.pushGenerator(seed);
@@ -164,19 +147,18 @@ public class ItemRandomizer {
         initializeScrollMapping();
         initializeArtifactShuffle();
         initializeRingShuffle();
+        initializeTrinketShuffle();
         initializeWeaponShuffle();
 
         Random.popGenerator();
     }
 
-    /**
-     * Reset all mappings (for new game).
-     */
     public static void reset() {
         potionMapping = null;
         scrollMapping = null;
         shuffledArtifacts = null;
         shuffledRings = null;
+        shuffledTrinkets = null;
         shuffledWeaponsByTier = null;
     }
 
@@ -184,25 +166,7 @@ public class ItemRandomizer {
     // RANDOM DROP TABLES
     // ========================================================================
 
-    /**
-     * Get a random item from any category.
-     * Used when drop tables are randomized.
-     */
     public static Item getRandomDrop(int depth) {
-        // Weight categories by depth appropriateness
-        Generator.Category[] categories = {
-                Generator.Category.WEAPON,
-                Generator.Category.ARMOR,
-                Generator.Category.POTION,
-                Generator.Category.SCROLL,
-                Generator.Category.RING,
-                Generator.Category.ARTIFACT,
-                Generator.Category.WAND,
-                Generator.Category.FOOD,
-                Generator.Category.GOLD
-        };
-
-        // Select random category with weights
         float roll = Random.Float();
         Generator.Category selected;
 
@@ -229,70 +193,48 @@ public class ItemRandomizer {
         return Generator.random(selected);
     }
 
-    /**
-     * Intercept normal item generation and potentially randomize it.
-     * Returns the original item if not randomizing, or a random alternative.
-     */
     public static Item maybeRandomizeItem(Item original, CustomRunConfig.RandomizationModifiers rand) {
         if (rand == null || !rand.randomDropTables) {
             return original;
         }
-
-        // 50% chance to completely randomize the drop
         if (Random.Float() < 0.5f) {
             return getRandomDrop(Dungeon.depth);
         }
-
         return original;
     }
 
     // ========================================================================
-    // RANDOM ENCHANTS/GLYPHS
+    // RANDOM ENCHANTS / GLYPHS / CURSES
     // ========================================================================
 
-    /**
-     * Get a random enchantment for a weapon.
-     */
     public static Weapon.Enchantment getRandomEnchantment() {
         try {
-            Class<?> enchantClass = Random.element(ALL_ENCHANTS);
-            return (Weapon.Enchantment) enchantClass.newInstance();
+            ArrayList<Class<? extends Weapon.Enchantment>> pool = getAllEnchantClasses();
+            return Reflection.newInstance(Random.element(pool));
         } catch (Exception e) {
-            return new Blazing(); // Fallback
+            return new Blazing();
         }
     }
 
-    /**
-     * Get a random curse for a weapon.
-     */
     public static Weapon.Enchantment getRandomCurse() {
         try {
-            Class<?> curseClass = Random.element(ALL_CURSES);
-            return (Weapon.Enchantment) curseClass.newInstance();
+            ArrayList<Class<? extends Weapon.Enchantment>> pool = getAllCurseClasses();
+            return Reflection.newInstance(Random.element(pool));
         } catch (Exception e) {
-            return new Wayward(); // Fallback
+            return new Wayward();
         }
     }
 
-    /**
-     * Get a random glyph for armor.
-     */
     public static Armor.Glyph getRandomGlyph() {
-        // Use the generator's built-in randomization
         return Armor.Glyph.random();
     }
 
-    /**
-     * Maybe randomize an item's enchantment/glyph.
-     */
     public static void maybeRandomizeEnchant(Item item, CustomRunConfig.RandomizationModifiers rand) {
         if (rand == null || !rand.randomEnchantsGlyphs) {
             return;
         }
-
         if (item instanceof Weapon) {
             Weapon weapon = (Weapon) item;
-            // 30% chance to add/change enchantment
             if (Random.Float() < 0.30f) {
                 if (Random.Float() < 0.85f) {
                     weapon.enchant(getRandomEnchantment());
@@ -302,7 +244,6 @@ public class ItemRandomizer {
             }
         } else if (item instanceof Armor) {
             Armor armor = (Armor) item;
-            // 30% chance to add/change glyph
             if (Random.Float() < 0.30f) {
                 armor.inscribe(getRandomGlyph());
             }
@@ -315,37 +256,24 @@ public class ItemRandomizer {
 
     private static void initializePotionMapping() {
         potionMapping = new HashMap<>();
-
-        ArrayList<Class<?>> original = new ArrayList<>(Arrays.asList(ALL_POTIONS));
-        ArrayList<Class<?>> shuffled = new ArrayList<>(original);
+        ArrayList<Class<? extends Potion>> original = getAllPotionClasses();
+        ArrayList<Class<? extends Potion>> shuffled = new ArrayList<>(original);
         Collections.shuffle(shuffled);
-
         for (int i = 0; i < original.size(); i++) {
-            potionMapping.put(
-                    (Class<? extends Potion>) original.get(i),
-                    (Class<? extends Potion>) shuffled.get(i));
+            potionMapping.put(original.get(i), shuffled.get(i));
         }
     }
 
     private static void initializeScrollMapping() {
         scrollMapping = new HashMap<>();
-
-        ArrayList<Class<?>> original = new ArrayList<>(Arrays.asList(ALL_SCROLLS));
-        ArrayList<Class<?>> shuffled = new ArrayList<>(original);
+        ArrayList<Class<? extends Scroll>> original = getAllScrollClasses();
+        ArrayList<Class<? extends Scroll>> shuffled = new ArrayList<>(original);
         Collections.shuffle(shuffled);
-
         for (int i = 0; i < original.size(); i++) {
-            scrollMapping.put(
-                    (Class<? extends Scroll>) original.get(i),
-                    (Class<? extends Scroll>) shuffled.get(i));
+            scrollMapping.put(original.get(i), shuffled.get(i));
         }
     }
 
-    /**
-     * Get the mapped potion class (for Random Consumable Effects).
-     * If a Healing potion is mapped to Toxic Gas, using "Healing" will actually
-     * produce Toxic Gas.
-     */
     public static Class<? extends Potion> getMappedPotion(Class<? extends Potion> original) {
         if (potionMapping == null || !potionMapping.containsKey(original)) {
             return original;
@@ -353,9 +281,6 @@ public class ItemRandomizer {
         return potionMapping.get(original);
     }
 
-    /**
-     * Get the mapped scroll class (for Random Consumable Effects).
-     */
     public static Class<? extends Scroll> getMappedScroll(Class<? extends Scroll> original) {
         if (scrollMapping == null || !scrollMapping.containsKey(original)) {
             return original;
@@ -363,237 +288,125 @@ public class ItemRandomizer {
         return scrollMapping.get(original);
     }
 
-    /**
-     * Create a mapped consumable instance.
-     * The visual appearance matches the original, but the effect is different.
-     */
     public static Potion createMappedPotion(Class<? extends Potion> original, boolean randomized) {
-        if (!randomized || potionMapping == null) {
-            try {
-                return original.newInstance();
-            } catch (Exception e) {
-                return new PotionOfHealing();
-            }
-        }
-
-        Class<? extends Potion> mapped = getMappedPotion(original);
-        try {
-            return mapped.newInstance();
-        } catch (Exception e) {
-            return new PotionOfHealing();
-        }
+        Class<? extends Potion> cls = (randomized && potionMapping != null) ? getMappedPotion(original) : original;
+        Potion p = Reflection.newInstance(cls);
+        return p != null ? p : new PotionOfHealing();
     }
 
-    /**
-     * Create a mapped scroll instance.
-     */
     public static Scroll createMappedScroll(Class<? extends Scroll> original, boolean randomized) {
-        if (!randomized || scrollMapping == null) {
-            try {
-                return original.newInstance();
-            } catch (Exception e) {
-                return new ScrollOfIdentify();
-            }
-        }
-
-        Class<? extends Scroll> mapped = getMappedScroll(original);
-        try {
-            return mapped.newInstance();
-        } catch (Exception e) {
-            return new ScrollOfIdentify();
-        }
+        Class<? extends Scroll> cls = (randomized && scrollMapping != null) ? getMappedScroll(original) : original;
+        Scroll s = Reflection.newInstance(cls);
+        return s != null ? s : new ScrollOfIdentify();
     }
 
     // ========================================================================
-    // SHUFFLE ARTIFACT POOL
+    // SHUFFLE ARTIFACT / RING / TRINKET POOLS
     // ========================================================================
 
     private static void initializeArtifactShuffle() {
-        shuffledArtifacts = new ArrayList<>();
-        for (Class<?> cls : ALL_ARTIFACTS) {
-            shuffledArtifacts.add((Class<? extends Artifact>) cls);
-        }
+        shuffledArtifacts = getAllArtifactClasses();
         Collections.shuffle(shuffledArtifacts);
     }
 
-    /**
-     * Get the next artifact from the shuffled pool.
-     * Each artifact appears exactly once per run.
-     */
     public static Artifact getNextShuffledArtifact(int index) {
-        if (shuffledArtifacts == null || index >= shuffledArtifacts.size()) {
+        if (shuffledArtifacts == null || index < 0 || index >= shuffledArtifacts.size()) {
             return null;
         }
-
-        try {
-            return shuffledArtifacts.get(index).newInstance();
-        } catch (Exception e) {
-            return null;
-        }
+        return Reflection.newInstance(shuffledArtifacts.get(index));
     }
 
-    /**
-     * Get a random artifact from the pool.
-     */
     public static Artifact getRandomArtifact() {
-        if (shuffledArtifacts == null || shuffledArtifacts.isEmpty()) {
-            try {
-                return ((Class<? extends Artifact>) Random.element(ALL_ARTIFACTS)).newInstance();
-            } catch (Exception e) {
-                return null;
-            }
-        }
-
-        try {
-            return Random.element(shuffledArtifacts).newInstance();
-        } catch (Exception e) {
-            return null;
-        }
+        ArrayList<Class<? extends Artifact>> pool =
+                (shuffledArtifacts != null && !shuffledArtifacts.isEmpty())
+                        ? shuffledArtifacts : getAllArtifactClasses();
+        return pool.isEmpty() ? null : Reflection.newInstance(Random.element(pool));
     }
-
-    // ========================================================================
-    // SHUFFLE RING POOL
-    // ========================================================================
 
     private static void initializeRingShuffle() {
-        shuffledRings = new ArrayList<>();
-        for (Class<?> cls : ALL_RINGS) {
-            shuffledRings.add((Class<? extends Ring>) cls);
-        }
+        shuffledRings = getAllRingClasses();
         Collections.shuffle(shuffledRings);
     }
 
-    /**
-     * Get the next ring from the shuffled pool.
-     */
     public static Ring getNextShuffledRing(int index) {
-        if (shuffledRings == null || index >= shuffledRings.size()) {
+        if (shuffledRings == null || index < 0 || index >= shuffledRings.size()) {
             return null;
         }
-
-        try {
-            return shuffledRings.get(index).newInstance();
-        } catch (Exception e) {
-            return null;
-        }
+        return Reflection.newInstance(shuffledRings.get(index));
     }
 
-    /**
-     * Get a random ring from the pool.
-     */
     public static Ring getRandomRing() {
-        if (shuffledRings == null || shuffledRings.isEmpty()) {
-            try {
-                return ((Class<? extends Ring>) Random.element(ALL_RINGS)).newInstance();
-            } catch (Exception e) {
-                return null;
-            }
-        }
+        ArrayList<Class<? extends Ring>> pool =
+                (shuffledRings != null && !shuffledRings.isEmpty())
+                        ? shuffledRings : getAllRingClasses();
+        return pool.isEmpty() ? null : Reflection.newInstance(Random.element(pool));
+    }
 
-        try {
-            return Random.element(shuffledRings).newInstance();
-        } catch (Exception e) {
-            return null;
-        }
+    private static void initializeTrinketShuffle() {
+        shuffledTrinkets = getAllTrinketClasses();
+        Collections.shuffle(shuffledTrinkets);
+    }
+
+    public static Trinket getRandomTrinket() {
+        ArrayList<Class<? extends Trinket>> pool =
+                (shuffledTrinkets != null && !shuffledTrinkets.isEmpty())
+                        ? shuffledTrinkets : getAllTrinketClasses();
+        return pool.isEmpty() ? null : Reflection.newInstance(Random.element(pool));
     }
 
     // ========================================================================
-    // SHUFFLE WEAPON TYPES
+    // SHUFFLE WEAPON TYPES (uses live Generator.wepTiers incl. Rapier/Cudgel/Sickle/Katana/WarScythe)
     // ========================================================================
 
     private static void initializeWeaponShuffle() {
         shuffledWeaponsByTier = new HashMap<>();
-
-        // Collect all melee weapons by tier
-        Class<?>[][] weaponsByTier = {
-                // Tier 1
-                { WornShortsword.class, Gloves.class, Dagger.class, MagesStaff.class },
-                // Tier 2
-                { Shortsword.class, HandAxe.class, Spear.class, Quarterstaff.class, Dirk.class },
-                // Tier 3
-                { Sword.class, Mace.class, Scimitar.class, RoundShield.class, Sai.class, Whip.class },
-                // Tier 4
-                { Longsword.class, BattleAxe.class, Flail.class, RunicBlade.class, AssassinsBlade.class,
-                        Crossbow.class },
-                // Tier 5
-                { Greatsword.class, WarHammer.class, Glaive.class, Greataxe.class, Greatshield.class, Gauntlet.class }
-        };
-
-        // Create cross-tier shuffle
+        int[] tierSizes = new int[Generator.wepTiers.length];
         ArrayList<Class<? extends MeleeWeapon>> allWeapons = new ArrayList<>();
-        for (Class<?>[] tier : weaponsByTier) {
-            for (Class<?> cls : tier) {
-                allWeapons.add((Class<? extends MeleeWeapon>) cls);
+
+        for (int t = 0; t < Generator.wepTiers.length; t++) {
+            Generator.Category cat = Generator.wepTiers[t];
+            tierSizes[t] = cat.classes.length;
+            for (Class<?> c : cat.classes) {
+                allWeapons.add((Class<? extends MeleeWeapon>) c);
             }
         }
         Collections.shuffle(allWeapons);
 
-        // Redistribute into tiers
         int index = 0;
-        for (int tier = 1; tier <= 5; tier++) {
+        for (int t = 0; t < Generator.wepTiers.length; t++) {
             ArrayList<Class<? extends MeleeWeapon>> tierList = new ArrayList<>();
-            int tierSize = weaponsByTier[tier - 1].length;
-            for (int i = 0; i < tierSize && index < allWeapons.size(); i++) {
+            for (int i = 0; i < tierSizes[t] && index < allWeapons.size(); i++) {
                 tierList.add(allWeapons.get(index++));
             }
-            shuffledWeaponsByTier.put(tier, tierList);
+            shuffledWeaponsByTier.put(t + 1, tierList);
         }
     }
 
-    /**
-     * Get a random weapon from a shuffled tier.
-     */
     public static MeleeWeapon getShuffledWeapon(int tier) {
         if (shuffledWeaponsByTier == null || !shuffledWeaponsByTier.containsKey(tier)) {
-            return new WornShortsword(); // Fallback
+            return new WornShortsword();
         }
-
         ArrayList<Class<? extends MeleeWeapon>> tierWeapons = shuffledWeaponsByTier.get(tier);
         if (tierWeapons == null || tierWeapons.isEmpty()) {
             return new WornShortsword();
         }
-
-        try {
-            return Random.element(tierWeapons).newInstance();
-        } catch (Exception e) {
-            return new WornShortsword();
-        }
+        MeleeWeapon w = Reflection.newInstance(Random.element(tierWeapons));
+        return w != null ? w : new WornShortsword();
     }
 
-    /**
-     * Check if weapon shuffling should apply.
-     */
     public static boolean isWeaponShuffleActive(CustomRunConfig.RandomizationModifiers rand) {
         return rand != null && rand.shuffleWeaponTypes;
     }
 
-    // ========================================================================
-    // UTILITY METHODS
-    // ========================================================================
-
-    /**
-     * Get description of item randomization for UI.
-     */
     public static String getRandomizationStatus(CustomRunConfig.RandomizationModifiers rand) {
-        if (rand == null)
-            return "None";
-
+        if (rand == null) return "None";
         ArrayList<String> active = new ArrayList<>();
-        if (rand.randomDropTables)
-            active.add("Drops");
-        if (rand.randomEnchantsGlyphs)
-            active.add("Enchants");
-        if (rand.shuffleConsumableEffects)
-            active.add("Consumables");
-        if (rand.shuffleArtifacts)
-            active.add("Artifacts");
-        if (rand.shuffleRings)
-            active.add("Rings");
-        if (rand.shuffleWeaponTypes)
-            active.add("Weapons");
-
-        if (active.isEmpty())
-            return "None";
-        return String.join(", ", active);
+        if (rand.randomDropTables) active.add("Drops");
+        if (rand.randomEnchantsGlyphs) active.add("Enchants");
+        if (rand.shuffleConsumableEffects) active.add("Consumables");
+        if (rand.shuffleArtifacts) active.add("Artifacts");
+        if (rand.shuffleRings) active.add("Rings");
+        if (rand.shuffleWeaponTypes) active.add("Weapons");
+        return active.isEmpty() ? "None" : String.join(", ", active);
     }
 }

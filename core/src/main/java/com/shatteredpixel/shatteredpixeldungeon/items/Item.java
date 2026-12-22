@@ -126,10 +126,75 @@ public class Item implements Bundlable {
 		return doPickUp( hero, hero.pos );
 	}
 
+	private static boolean throwingItem = false;
+
+	private boolean isBlockedByNoItemsChallenge() {
+		int mode = CustomizerSettings.getNoItemsMode();
+		if (mode <= 0) return false;
+
+		// Always exempt essential progression, quest, key, bag, waterskin, and v4.0.4 Vault items
+		if (this instanceof com.shatteredpixel.shatteredpixeldungeon.items.keys.Key
+				|| this instanceof Waterskin
+				|| this instanceof Amulet
+				|| this instanceof Bag
+				|| this instanceof LostBackpack
+				|| this instanceof Ankh
+				|| this instanceof Dewdrop
+				|| this instanceof Gold
+				|| this.getClass().getName().contains(".items.quest.")) {
+			return false;
+		}
+
+		if (mode == 1) {
+			// No Consumables
+			return this instanceof com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion
+					|| this instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll
+					|| this instanceof com.shatteredpixel.shatteredpixeldungeon.items.food.Food
+					|| this instanceof com.shatteredpixel.shatteredpixeldungeon.items.stones.Runestone
+					|| this instanceof Torch
+					|| this instanceof Honeypot
+					|| this instanceof com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb;
+		} else if (mode == 2) {
+			// No Gear
+			return this instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon
+					|| this instanceof com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor
+					|| this instanceof com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring
+					|| this instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand
+					|| this instanceof com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact
+					|| this instanceof com.shatteredpixel.shatteredpixeldungeon.items.trinkets.Trinket;
+		} else {
+			// Mode 3: Nothing (all non-essential items blocked)
+			return true;
+		}
+	}
+
+	private void applyCustomAutoIdentify() {
+		if (!com.shatteredpixel.shatteredpixeldungeon.Customizations.isActiveCustomGameplay()) return;
+		if (isIdentified()) return;
+
+		if (com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.AUTO_IDENTIFY)) {
+			identify(false);
+			return;
+		}
+		if (com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.AUTO_IDENTIFY_CONSUMABLES)
+				&& (this instanceof com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion
+				|| this instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll
+				|| this instanceof com.shatteredpixel.shatteredpixeldungeon.items.stones.Runestone)) {
+			identify(false);
+			return;
+		}
+		float idChance = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.IDENTIFY_CHANCE, 0.0f, 1.0f);
+		if (idChance > 0f && com.watabou.utils.Random.Float() < idChance) {
+			identify(false);
+		}
+	}
+
 	public boolean doPickUp(Hero hero, int pos) {
-		// PHASE 5: Block item pickup if No Items Challenge is enabled
-		if (CustomizerSettings.getBooleanSafe(CustomizerSettings.KEY_NO_ITEMS, false)) {
-			GLog.w("No Items Challenge: Cannot pick up items!");
+		if (isBlockedByNoItemsChallenge()) {
+			GLog.w("No Items Challenge: Cannot pick up this item!");
 			return false;
 		}
 
@@ -236,6 +301,8 @@ public class Item implements Bundlable {
 		if (!container.canHold(this)){
 			return false;
 		}
+
+		applyCustomAutoIdentify();
 		
 		if (stackable) {
 			for (Item item:items) {
@@ -330,7 +397,38 @@ public class Item implements Bundlable {
 		return dupe;
 	}
 	
+	protected boolean isInfiniteWhenUsed() {
+		if (!com.shatteredpixel.shatteredpixeldungeon.Customizations.isActiveCustomGameplay()) {
+			return false;
+		}
+		if (this instanceof Ankh) {
+			return com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.INFINITE_ANKH);
+		}
+		if (this instanceof Stylus) {
+			return com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.INFINITE_STYLUS);
+		}
+		if (this instanceof com.shatteredpixel.shatteredpixeldungeon.items.stones.Runestone) {
+			return com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.INFINITE_STONES);
+		}
+		if (this instanceof com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion
+				|| this instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll
+				|| this instanceof com.shatteredpixel.shatteredpixeldungeon.items.food.Food
+				|| this instanceof com.shatteredpixel.shatteredpixeldungeon.plants.Plant.Seed
+				|| this instanceof Torch
+				|| this instanceof Honeypot) {
+			return com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.INFINITE_CONSUMABLES);
+		}
+		return false;
+	}
+
 	public final Item detach( Bag container ) {
+		if (!throwingItem && isInfiniteWhenUsed()) {
+			return this;
+		}
 		
 		if (quantity <= 0) {
 			
@@ -674,7 +772,13 @@ public class Item implements Bundlable {
 						@Override
 						public void call() {
 							curUser = user;
-							Item i = Item.this.detach(user.belongings.backpack);
+							Item i;
+							throwingItem = true;
+							try {
+								i = Item.this.detach(user.belongings.backpack);
+							} finally {
+								throwingItem = false;
+							}
 							if (i != null) i.onThrow(cell);
 							if (curUser.hasTalent(Talent.IMPROVISED_PROJECTILES)
 									&& !(Item.this instanceof MissileWeapon)
@@ -702,7 +806,13 @@ public class Item implements Bundlable {
 						@Override
 						public void call() {
 							curUser = user;
-							Item i = Item.this.detach(user.belongings.backpack);
+							Item i;
+							throwingItem = true;
+							try {
+								i = Item.this.detach(user.belongings.backpack);
+							} finally {
+								throwingItem = false;
+							}
 							if (i != null) i.onThrow(cell);
 							//specific check for force cube, which can be thrown at empty tile but still kill
 							if (user.buff(Talent.LethalMomentumTracker.class) != null){

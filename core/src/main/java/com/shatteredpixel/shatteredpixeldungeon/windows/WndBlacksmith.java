@@ -113,14 +113,21 @@ public class WndBlacksmith extends Window {
 		pickaxe.enable(Blacksmith.Quest.pickaxe != null && Blacksmith.Quest.favor >= pickaxeCost);
 		buttons.add(pickaxe);
 
+		boolean noUpgrades = com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getBoolean(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.MECH_NO_UPGRADES, false);
+
 		int reforgecost = 500 + 1000*Blacksmith.Quest.reforges;
 		RedButton reforge = new RedButton(Messages.get(this, "reforge", reforgecost), 6){
 			@Override
 			protected void onClick() {
+				if (noUpgrades) {
+					GLog.w("No Upgrades Challenge: Blacksmith reforging is disabled!");
+					return;
+				}
 				GameScene.show(new WndReforge(troll, WndBlacksmith.this));
 			}
 		};
-		reforge.enable(Blacksmith.Quest.favor >= reforgecost);
+		reforge.enable(!noUpgrades && Blacksmith.Quest.favor >= reforgecost);
 		buttons.add(reforge);
 
 		int hardenCost = 500 + 1000*Blacksmith.Quest.hardens;
@@ -137,10 +144,14 @@ public class WndBlacksmith extends Window {
 		RedButton upgrade = new RedButton(Messages.get(this, "upgrade", upgradeCost), 6){
 			@Override
 			protected void onClick() {
+				if (noUpgrades) {
+					GLog.w("No Upgrades Challenge: Blacksmith upgrading is disabled!");
+					return;
+				}
 				GameScene.selectItem(new UpgradeSelector());
 			}
 		};
-		upgrade.enable(Blacksmith.Quest.favor >= upgradeCost);
+		upgrade.enable(!noUpgrades && Blacksmith.Quest.favor >= upgradeCost);
 		buttons.add(upgrade);
 
 		RedButton smith = new RedButton(Messages.get(this, "smith", 2000), 6){

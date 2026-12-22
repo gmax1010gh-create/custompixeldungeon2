@@ -21,8 +21,6 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.scenes;
 
-import com.shatteredpixel.shatteredpixeldungeon.Assets;
-import com.shatteredpixel.shatteredpixeldungeon.Chrome;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.Achievement;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock;
@@ -30,12 +28,10 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.ExitButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane;
-import com.shatteredpixel.shatteredpixeldungeon.ui.StyledButton;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.Image;
 import com.watabou.noosa.ui.Component;
-import com.watabou.utils.DeviceCompat;
 
 /**
  * Full-screen scene for viewing achievements in custom mode.
@@ -71,23 +67,49 @@ public class AchievementsScene extends PixelScene {
             add(bg);
         }
 
-        boolean portraitMobile = (!DeviceCompat.isDesktop() && !PixelScene.landscape());
-        int margin = portraitMobile ? 6 : 12;
-        int contentWidth = w - margin * 2;
+        com.watabou.utils.RectF insets = getCommonInsets();
+        float safeX = insets.left;
+        float safeY = insets.top;
+        float safeW = w - insets.left - insets.right;
+        float safeH = h - insets.top - insets.bottom;
 
-        float pos = margin;
+        boolean portrait = safeW < 220;
+        int margin = portrait ? 6 : 12;
+        int contentWidth = (int) Math.min(safeW - margin * 2, 340);
+        float startX = safeX + (safeW - contentWidth) / 2f;
+
+        float pos = safeY + margin;
+
+        // === EXIT BUTTON (top right corner, inset-safe) ===
+        ExitButton btnExit = new ExitButton() {
+            @Override
+            protected void onClick() {
+                onBackPressed();
+            }
+        };
+        btnExit.setRect(safeX + safeW - 22f, safeY + 2f, 20f, 20f);
+        add(btnExit);
 
         // === TITLE ===
         Image titleIcon = Icons.get(Icons.GOLD);
-        titleIcon.x = margin;
+        if (portrait && titleIcon.height() > 12) {
+            titleIcon.scale.set(12f / titleIcon.height());
+        }
+        titleIcon.x = startX;
         titleIcon.y = pos;
+        align(titleIcon);
         add(titleIcon);
 
-        RenderedTextBlock title = renderTextBlock("ACHIEVEMENTS", 12);
+        RenderedTextBlock title = renderTextBlock("ACHIEVEMENTS", portrait ? 9 : 12);
         title.hardlight(0xFFD700); // Gold color
-        title.setPos(titleIcon.x + titleIcon.width() + 6, pos + 2);
+        float titleMaxW = Math.max(60f, btnExit.left() - (titleIcon.x + titleIcon.width() + 5f) - 2f);
+        if (title.width() > titleMaxW) {
+            title.maxWidth((int) titleMaxW);
+        }
+        title.setPos(titleIcon.x + titleIcon.width() + 4, pos + (portrait ? 2 : 1));
+        align(title);
         add(title);
-        pos = title.bottom() + 8;
+        pos = Math.max(title.bottom(), titleIcon.y + titleIcon.height()) + 8;
 
         // === STATS BAR ===
         int unlockedCount = AchievementUnlock.getUnlockedCount();
@@ -97,54 +119,49 @@ public class AchievementsScene extends PixelScene {
 
         // Progress bar background
         ColorBlock progressBg = new ColorBlock(contentWidth, 12, 0xFF333333);
-        progressBg.x = margin;
+        progressBg.x = startX;
         progressBg.y = pos;
         add(progressBg);
 
         // Progress bar fill
         int progressWidth = Math.max(1, (contentWidth * unlockedCount) / Math.max(1, totalCount));
         ColorBlock progressFill = new ColorBlock(progressWidth, 12, 0xFF44AA44);
-        progressFill.x = margin;
+        progressFill.x = startX;
         progressFill.y = pos;
         add(progressFill);
 
         RenderedTextBlock progressText = renderTextBlock(
                 unlockedCount + "/" + totalCount + " (" + percentage + "%)", 7);
         progressText.hardlight(0xFFFFFF);
-        progressText.setPos(margin + (contentWidth - progressText.width()) / 2, pos + 1);
+        progressText.setPos(startX + (contentWidth - progressText.width()) / 2f, pos + 2);
+        align(progressText);
         add(progressText);
         pos = progressBg.y + progressBg.height() + 4;
 
         // Points display
-        RenderedTextBlock pointsText = renderTextBlock("Total Points: " + points, 8);
+        RenderedTextBlock pointsText = renderTextBlock("Total Points: " + points, portrait ? 7 : 8);
         pointsText.hardlight(0xFFD700);
-        pointsText.setPos(margin, pos);
+        pointsText.setPos(startX, pos);
         add(pointsText);
-        pos = pointsText.bottom() + 12;
+        pos = pointsText.bottom() + 8;
 
         // === SCROLLABLE ACHIEVEMENTS LIST ===
         float scrollStartY = pos;
-        // Use full height minus small margin at bottom (no bottom button needed)
-        float scrollHeight = h - scrollStartY - margin;
+        float scrollHeight = Math.max(40f, safeY + safeH - scrollStartY - margin);
 
         content = new Component();
         buildAchievementsList(contentWidth);
 
         scrollPane = new ScrollPane(content);
         add(scrollPane);
-        scrollPane.setRect(margin, scrollStartY, contentWidth, scrollHeight);
-
-        // === EXIT BUTTON (top right corner for back navigation) ===
-        ExitButton btnExit = new ExitButton() {
-            @Override
-            protected void onClick() {
-                ShatteredPixelDungeon.switchNoFade(CustomizerScene.class);
-            }
-        };
-        btnExit.setPos(w - btnExit.width(), 0);
-        add(btnExit);
+        scrollPane.setRect(startX, scrollStartY, contentWidth, scrollHeight);
 
         fadeIn();
+    }
+
+    @Override
+    protected void onBackPressed() {
+        ShatteredPixelDungeon.switchNoFade(CustomizerScene.class);
     }
 
     private void buildAchievementsList(int width) {

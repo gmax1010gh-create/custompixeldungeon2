@@ -314,7 +314,14 @@ public class Camera extends Gizmo {
 		
 	}
 	
+	public static boolean reduceMotion = false;
+
 	public synchronized void shake( float magnitude, float duration ) {
+		if (reduceMotion) {
+			shakeMagX = shakeMagY = 0;
+			shakeTime = 0;
+			return;
+		}
 		shakeMagX = shakeMagY = magnitude;
 		shakeTime = shakeDuration = duration;
 	}

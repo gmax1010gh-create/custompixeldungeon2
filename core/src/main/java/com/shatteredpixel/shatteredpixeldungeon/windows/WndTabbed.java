@@ -47,9 +47,6 @@ public class WndTabbed extends Window {
 
 	private Signal.Listener<KeyEvent> tabListener;
 	private String lastTheme;
-	// Dark grey tint for tab backgrounds when Halloween is active
-	private static final int UI_DARK_GREY = 0x303030;
-
 	public WndTabbed() {
 		super( 0, 0, Chrome.get( Chrome.Type.TAB_SET ) );
 
@@ -70,18 +67,19 @@ public class WndTabbed extends Window {
 			}
 		});
 
-		lastTheme = com.shatteredpixel.shatteredpixeldungeon.Customizations.theme();
+		lastTheme = com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.getTheme().themeId;
 	}
 
 	// Apply tab tint based on current theme and selection state
 	private void applyTabTint(Tab t){
 		if (t.bg == null) return;
 		t.bg.resetColor();
-		if ("halloween".equals(com.shatteredpixel.shatteredpixeldungeon.Customizations.theme())){
-			t.bg.hardlight(UI_DARK_GREY);
+		com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeConfig theme =
+				com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.getTheme();
+		if (!theme.isDefault()){
+			t.bg.hardlight(t.selected ? theme.tabBgSelected : theme.tabBg);
 			t.bg.alpha(t.selected ? 1.0f : 0.85f);
 		} else {
-			// default look, full alpha
 			t.bg.alpha(1.0f);
 		}
 	}
@@ -89,7 +87,7 @@ public class WndTabbed extends Window {
 	@Override
 	public void update() {
 		super.update();
-		String theme = com.shatteredpixel.shatteredpixeldungeon.Customizations.theme();
+		String theme = com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.getTheme().themeId;
 		if (lastTheme == null) lastTheme = theme;
 		if (!theme.equals(lastTheme)){
 			lastTheme = theme;

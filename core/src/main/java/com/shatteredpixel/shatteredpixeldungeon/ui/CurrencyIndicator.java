@@ -60,6 +60,7 @@ public class CurrencyIndicator extends Component {
 
 		gold.visible = energy.visible = false;
 
+		lastThemeId = ThemeManager.getTheme().themeId;
 		applyThemeColors();
 	}
 	
@@ -147,7 +148,12 @@ public class CurrencyIndicator extends Component {
 
 	private void applyThemeColors(){
 		ThemeConfig theme = ThemeManager.getTheme();
-		gold.hardlight(theme.inventoryGoldText);
-		energy.hardlight(theme.hudExpBar);
+		if (theme.isDefault()) {
+			gold.hardlight(0xFFFF00);
+			energy.hardlight(0x44CCFF);
+		} else {
+			gold.hardlight(theme.inventoryGoldText);
+			energy.hardlight(theme.hudExpBar);
+		}
 	}
 }

@@ -199,7 +199,10 @@ public class Shopkeeper extends NPC {
 
 	//shopkeepers are greedy!
 	public static int sellPrice(Item item){
-		return item.value() * 5 * (Dungeon.depth / 5 + 1);
+		float base = item.value() * 5 * (Dungeon.depth / 5 + 1);
+		float mult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.SHOP_PRICE_MULTIPLIER, 0.1f, 5.0f);
+		return Math.max(1, Math.round(base * mult));
 	}
 	
 	public static WndBag sell() {

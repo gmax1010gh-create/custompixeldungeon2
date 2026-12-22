@@ -1,9 +1,0 @@
-
-			// Check stealth multiplier if attacker is hero and target is sleeping (Customizer System 3.3)
-			if (this == Dungeon.hero && enemy instanceof Mob) {
-				Mob mobEnemy = (Mob) enemy;
-				if (mobEnemy.state == mobEnemy.SLEEPING) {
-					float stealthMult = CustomizerSettings.getStealthMultiplier();
-					dmg *= stealthMult;
-				}
-			}

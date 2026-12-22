@@ -687,6 +687,11 @@ public class Generator {
 		}
 	}
 
+	public static float customDropRateMultiplier() {
+		return com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ITEM_DROP_RATE, 0.1f, 5.0f);
+	}
+
 	public static Item random() {
 		Category cat = Random.chances(categoryProbs);
 		if (cat == null) {

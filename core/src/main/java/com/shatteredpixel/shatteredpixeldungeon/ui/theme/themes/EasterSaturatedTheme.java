@@ -45,78 +45,70 @@ public class EasterSaturatedTheme extends ThemeConfig {
                 .description("Vibrant Easter celebration! (Auto-applied on Easter)")
                 .holidayTheme(true)
 
-                // Saturated vibrant colors for spring Easter feel
-                .windowBg(0xE6220022)              // Deep Easter red-purple background
-                .windowBorder(0xFFFF5599)          // Saturated pink border
-                .windowShadow(0x66FF3366)          // Saturated pink shadow
-                .windowTitleBg(0xFF3366FF)         // Saturated blue
-                .windowTitleText(0xFFFFDD00)       // Saturated yellow text
+                // Vibrant spring lavender & sky blue chrome tints (calibrated for hardlight)
+                .windowBg(0xFF9470A8)
+                .windowBorder(0xFFFF66AA)
+                .windowShadow(0x66441144)
+                .windowTitleBg(0xFF5588EE)
+                .windowTitleText(0xFFFFEE55)
 
-                // Saturated buttons for cheerful Easter feel
-                .buttonBg(0xFF3366FF)              // Saturated blue buttons
-                .buttonBgPressed(0xFF5588FF)
-                .buttonBgDisabled(0xFF1133AA)
+                .buttonBg(0xFF6699EE)
+                .buttonBgPressed(0xFF88B4FF)
+                .buttonBgDisabled(0xFF446699)
                 .buttonText(0xFFFFFFFF)
                 .buttonTextDisabled(0xFFCCCCCC)
-                .buttonBorder(0xFFFF5599)          // Saturated pink border
-                .styledButtonBg(0xFF3366FF)
-                .styledButtonIcon(0xFFFF5599)
+                .buttonBorder(0xFFFF66AA)
+                .styledButtonBg(0xFF6699EE)
+                .styledButtonIcon(0xFFFF77BB)
 
-                // Saturated vibrant HUD for joyful Easter
-                .hudHealthBar(0xFFFF3366)          // Saturated pink for health
-                .hudHealthBarBg(0xFF660011)
-                .hudExpBar(0xFF33FF33)             // Saturated bright green for exp
-                .hudExpBarBg(0xFF006600)
-                .hudShieldBar(0xFFFFDD00)          // Saturated yellow for shield
-                .hudLevelText(0xFFFFDD00)
-                .hudDepthText(0xFFFFDD00)
-                .toolbarBg(0xE6220022)
-                .toolbarSlotBg(0xFF3366FF)
-                .toolbarSlotBorder(0xFFFF5599)
-                .toolbarDangerMode(0xFFFF3333)
-                .inventoryBg(0xE6220022)
-                .inventorySlotBg(0xFF3366FF)
-                .inventorySlotBorder(0xFFFF5599)
-                .inventoryGoldText(0xFFFFDD00)     // Saturated yellow
+                .hudHealthBar(0xFFFF4477)
+                .hudHealthBarBg(0xFF661122)
+                .hudExpBar(0xFF55FF77)
+                .hudExpBarBg(0xFF116622)
+                .hudShieldBar(0xFFFFEE55)
+                .hudLevelText(0xFFFFEE55)
+                .hudDepthText(0xFFFFEE55)
+                .toolbarBg(0xFF9470A8)
+                .toolbarSlotBg(0xFF6699EE)
+                .toolbarSlotBorder(0xFFFF66AA)
+                .toolbarDangerMode(0xFFFF3344)
+                .inventoryBg(0xFF9470A8)
+                .inventorySlotBg(0x995577CC)
+                .inventorySlotBorder(0xFFFF66AA)
+                .inventoryGoldText(0xFFFFEE55)
 
-                // Deep background for spring atmosphere
-                .fogOfWarColor(0x88FF3366)         // Saturated pink fog
-                .fogOfWarAlpha(0.4f)
-                .shadowColor(0x66FF3366)
-                .levelBgTint(0xFFEECCFF)           // Light purple tint for variety
-                .levelBgBrightness(1.0f)           // Normal brightness
+                .fogOfWarColor(0x991E0D28)
+                .fogOfWarAlpha(0.56f)
+                .shadowColor(0x66441144)
+                .levelBgTint(0xFFEECCFF)
+                .levelBgBrightness(1.0f)
 
-                // Saturated vibrant text colors with high contrast
                 .textPrimary(0xFFFFFFFF)
                 .textSecondary(0xFFDDFFDD)
-                .textPositive(0xFF33FF33)          // Saturated bright green
-                .textNegative(0xFFFF3366)          // Saturated pink
-                .textWarning(0xFFFFDD00)           // Saturated yellow
-                .textHighlight(0xFFFFDD00)         // Saturated yellow
-                .textTitle(0xFFFF5599)             // Saturated pink
+                .textPositive(0xFF55FF77)
+                .textNegative(0xFFFF5588)
+                .textWarning(0xFFFFEE55)
+                .textHighlight(0xFFFFEE55)
+                .textTitle(0xFFFF77BB)
 
-                // Saturated tabs
-                .tabBg(0xFF3366FF)
-                .tabBgSelected(0xFF5588FF)
-                .tabBorder(0xFFFF5599)
-                .tabIcon(0xFFFFDD00)
-                .tabIconSelected(0xFFFF5599)
+                .tabBg(0xFF6688DD)
+                .tabBgSelected(0xFF88AAFF)
+                .tabBorder(0xFFFF66AA)
+                .tabIcon(0xFFFFEE55)
+                .tabIconSelected(0xFFFF77BB)
 
-                // Saturated sliders
-                .sliderBg(0xFF1133AA)
-                .sliderFg(0xFFFF5599)
-                .sliderKnob(0xFFFF5599)
-                .checkboxBg(0xFF3366FF)
-                .checkboxChecked(0xFFFF5599)
+                .sliderBg(0xFF283A77)
+                .sliderFg(0xFFFF66AA)
+                .sliderKnob(0xFFFF77BB)
+                .checkboxBg(0xFF6699EE)
+                .checkboxChecked(0xFFFF77BB)
 
-                // Saturated quick bag
-                .quickBagBg(0xE6220022)
-                .quickBagSlotBg(0xFF3366FF)
-                .quickBagSlotBorder(0xFFFF5599)
+                .quickBagBg(0xFF9470A8)
+                .quickBagSlotBg(0x995577CC)
+                .quickBagSlotBorder(0xFFFF66AA)
 
-                // Effects - Easter confetti for festive celebration!
                 .enableConfetti(true)
-                .particleMultiplier(2.5f)
+                .particleMultiplier(1.8f)
         );
     }
 }

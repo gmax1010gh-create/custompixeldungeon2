@@ -108,6 +108,46 @@ public class Emitter extends Group {
 
 	public static boolean freezeEmitters = false;
 
+	// Custom Particle Density: 0=Off (0.0x), 1=Low (0.35x), 2=Normal (1.0x), 3=High (1.5x)
+	private static float particleDensity = 1.0f;
+	private static boolean densityLoaded = false;
+
+	public static void setParticleDensity(float density) {
+		particleDensity = Math.max(0f, Math.min(2.0f, density));
+		densityLoaded = true;
+	}
+
+	public static float getParticleDensity() {
+		return particleDensity;
+	}
+
+	public static void setParticleLevel(int level) {
+		switch (level) {
+			case 0: setParticleDensity(0f); break;
+			case 1: setParticleDensity(0.35f); break;
+			case 3: setParticleDensity(1.5f); break;
+			case 2:
+			default: setParticleDensity(1.0f); break;
+		}
+	}
+
+	public static void refreshParticleSettings() {
+		try {
+			Class<?> spdSettingsClass = Class.forName("com.shatteredpixel.shatteredpixeldungeon.SPDSettings");
+			java.lang.reflect.Method customModeMethod = spdSettingsClass.getMethod("customMode");
+			boolean customMode = (Boolean) customModeMethod.invoke(null);
+			if (!customMode) {
+				setParticleDensity(1.0f);
+				return;
+			}
+			java.lang.reflect.Method getIntMethod = spdSettingsClass.getMethod("getInt", String.class, int.class);
+			int level = (Integer) getIntMethod.invoke(null, "custom_perf_particles", 2);
+			setParticleLevel(level);
+		} catch (Exception e) {
+			setParticleDensity(1.0f);
+		}
+	}
+
 	protected boolean isFrozen(){
 		return Game.timeTotal > 1 && freezeEmitters;
 	}
@@ -118,15 +158,36 @@ public class Emitter extends Group {
 		if (isFrozen()){
 			return;
 		}
-		
+
+		if (!densityLoaded) {
+			refreshParticleSettings();
+		}
+
+		float density = particleDensity;
 		if (on) {
-			time += Game.elapsed;
-			while (time > interval) {
-				time -= interval;
-				emit( count++ );
-				if (quantity > 0 && count >= quantity) {
+			if (density <= 0f) {
+				// Off: finish finite bursts cleanly; pause continuous emitters so re-enabling resumes them
+				if (quantity > 0) {
 					on = false;
-					break;
+				}
+			} else if (interval <= 0f) {
+				// Instant burst: scale emitted particle count
+				int targetQty = quantity > 0 ? Math.max(1, Math.round(quantity * density)) : 1;
+				while (count < targetQty) {
+					emit( count++ );
+				}
+				on = false;
+			} else {
+				// Timed/continuous emission: scale time progression by density
+				int targetQty = quantity > 0 ? Math.max(1, Math.round(quantity * density)) : 0;
+				time += Game.elapsed * density;
+				while (time > interval) {
+					time -= interval;
+					emit( count++ );
+					if (targetQty > 0 && count >= targetQty) {
+						on = false;
+						break;
+					}
 				}
 			}
 		} else if (started && autoKill && countLiving() == 0) {

@@ -227,7 +227,9 @@ public class Artifact extends KindofMisc {
 		//always +0
 		
 		//30% chance to be cursed
-		if (Random.Float() < 0.3f) {
+		boolean curseFree = com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.CURSE_FREE_LOOT);
+		if (!curseFree && Random.Float() < 0.3f) {
 			cursed = true;
 		}
 		return this;
@@ -267,6 +269,14 @@ public class Artifact extends KindofMisc {
 				&& ((Hero) target).heroClass != HeroClass.ROGUE
 				&& ((Hero) target).hasTalent(Talent.LIGHT_CLOAK)){
 			multiplier *= 1f + (0.2f * ((Hero) target).pointsInTalent(Talent.LIGHT_CLOAK)/3f);
+		}
+
+		multiplier *= com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ARTIFACT_CHARGE, 0.1f, 10.0f);
+
+		if (com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ARTIFACT_INFINITE_CHARGES)) {
+			multiplier *= 100f;
 		}
 
 		return multiplier;

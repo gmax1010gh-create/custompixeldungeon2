@@ -32,77 +32,69 @@ public class NewYearTheme extends ThemeConfig {
             .description("Celebrate the new year! (Auto-applied Dec 31 - Jan 2)")
             .holidayTheme(true)
 
-            // Black windows with gold and silver
-            .windowBg(0xF0000000)
-            .windowBorder(0xFFFFDD00)          // Gold border
-            .windowShadow(0x88111111)
-            .windowTitleBg(0xFF222222)
-            .windowTitleText(0xFFFFDD00)
+            // Midnight indigo & champagne gold chrome tints (calibrated for hardlight)
+            .windowBg(0xFF6B6E84)
+            .windowBorder(0xFFFFDD44)
+            .windowShadow(0x88111122)
+            .windowTitleBg(0xFF7D7860)
+            .windowTitleText(0xFFFFEE55)
 
-            // Gold buttons
-            .buttonBg(0xFF222222)
-            .buttonBgPressed(0xFF333333)
-            .buttonBgDisabled(0xFF111111)
-            .buttonText(0xFFFFDD00)
-            .buttonTextDisabled(0xFF888800)
-            .buttonBorder(0xFFFFDD00)
-            .styledButtonBg(0xFF222222)
-            .styledButtonIcon(0xFFFFDD00)
+            .buttonBg(0xFF7E7A64)
+            .buttonBgPressed(0xFF9C967A)
+            .buttonBgDisabled(0xFF4C4A40)
+            .buttonText(0xFFFFEE66)
+            .buttonTextDisabled(0xFF999066)
+            .buttonBorder(0xFFFFDD44)
+            .styledButtonBg(0xFF7E7A64)
+            .styledButtonIcon(0xFFFFEE55)
 
-            // Gold and silver HUD
-            .hudHealthBar(0xFFFF0000)
-            .hudHealthBarBg(0xFF660000)
-            .hudExpBar(0xFFFFDD00)             // Gold exp
-            .hudExpBarBg(0xFF665500)
-            .hudShieldBar(0xFFCCCCCC)          // Silver shield
-            .hudLevelText(0xFFFFDD00)
-            .hudDepthText(0xFFFFDD00)
-            .toolbarBg(0xF0000000)
-            .toolbarSlotBg(0xFF222222)
-            .toolbarSlotBorder(0xFFFFDD00)
-            .toolbarDangerMode(0xFFFF0000)
-            .inventoryBg(0xF0000000)
-            .inventorySlotBg(0xFF222222)
-            .inventorySlotBorder(0xFFFFDD00)
-            .inventoryGoldText(0xFFFFDD00)
+            .hudHealthBar(0xFFFF4444)
+            .hudHealthBarBg(0xFF661111)
+            .hudExpBar(0xFFFFDD44)
+            .hudExpBarBg(0xFF665511)
+            .hudShieldBar(0xFFDDE4EE)
+            .hudLevelText(0xFFFFEE55)
+            .hudDepthText(0xFFFFEE55)
+            .toolbarBg(0xFF6B6E84)
+            .toolbarSlotBg(0xFF7E7A64)
+            .toolbarSlotBorder(0xFFFFDD44)
+            .toolbarDangerMode(0xFFFF3333)
+            .inventoryBg(0xFF6B6E84)
+            .inventorySlotBg(0x996B6855)
+            .inventorySlotBorder(0xFFFFDD44)
+            .inventoryGoldText(0xFFFFEE44)
 
-            // Festive fog
-            .fogOfWarColor(0x88000000)
-            .fogOfWarAlpha(0.5f)
+            .fogOfWarColor(0x990A0B18)
+            .fogOfWarAlpha(0.60f)
             .levelBgTint(0xFFFFFFFF)
-            .levelBgBrightness(1.1f)           // Bright and festive
+            .levelBgBrightness(1.08f)
 
-            // Gold text
             .textPrimary(0xFFFFFFFF)
-            .textSecondary(0xFFCCCCCC)
-            .textPositive(0xFFFFDD00)
-            .textNegative(0xFFFF0000)
-            .textWarning(0xFFFFDD00)
-            .textHighlight(0xFFFFDD00)
-            .textTitle(0xFFFFDD00)
+            .textSecondary(0xFFDDDDE6)
+            .textPositive(0xFFFFEE55)
+            .textNegative(0xFFFF4444)
+            .textWarning(0xFFFFDD44)
+            .textHighlight(0xFFFFEE55)
+            .textTitle(0xFFFFDD44)
 
-            // Gold tabs
-            .tabBg(0xFF222222)
-            .tabBgSelected(0xFF333333)
-            .tabBorder(0xFFFFDD00)
-            .tabIcon(0xFFCCBB00)
-            .tabIconSelected(0xFFFFDD00)
+            .tabBg(0xFF6B6E84)
+            .tabBgSelected(0xFF8C8870)
+            .tabBorder(0xFFFFDD44)
+            .tabIcon(0xFFDDCC44)
+            .tabIconSelected(0xFFFFEE55)
 
-            // Gold sliders
-            .sliderBg(0xFF222222)
-            .sliderFg(0xFFFFDD00)
-            .sliderKnob(0xFFFFDD00)
-            .checkboxBg(0xFF222222)
-            .checkboxChecked(0xFFFFDD00)
+            .sliderBg(0xFF282838)
+            .sliderFg(0xFFFFDD44)
+            .sliderKnob(0xFFFFEE55)
+            .checkboxBg(0xFF7E7A64)
+            .checkboxChecked(0xFFFFEE55)
 
-            // Gold quick bags
-            .quickBagBg(0xF0000000)
-            .quickBagSlotBg(0xFF222222)
-            .quickBagSlotBorder(0xFFFFDD00)
+            .quickBagBg(0xFF6B6E84)
+            .quickBagSlotBg(0x996B6855)
+            .quickBagSlotBorder(0xFFFFDD44)
 
-            // Enable confetti particles
             .enableConfetti(true)
-            .particleMultiplier(2.0f)
+            .particleMultiplier(1.6f)
         );
     }
 }

@@ -81,7 +81,9 @@ public class Dewdrop extends Item {
 
 	public static boolean consumeDew(int quantity, Hero hero, boolean force){
 		//20 drops for a full heal
-		int effect = Math.round( hero.HT * 0.05f * quantity );
+		float dewMult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.DEWDROP_EFFECT, 0.1f, 10.0f);
+		int effect = Math.max(1, Math.round( hero.HT * 0.05f * quantity * dewMult ));
 
 		int heal = Math.min( hero.HT - hero.HP, effect );
 

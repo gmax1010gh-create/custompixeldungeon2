@@ -64,15 +64,14 @@ public class StyledButton extends Button {
 	}
 
 	private void applyThemeButtonTint(){
+		float prevAlpha = bg.alpha();
 		bg.resetColor();
 		ThemeConfig theme = ThemeManager.getTheme();
 
-		// For default theme, show original button colors without tinting
-		if ("default".equals(theme.themeId)) {
-			// resetColor() already called above - button shows original colors
-		} else {
+		if (!theme.isDefault()) {
 			bg.hardlight(theme.buttonBg);
 		}
+		bg.alpha(prevAlpha);
 	}
 
 	@Override

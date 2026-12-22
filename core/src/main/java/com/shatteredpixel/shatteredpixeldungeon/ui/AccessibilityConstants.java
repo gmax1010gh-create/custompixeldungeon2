@@ -41,28 +41,26 @@ import com.badlogic.gdx.Application.ApplicationType;
 public class AccessibilityConstants {
 
     // ===== TOUCH TARGET SIZING =====
-    // Mobile sizing - balance between touch usability and UI fit
-    // Note: WCAG 2.1 AAA recommends 44px but this is too large for this game's UI
-    // Using 24px for buttons and 20px for smaller elements provides good usability
-    public static final int TOUCH_TARGET_MOBILE = 18;
-    public static final int TOUCH_TARGET_MOBILE_CHECKBOX = 14;
-    public static final int TOUCH_TARGET_MOBILE_SLIDER = 18;
+    // Mobile sizing - comfortable touch usability while fitting 135x225 portrait screens
+    public static final int TOUCH_TARGET_MOBILE = 20;
+    public static final int TOUCH_TARGET_MOBILE_CHECKBOX = 18;
+    public static final int TOUCH_TARGET_MOBILE_SLIDER = 22;
+    public static final int TOUCH_TARGET_MOBILE_DROPDOWN = 20;
 
     // Desktop sizing for mouse-based interaction
-    // Desktop doesn't have touch target minimum (mouse is precise)
-    // We use compact sizing for information density
+    // Compact sizing for information density
     public static final int TOUCH_TARGET_DESKTOP_BUTTON = 18;
     public static final int TOUCH_TARGET_DESKTOP_CHECKBOX = 16;
     public static final int TOUCH_TARGET_DESKTOP_SLIDER = 21;
     public static final int TOUCH_TARGET_DESKTOP_DROPDOWN = 18;
 
-    // Font sizes scale with button height
-    public static final int TEXT_SIZE_MOBILE_BUTTON = 7; // For 18px buttons
-    public static final int TEXT_SIZE_DESKTOP_BUTTON = 8; // For 18px buttons
+    // Font sizes scale with platform
+    public static final int TEXT_SIZE_MOBILE_BUTTON = 7;
+    public static final int TEXT_SIZE_DESKTOP_BUTTON = 8;
 
-    // Info icons (20x20 on desktop is acceptable as they're secondary)
-    public static final int INFO_ICON_SIZE_MOBILE = 24; // Touch friendly
-    public static final int INFO_ICON_SIZE_DESKTOP = 20; // Compact
+    // Info icons (compact enough for inline row headers while remaining tappable)
+    public static final int INFO_ICON_SIZE_MOBILE = 18;
+    public static final int INFO_ICON_SIZE_DESKTOP = 16;
 
     // ===== PLATFORM DETECTION =====
 
@@ -72,6 +70,7 @@ public class AccessibilityConstants {
      * @return true for Android/iOS, false for Desktop
      */
     public static boolean isTouchPlatform() {
+        if (Gdx.app == null) return false;
         ApplicationType type = Gdx.app.getType();
         return type == ApplicationType.Android || type == ApplicationType.iOS;
     }
@@ -82,15 +81,14 @@ public class AccessibilityConstants {
      * @return true for Desktop, false for Android/iOS
      */
     public static boolean isDesktopPlatform() {
+        if (Gdx.app == null) return true;
         return Gdx.app.getType() == ApplicationType.Desktop;
     }
 
     // ===== INTERACTIVE ELEMENT SIZING =====
 
     /**
-     * Returns the WCAG-compliant height for a standard button.
-     * Mobile: 44px (WCAG 2.1 AAA minimum touch target)
-     * Desktop: 18px (compact, mouse-optimized)
+     * Returns the platform-aware height for a standard button.
      *
      * @return button height in pixels, platform-aware
      */
@@ -100,18 +98,15 @@ public class AccessibilityConstants {
 
     /**
      * Returns the text size for a button at the standard button height.
-     * Scales with button size to maintain readability.
      *
      * @return text size in pixels, platform-aware
      */
     public static int getButtonTextSize() {
-        return getButtonHeight() >= TOUCH_TARGET_MOBILE ? TEXT_SIZE_MOBILE_BUTTON : TEXT_SIZE_DESKTOP_BUTTON;
+        return isTouchPlatform() ? TEXT_SIZE_MOBILE_BUTTON : TEXT_SIZE_DESKTOP_BUTTON;
     }
 
     /**
      * Returns height for a checkbox.
-     * Mobile: 18px
-     * Desktop: 16px
      *
      * @return checkbox height in pixels, platform-aware
      */
@@ -121,10 +116,6 @@ public class AccessibilityConstants {
 
     /**
      * Returns height for a slider.
-     * Mobile: 24px
-     * Desktop: 21px
-     *
-     * Note: Touch target is the slider thumb, not the track.
      *
      * @return slider height in pixels, platform-aware
      */
@@ -133,20 +124,16 @@ public class AccessibilityConstants {
     }
 
     /**
-     * Returns WCAG-compliant height for a dropdown.
-     * Mobile: 44px
-     * Desktop: 18px
+     * Returns height for a dropdown.
      *
      * @return dropdown height in pixels, platform-aware
      */
     public static int getDropDownHeight() {
-        return isTouchPlatform() ? TOUCH_TARGET_MOBILE : TOUCH_TARGET_DESKTOP_DROPDOWN;
+        return isTouchPlatform() ? TOUCH_TARGET_MOBILE_DROPDOWN : TOUCH_TARGET_DESKTOP_DROPDOWN;
     }
 
     /**
-     * Returns WCAG-compliant size for info icons/buttons.
-     * Mobile: 44x44px (full touch target)
-     * Desktop: 20x20px (compact, readable)
+     * Returns size for info icons/buttons.
      *
      * @return icon size in pixels, platform-aware
      */

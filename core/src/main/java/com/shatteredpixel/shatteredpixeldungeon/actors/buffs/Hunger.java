@@ -105,6 +105,7 @@ public class Hunger extends Buff implements Hero.Doom {
 	public boolean act() {
 
 		if (Dungeon.level.locked
+				|| Dungeon.level instanceof VaultLevel
 				|| target.buff(WellFed.class) != null
 				|| SPDSettings.intro()
 				|| target.buff(ScrollOfChallenge.ChallengeArena.class) != null
@@ -119,8 +120,9 @@ public class Hunger extends Buff implements Hero.Doom {
 
 			if (isStarving()) {
 
-				// Get hunger effect mode from customizer
-				int hungerEffect = CustomizerSettings.getHungerEffect();
+				// Get hunger effect mode from customizer (canonical key, guarded by customMode)
+				int hungerEffect = SPDSettings.getInt(
+						com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.MECH_HUNGER_EFFECT, 0);
 
 				switch(hungerEffect) {
 					case 0: // NORMAL - apply standard hunger damage
@@ -163,8 +165,16 @@ public class Hunger extends Buff implements Hero.Doom {
 				}
 				hungerDelay /= SaltCube.hungerGainMultiplier();
 
+				// Apply custom hunger rate multiplier (0.0x = no drain, 3.0x = 3x drain)
+				float hungerRate = SPDSettings.getFloat(
+						com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.HUNGER_RATE_MULTIPLIER, 1.0f);
+				if (hungerRate <= 0f) {
+					spend(TICK);
+					return true;
+				}
+
 				// RANDOMIZATION: Apply randomHungerRate multiplier
-				float hungerGain = 1f/hungerDelay;
+				float hungerGain = (1f / hungerDelay) * hungerRate;
 				if (Dungeon.isCustomRun() && Dungeon.customRunConfig != null
 						&& Dungeon.customRunConfig.randomization != null
 						&& Dungeon.customRunConfig.randomization.randomHungerRate > 0.0f) {
@@ -175,7 +185,9 @@ public class Hunger extends Buff implements Hero.Doom {
 				if (newLevel >= STARVING) {
 
 					GLog.n( Messages.get(this, "onstarving") );
-					int starvationDamage = calculateStarvationDamage(hero); // FIX Hu-2
+					int starvationDamage = (SPDSettings.customMode() || Dungeon.isCustomRun())
+							? calculateStarvationDamage(hero)
+							: 1;
 					hero.damage( starvationDamage, this );
 
 					hero.interrupt();
@@ -214,6 +226,10 @@ public class Hunger extends Buff implements Hero.Doom {
 	}
 
 	public void affectHunger(float energy, boolean overrideLimits ) {
+
+		if (energy < 0 && com.shatteredpixel.shatteredpixeldungeon.Customizations.heroInfiniteHunger()) {
+			return;
+		}
 
 		if (energy < 0 && target.buff(WellFed.class) != null){
 			target.buff(WellFed.class).left += energy;

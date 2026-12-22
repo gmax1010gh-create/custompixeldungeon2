@@ -74,14 +74,15 @@ public class WndHolidayNotification extends Window {
         add(tfTitle);
         pos = tfTitle.bottom() + MARGIN;
 
-        // Main message with theme info
+        // Main message with dynamic theme date range
         String message = String.format(
             "The %s theme is now active!\n\n" +
-            "This is a seasonal theme (available Dec 1-26). " +
+            "This is a seasonal theme (available %s). " +
             "You can keep it, switch back to your previous theme, " +
             "or disable auto-apply.\n\n" +
             "Themes are cosmetic only and don't affect gameplay.",
-            currentTheme.displayName
+            currentTheme.displayName,
+            ThemeManager.getHolidayDateRange(currentTheme.themeId)
         );
 
         RenderedTextBlock tfMessage = PixelScene.renderTextBlock(6);

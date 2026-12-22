@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,123 +21,117 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
+import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager;
+import com.watabou.noosa.Image;
 import com.watabou.noosa.ui.Component;
 
 /**
- * HolidayIndicator - Persistent visual indicator when holiday theme is active
- *
- * DESIGN PHILOSOPHY (Designer Approved):
- * - Show subtle visual cue when holiday theme is active
- * - Helps players understand why colors have changed
- * - Positioned unobtrusively (e.g., corner of HUD)
- * - Optional text showing current theme name
- * - Clickable to access theme settings (optional)
- *
- * Implementation Notes:
- * - This component should be added to StatusPane (HUD area)
- * - Shows only when holiday theme is active
- * - Can display theme emoji, icon, or short text label
- * - Takes up minimal space (~24-32 pixels width)
- *
- * Integration Points:
- * 1. StatusPane.java - Add HolidayIndicator to HUD layout
- * 2. Call isHolidayThemeActive() to check visibility
- * 3. Optional: Add click handler to open theme settings
- *
- * Example Usage in StatusPane:
- * ```
- * if (HolidayIndicator.isHolidayThemeActive()) {
- *     HolidayIndicator indicator = new HolidayIndicator();
- *     indicator.setPos(hudWidth - 32, 2);
- *     add(indicator);
- * }
- * ```
+ * Compact HUD indicator displayed when a seasonal/holiday theme is active in Custom Mode.
+ * Uses pixel-font-safe Icons.CALENDAR instead of unrenderable Unicode color emojis.
  */
 public class HolidayIndicator extends Component {
 
-    private RenderedTextBlock holidayLabel;
-    private int indicatorColor;
+	private Image icon;
+	private RenderedTextBlock holidayLabel;
+	private String lastThemeId = "";
 
-    /**
-     * Create holiday indicator showing current theme name
-     */
-    public HolidayIndicator() {
-        if (!isHolidayThemeActive()) {
-            return; // Don't create if no holiday theme
-        }
+	public HolidayIndicator() {
+		super();
+		icon = Icons.get(Icons.CALENDAR);
+		if (icon.height() > 10) {
+			icon.scale.set(10f / icon.height());
+		}
+		add(icon);
 
-        String themeName = ThemeManager.getCurrentThemeName();
-        String displayLabel = "🎄 " + themeName; // Add emoji for visual appeal
+		holidayLabel = PixelScene.renderTextBlock(6);
+		add(holidayLabel);
 
-        // Create label - use theme's title color for consistency
-        holidayLabel = PixelScene.renderTextBlock(displayLabel, 6);
-        indicatorColor = ThemeManager.getTheme().textTitle;
-        holidayLabel.hardlight(indicatorColor);
+		refreshState();
+	}
 
-        add(holidayLabel);
-        width = holidayLabel.width() + 4;
-        height = holidayLabel.height() + 2;
-    }
+	private void refreshState() {
+		if (!SPDSettings.customMode() || !isHolidayThemeActive()) {
+			visible = false;
+			return;
+		}
+		visible = true;
+		String currentId = ThemeManager.getTheme().themeId;
+		if (!currentId.equals(lastThemeId)) {
+			lastThemeId = currentId;
+			String themeName = ThemeManager.getCurrentThemeName();
+			int color = getHolidayColor();
+			icon.hardlight(color);
+			holidayLabel.text(themeName);
+			holidayLabel.hardlight(color);
+			width = icon.width() + 2 + holidayLabel.width() + 4;
+			height = Math.max(icon.height(), holidayLabel.height()) + 2;
+			layout();
+		}
+	}
 
-    /**
-     * Check if a holiday theme is currently active
-     * @return true if current theme is a holiday theme
-     */
-    public static boolean isHolidayThemeActive() {
-        return ThemeManager.isHolidayTheme();
-    }
+	@Override
+	protected void layout() {
+		super.layout();
+		if (icon != null && holidayLabel != null) {
+			icon.x = x + 2;
+			icon.y = y + (height - icon.height()) / 2f;
+			PixelScene.align(icon);
 
-    /**
-     * Get emoji for current holiday theme (for visual indicator)
-     * @return emoji string or empty string if no holiday theme
-     */
-    public static String getHolidayEmoji() {
-        if (!isHolidayThemeActive()) {
-            return "";
-        }
+			holidayLabel.setPos(
+					icon.x + icon.width() + 2,
+					y + (height - holidayLabel.height()) / 2f);
+			PixelScene.align(holidayLabel);
+		}
+	}
 
-        String currentTheme = ThemeManager.getTheme().themeId;
-        switch (currentTheme) {
-            case "christmas":
-            case "christmas_accessible":
-                return "🎄"; // Christmas tree
-            case "easter":
-                return "🐰"; // Easter bunny
-            case "halloween":
-                return "🎃"; // Jack-o-lantern
-            case "newyear":
-                return "🎆"; // Fireworks
-            case "lunaryear":
-                return "🧧"; // Red envelope (lunar new year)
-            case "valentine":
-                return "❤️"; // Heart
-            case "diwali":
-                return "💡"; // Oil lamp
-            case "winter":
-                return "❄️"; // Snowflake
-            default:
-                return "✨"; // Sparkles (generic holiday)
-        }
-    }
+	public static boolean isHolidayThemeActive() {
+		return ThemeManager.isHolidayTheme();
+	}
 
-    /**
-     * Get color recommendation for this holiday theme
-     * @return ARGB color value for indicator display
-     */
-    public static int getHolidayColor() {
-        if (!isHolidayThemeActive()) {
-            return 0xFFFFFFFF; // White (default)
-        }
+	/**
+	 * Short ASCII tag for current holiday theme (safe in pixel_font.ttf).
+	 */
+	public static String getHolidayEmoji() {
+		if (!isHolidayThemeActive()) {
+			return "";
+		}
 
-        // Use the theme's text highlight color for visibility
-        return ThemeManager.getTheme().textHighlight;
-    }
+		String currentTheme = ThemeManager.getTheme().themeId;
+		switch (currentTheme) {
+			case "christmas":
+			case "christmas_accessible":
+				return "[XMAS]";
+			case "easter":
+				return "[EASTER]";
+			case "halloween":
+				return "[SPOOKY]";
+			case "newyear":
+				return "[NYE]";
+			case "lunaryear":
+				return "[LNY]";
+			case "valentine":
+				return "[LOVE]";
+			case "diwali":
+				return "[DIWALI]";
+			case "winter":
+				return "[WINTER]";
+			default:
+				return "[EVENT]";
+		}
+	}
 
-    @Override
-    public synchronized void update() {
-        super.update();
-        // Could add animation/blinking effect here if desired
-    }
+	public static int getHolidayColor() {
+		if (!isHolidayThemeActive()) {
+			return 0xFFFFFFFF;
+		}
+		return ThemeManager.getTheme().textHighlight;
+	}
+
+	@Override
+	public synchronized void update() {
+		super.update();
+		refreshState();
+	}
 }

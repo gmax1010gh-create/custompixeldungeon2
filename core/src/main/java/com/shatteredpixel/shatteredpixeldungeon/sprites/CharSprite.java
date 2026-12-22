@@ -128,28 +128,21 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 
 	public Char ch;
 
-	// Phase 2.5 - Enemy health bar
-	private Image healthBar;
-	private Image healthBarBg;
-	private float healthBarTimer = 0;
-	private static final float HEALTH_BAR_DISPLAY_TIME = 2f;
-
 	//used to prevent the actor associated with this sprite from acting until movement completes
 	public volatile boolean isMoving = false;
+
+	protected static float getAnimationSpeed() {
+		float speed = com.shatteredpixel.shatteredpixeldungeon.SPDSettings.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.MECH_ANIMATION_SPEED, 1.0f);
+		if (Float.isNaN(speed) || Float.isInfinite(speed) || speed <= 0f) {
+			return 1.0f;
+		}
+		return Math.max(0.5f, Math.min(3.0f, speed));
+	}
 	
 	public CharSprite() {
 		super();
 		listener = this;
-
-		// Phase 2.5 - Initialize health bar (hidden by default)
-		healthBarBg = new Image(Assets.Interfaces.STATUS, 0, 103, 32, 4);
-		healthBarBg.alpha(0.6f);
-		healthBarBg.hardlight(0x000000);
-		healthBarBg.visible = false;
-
-		healthBar = new Image(Assets.Interfaces.STATUS, 0, 103, 32, 4);
-		healthBar.hardlight(0x00FF00);
-		healthBar.visible = false;
 	}
 	
 	@Override
@@ -176,12 +169,6 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 				health = new CharHealthIndicator(ch);
 			} else {
 				health.target(ch);
-			}
-
-			// Phase 2.5 - Add health bars to the parent when linking
-			if (parent != null) {
-				parent.add(healthBarBg);
-				parent.add(healthBar);
 			}
 		}
 
@@ -244,7 +231,7 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 
 		play( run );
 		
-		motion = new PosTweener( this, worldToCamera( to ), moveInterval );
+		motion = new PosTweener( this, worldToCamera( to ), moveInterval / getAnimationSpeed() );
 		motion.listener = this;
 		parent.add( motion );
 
@@ -324,11 +311,44 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 	public void jump( int from, int to, float height, float duration,  Callback callback ) {
 		jumpCallback = callback;
 
-		jumpTweener = new JumpTweener( this, worldToCamera( to ), height, duration );
+		jumpTweener = new JumpTweener( this, worldToCamera( to ), height, duration / getAnimationSpeed() );
 		jumpTweener.listener = this;
 		parent.add( jumpTweener );
 
 		turnTo( from, to );
+	}
+
+	@Override
+	protected synchronized void updateAnimation() {
+		if (curAnim != null && curAnim.delay > 0 && (curAnim.looped || !finished)) {
+			int lastFrame = curFrame;
+
+			frameTimer += Game.elapsed * getAnimationSpeed();
+			while (frameTimer > curAnim.delay) {
+				frameTimer -= curAnim.delay;
+				if (curFrame >= curAnim.frames.length - 1) {
+					if (curAnim.looped) {
+						curFrame = 0;
+					} else {
+						curFrame = curAnim.frames.length - 1;
+						frameTimer = 0;
+					}
+					finished = true;
+					if (listener != null) {
+						listener.onComplete( curAnim );
+						if (curAnim == null) {
+							return;
+						}
+					}
+				} else {
+					curFrame++;
+				}
+			}
+
+			if (curFrame != lastFrame) {
+				frame( curAnim.frames[curFrame] );
+			}
+		}
 	}
 
 	public void die() {
@@ -381,44 +401,7 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 	
 	public void flash() {
 		ra = ba = ga = 1f;
-		flashTime = FLASH_INTERVAL;
-
-		// Phase 2.5 - Show health bar when character takes damage
-		showHealthBar();
-	}
-
-	// Phase 2.5 - Method to show health bar temporarily
-	public void showHealthBar() {
-		if (ch != null && ch != Dungeon.hero) {
-			healthBarTimer = HEALTH_BAR_DISPLAY_TIME;
-			updateHealthBar();
-		}
-	}
-
-	// Phase 2.5 - Update health bar position and scale
-	private void updateHealthBar() {
-		if (ch == null || ch == Dungeon.hero) return;
-
-		float hpRatio = ch.HP / (float) ch.HT;
-
-		// Position above sprite
-		float barWidth = 32f;
-		healthBarBg.x = x + (width() - barWidth) / 2f;
-		healthBarBg.y = y - 6;
-		healthBarBg.scale.set(1f, 1f);
-
-		healthBar.x = healthBarBg.x;
-		healthBar.y = healthBarBg.y;
-		healthBar.scale.set(hpRatio, 1f);
-
-		// Color based on health percentage
-		if (hpRatio > 0.5f) {
-			healthBar.hardlight(0x00FF00); // Green
-		} else if (hpRatio > 0.25f) {
-			healthBar.hardlight(0xFFFF00); // Yellow
-		} else {
-			healthBar.hardlight(0xFF0000); // Red
-		}
+		flashTime = FLASH_INTERVAL / getAnimationSpeed();
 	}
 
 	private final HashSet<State> stateAdditions = new HashSet<>();
@@ -704,19 +687,6 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 				emo.visible = visible;
 			}
 		}
-
-		// Phase 2.5 - Update health bar
-		if (ch != null && ch != Dungeon.hero && healthBar != null && healthBarBg != null) {
-			if (healthBarTimer > 0) {
-				healthBarTimer -= Game.elapsed;
-				updateHealthBar();
-				healthBar.visible = visible;
-				healthBarBg.visible = visible;
-			} else {
-				healthBar.visible = false;
-				healthBarBg.visible = false;
-			}
-		}
 	}
 	
 	@Override
@@ -833,16 +803,6 @@ public class CharSprite extends MovieClip implements Tweener.Listener, MovieClip
 
 		if (health != null){
 			health.killAndErase();
-		}
-
-		// Phase 2.5 - Clean up health bars
-		if (healthBar != null) {
-			healthBar.killAndErase();
-			healthBar = null;
-		}
-		if (healthBarBg != null) {
-			healthBarBg.killAndErase();
-			healthBarBg = null;
 		}
 	}
 

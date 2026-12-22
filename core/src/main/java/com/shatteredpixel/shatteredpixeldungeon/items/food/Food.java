@@ -123,7 +123,28 @@ public class Food extends Item {
 			GLog.n( Messages.get(Hunger.class, "cursedhorn") );
 		}
 
+		float foodMult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.FOOD_EFFECT, 0.1f, 10.0f);
+		foodVal *= foodMult;
+
 		Buff.affect(hero, Hunger.class).satisfy(foodVal);
+
+		int mode = com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.getFoodRestorationMode();
+		if (mode >= 1 && hero.isAlive()) {
+			int heal = Math.max(1, Math.round(hero.HT * 0.15f * foodMult));
+			int actualHeal = Math.min(hero.HT - hero.HP, heal);
+			if (actualHeal > 0) {
+				hero.HP += actualHeal;
+				hero.sprite.showStatusWithIcon(
+						com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite.POSITIVE,
+						Integer.toString(actualHeal),
+						com.shatteredpixel.shatteredpixeldungeon.effects.FloatingText.HEALING);
+			}
+		}
+		if (mode >= 2 && hero.isAlive()) {
+			Buff.affect(hero, com.shatteredpixel.shatteredpixeldungeon.actors.buffs.WellFed.class).reset();
+			Buff.prolong(hero, com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bless.class, 10f * foodMult);
+		}
 	}
 
 	protected void onEatFX(Hero hero){

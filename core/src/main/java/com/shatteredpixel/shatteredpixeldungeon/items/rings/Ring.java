@@ -263,17 +263,23 @@ public class Ring extends KindofMisc {
 		//+0: 66.67% (2/3)
 		//+1: 26.67% (4/15)
 		//+2: 6.67%  (1/15)
+		float upgMult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.UPGRADE_CHANCE, 0.1f, 10.0f);
 		int n = 0;
-		if (Random.Int(3) == 0) {
+		if (Random.Float() < Math.min(1f, (1f / 3f) * upgMult)) {
 			n++;
-			if (Random.Int(5) == 0){
+			if (Random.Float() < Math.min(1f, 0.2f * upgMult)){
 				n++;
 			}
 		}
+		n += com.shatteredpixel.shatteredpixeldungeon.Customizations.getInt(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.BONUS_ITEM_UPGRADE_LEVEL, 0, 5);
 		level(n);
 		
 		//30% chance to be cursed
-		if (Random.Float() < 0.3f) {
+		boolean curseFree = com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.CURSE_FREE_LOOT);
+		if (!curseFree && Random.Float() < 0.3f) {
 			cursed = true;
 		}
 		
@@ -393,7 +399,10 @@ public class Ring extends KindofMisc {
 		if (cursed){
 			return Math.min( 0, Ring.this.level()-2 );
 		} else {
-			return Ring.this.level()+1;
+			int base = Ring.this.level()+1;
+			float mult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.RING_EFFECT, 0.1f, 10.0f);
+			return mult != 1.0f ? Math.max(1, Math.round(base * mult)) : base;
 		}
 	}
 
@@ -402,7 +411,10 @@ public class Ring extends KindofMisc {
 		if (cursed){
 			return Math.min( 0, Ring.this.buffedLvl()-2 );
 		} else {
-			return Ring.this.buffedLvl()+1;
+			int base = Ring.this.buffedLvl()+1;
+			float mult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.RING_EFFECT, 0.1f, 10.0f);
+			return mult != 1.0f ? Math.max(1, Math.round(base * mult)) : base;
 		}
 	}
 

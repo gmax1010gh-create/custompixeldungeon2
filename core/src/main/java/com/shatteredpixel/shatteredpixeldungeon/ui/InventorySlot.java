@@ -40,6 +40,7 @@ public class InventorySlot extends ItemSlot {
 	private static final int EQUIPPED	= 0x9991938C;
 
 	private ColorBlock bg;
+	private String lastThemeId;
 
 	public InventorySlot( Item item ) {
 
@@ -52,6 +53,17 @@ public class InventorySlot extends ItemSlot {
 		add( bg );
 
 		super.createChildren();
+		lastThemeId = ThemeManager.getTheme().themeId;
+	}
+
+	@Override
+	public void update() {
+		super.update();
+		String themeId = ThemeManager.getTheme().themeId;
+		if (lastThemeId != null && !themeId.equals(lastThemeId)) {
+			lastThemeId = themeId;
+			item(item);
+		}
 	}
 
 	@Override
@@ -76,10 +88,11 @@ public class InventorySlot extends ItemSlot {
 
 		bg.visible = !(item instanceof Gold || item instanceof Bag);
 
-		// Get theme colors
+		// Get theme colors (preserve vanilla EQUIPPED grey on DefaultTheme)
 		ThemeConfig theme = ThemeManager.getTheme();
-		int baseColorEquipped = theme.inventorySlotBg;
-		int baseColorNormal = NORMAL;  // Use standard color for normal slots unless theme specifies otherwise
+		lastThemeId = theme.themeId;
+		int baseColorEquipped = theme.isDefault() ? EQUIPPED : theme.inventorySlotBg;
+		int baseColorNormal = NORMAL;
 
 		if (item != null) {
 

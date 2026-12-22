@@ -378,16 +378,21 @@ public class Armor extends EquipableItem {
 	}
 
 	public int DRMax(int lvl){
+		float defMult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ARMOR_DEFENSE, 0.1f, 10.0f);
 		if (Dungeon.isChallenged(Challenges.NO_ARMOR)){
-			return 1 + tier + lvl + augment.defenseFactor(lvl);
+			int base = 1 + tier + lvl + augment.defenseFactor(lvl);
+			return defMult != 1.0f ? Math.max(0, Math.round(base * defMult)) : base;
 		}
 
 		int max = tier * (2 + lvl) + augment.defenseFactor(lvl);
+		int result;
 		if (lvl > max){
-			return ((lvl - max)+1)/2;
+			result = ((lvl - max)+1)/2;
 		} else {
-			return max;
+			result = max;
 		}
+		return defMult != 1.0f ? Math.max(0, Math.round(result * defMult)) : result;
 	}
 
 	public final int DRMin(){
@@ -399,12 +404,19 @@ public class Armor extends EquipableItem {
 			return 0;
 		}
 
+		float defMult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ARMOR_DEFENSE, 0.1f, 10.0f);
 		int max = DRMax(lvl);
+		int baseMin;
 		if (lvl >= max){
-			return (lvl - max);
+			baseMin = (lvl - max);
 		} else {
-			return lvl;
+			baseMin = lvl;
 		}
+		if (defMult != 1.0f && baseMin > 0) {
+			return Math.min(max, Math.max(0, Math.round(baseMin * defMult)));
+		}
+		return baseMin;
 	}
 
 	//This exists so we can test what a char's base evasion would be without armor affecting it
@@ -427,8 +439,13 @@ public class Armor extends EquipableItem {
 				evasion += momentum.evasionBonus(((Hero) owner).lvl, Math.max(0, -aEnc));
 			}
 		}
-		
-		return evasion + augment.evasionFactor(buffedLvl());
+
+		float result = evasion + augment.evasionFactor(buffedLvl());
+		if (owner instanceof Hero) {
+			result *= com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ARMOR_EVASION, 0.1f, 5.0f);
+		}
+		return result;
 	}
 	
 	public float speedFactor( Char owner, float speed ){
@@ -463,9 +480,11 @@ public class Armor extends EquipableItem {
 				inscribe( Glyph.random() );
 			}
 		} else if (glyph != null) {
+			boolean neverLose = com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.NEVER_LOSE_ENCHANT);
 			//chance to lose harden buff is 10/20/40/80/100% when upgrading from +6/7/8/9/10
 			if (glyphHardened) {
-				if (level() >= 6 && Random.Float(10) < Math.pow(2, level()-6)){
+				if (!neverLose && level() >= 6 && Random.Float(10) < Math.pow(2, level()-6)){
 					glyphHardened = false;
 				}
 
@@ -474,7 +493,7 @@ public class Armor extends EquipableItem {
 				if (Random.Int(3) == 0) inscribe(null);
 
 			//otherwise chance to lose glyph is 10/20/40/80/100% when upgrading from +4/5/6/7/8
-			} else {
+			} else if (!neverLose) {
 
 				//the chance from +4/5, and then +6 can be set to 0% with metamorphed runic transference
 				int lossChanceStart = 4;
@@ -660,13 +679,17 @@ public class Armor extends EquipableItem {
 		//+0: 75% (3/4)
 		//+1: 20% (4/20)
 		//+2: 5%  (1/20)
+		float upgMult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.UPGRADE_CHANCE, 0.1f, 10.0f);
 		int n = 0;
-		if (Random.Int(4) == 0) {
+		if (Random.Float() < Math.min(1f, 0.25f * upgMult)) {
 			n++;
-			if (Random.Int(5) == 0) {
+			if (Random.Float() < Math.min(1f, 0.20f * upgMult)) {
 				n++;
 			}
 		}
+		n += com.shatteredpixel.shatteredpixeldungeon.Customizations.getInt(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.BONUS_ITEM_UPGRADE_LEVEL, 0, 5);
 		level(n);
 
 		//we use a separate RNG here so that variance due to things like parchment scrap
@@ -675,11 +698,15 @@ public class Armor extends EquipableItem {
 
 			//30% chance to be cursed
 			//15% chance to be inscribed
+			boolean curseFree = com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.CURSE_FREE_LOOT);
+			float enchMult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ENCHANT_CHANCE, 0.0f, 10.0f);
 			float effectRoll = Random.Float();
-			if (effectRoll < 0.3f * ParchmentScrap.curseChanceMultiplier()) {
+			if (!curseFree && effectRoll < 0.3f * ParchmentScrap.curseChanceMultiplier()) {
 				inscribe(Glyph.randomCurse());
 				cursed = true;
-			} else if (effectRoll >= 1f - (0.15f * ParchmentScrap.enchantChanceMultiplier())){
+			} else if (effectRoll >= 1f - Math.min(1f, 0.15f * ParchmentScrap.enchantChanceMultiplier() * enchMult)){
 				inscribe();
 			}
 
@@ -696,6 +723,11 @@ public class Armor extends EquipableItem {
 		int req = STRReq(tier, lvl);
 		if (masteryPotionBonus){
 			req -= 2;
+		}
+		float strMult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ARMOR_STR_REQ, 0.1f, 3.0f);
+		if (strMult != 1.0f) {
+			req = Math.max(1, Math.round(req * strMult));
 		}
 		return req;
 	}
@@ -830,6 +862,11 @@ public class Armor extends EquipableItem {
 					&& Dungeon.hero.buff(AuraOfProtection.AuraBuff.class) != null
 					&& (Dungeon.level.distance(defender.pos, Dungeon.hero.pos) <= 2 || defender.buff(LifeLinkSpell.LifeLinkSpellBuff.class) != null)){
 				multi += 0.25f + 0.25f*Dungeon.hero.pointsInTalent(Talent.AURA_OF_PROTECTION);
+			}
+
+			if (defender instanceof Hero) {
+				multi *= com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+						com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ENCHANT_CHANCE, 0.0f, 10.0f);
 			}
 
 			return multi;

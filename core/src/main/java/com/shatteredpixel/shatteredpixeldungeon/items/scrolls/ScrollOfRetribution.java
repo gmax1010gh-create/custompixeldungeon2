@@ -63,11 +63,12 @@ public class ScrollOfRetribution extends Scroll {
 			}
 		}
 
+		float scrollMult = customEffectMultiplier();
 		for (Mob mob : targets){
 			//deals 10%HT, plus 0-90%HP based on scaling
-			mob.damage(Math.round(mob.HT/10f + (mob.HP * power * 0.225f)), this);
+			mob.damage(Math.max(1, Math.round((mob.HT/10f + (mob.HP * power * 0.225f)) * scrollMult)), this);
 			if (mob.isAlive()) {
-				Buff.prolong(mob, Blindness.class, Blindness.DURATION);
+				Buff.prolong(mob, Blindness.class, Blindness.DURATION * scrollMult);
 			}
 		}
 		

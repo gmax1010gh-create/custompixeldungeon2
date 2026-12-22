@@ -48,10 +48,10 @@ public class SPDSettings extends GameSettings {
 	}
 
 	// Centralized wrappers to allow per-run snapshot overrides for custom_* and a
-	// few visual keys
+	// few visual keys (excluding global audio/performance preferences)
 	public static void put(String key, int value) {
 		GameSettings.put(key, value);
-		if (Customizations.hasActive()) {
+		if (Customizations.hasActive() && !CustomizationKeys.isGlobalPreference(key)) {
 			if (key.startsWith("custom_") || KEY_CUSTOM_TEXT_COLOR.equals(key)) {
 				Customizations.setActiveInt(key, value);
 			}
@@ -60,7 +60,7 @@ public class SPDSettings extends GameSettings {
 
 	public static void put(String key, float value) {
 		GameSettings.put(key, value);
-		if (Customizations.hasActive()) {
+		if (Customizations.hasActive() && !CustomizationKeys.isGlobalPreference(key)) {
 			if (key.startsWith("custom_")) {
 				Customizations.setActiveFloat(key, value);
 			}
@@ -77,7 +77,7 @@ public class SPDSettings extends GameSettings {
 
 	public static void put(String key, boolean value) {
 		GameSettings.put(key, value);
-		if (Customizations.hasActive()) {
+		if (Customizations.hasActive() && !CustomizationKeys.isGlobalPreference(key)) {
 			if (key.startsWith("custom_") || KEY_INVERT_COLORS.equals(key) || KEY_CUSTOM_MODE.equals(key)) {
 				Customizations.setActiveBool(key, value);
 			}
@@ -91,7 +91,7 @@ public class SPDSettings extends GameSettings {
 
 	public static void put(String key, String value) {
 		GameSettings.put(key, value);
-		if (Customizations.hasActive()) {
+		if (Customizations.hasActive() && !CustomizationKeys.isGlobalPreference(key)) {
 			if (KEY_THEME.equals(key)) {
 				Customizations.setActiveString(key, value);
 			}
@@ -103,6 +103,10 @@ public class SPDSettings extends GameSettings {
 	private static boolean isCustomizationKey(String key) {
 		// All custom_* settings
 		if (key.startsWith("custom_"))
+			return true;
+
+		// Visual custom key
+		if (KEY_INVERT_COLORS.equals(key))
 			return true;
 
 		// Core hero multipliers (affect gameplay difficulty)
@@ -657,8 +661,12 @@ public class SPDSettings extends GameSettings {
 		put(KEY_CUSTOM_MODE, value);
 		// If turning off custom mode, bump color version to force UI to refresh to
 		// defaults
-		if (prev && !value) {
+		if (prev != value) {
 			CUSTOM_TEXT_COLOR_VERSION++;
+			try {
+				com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.refresh();
+			} catch (Throwable ignored) {
+			}
 		}
 	}
 

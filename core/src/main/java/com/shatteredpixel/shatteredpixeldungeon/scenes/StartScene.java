@@ -77,7 +77,14 @@ public class StartScene extends PixelScene {
 		btnExit.setPos(insets.left + w - btnExit.width(), insets.top);
 		add(btnExit);
 
-		IconTitle title = new IconTitle(Icons.ENTER.get(), Messages.get(this, "title"));
+		String titleStr = Messages.get(this, "title");
+		if (SPDSettings.randomizerMode()) {
+			titleStr = "Randomizer Saves";
+		} else if (SPDSettings.customMode()) {
+			titleStr = "Custom Mode Saves";
+		}
+
+		IconTitle title = new IconTitle(Icons.ENTER.get(), titleStr);
 		title.setSize(200, 0);
 		title.setPos(
 				insets.left + (w - title.reqWidth()) / 2f,
@@ -97,6 +104,7 @@ public class StartScene extends PixelScene {
 				if (info != null)
 					games.add(info);
 			}
+			sortGames(games);
 			maxSlots = 5;
 			firstSlot = 201;
 		} else if (SPDSettings.customMode()) {
@@ -107,6 +115,7 @@ public class StartScene extends PixelScene {
 				if (info != null)
 					games.add(info);
 			}
+			sortGames(games);
 			maxSlots = 5;
 			firstSlot = 101;
 		} else {
@@ -208,6 +217,14 @@ public class StartScene extends PixelScene {
 		}
 	}
 
+	private static void sortGames(ArrayList<GamesInProgress.Info> games) {
+		if ("last_played".equals(SPDSettings.gamesInProgressSort())) {
+			java.util.Collections.sort(games, GamesInProgress.lastPlayedComparator);
+		} else {
+			java.util.Collections.sort(games, GamesInProgress.levelComparator);
+		}
+	}
+
 	private static class SaveSlotButton extends Button {
 
 		private NinePatch bg;
@@ -225,15 +242,15 @@ public class StartScene extends PixelScene {
 		private boolean newGame;
 
 		// Track the last-applied theme to reapply tint live when it changes
-		private String lastTheme;
+		private String lastThemeId;
 
-		// Apply halloween tint to the background if that theme is active
-		private void applyHalloweenTint() {
-			if (bg == null)
-				return;
-			if ("halloween".equals(SPDSettings.theme())) {
-				// match StyledButton dark green
-				bg.hardlight(0x0B3D0B);
+		private void applyThemeTint() {
+			if (bg == null) return;
+			bg.resetColor();
+			com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeConfig theme =
+					com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.getTheme();
+			if (theme != null && !"default".equals(theme.themeId)) {
+				bg.hardlight(theme.buttonBg);
 			}
 		}
 
@@ -242,8 +259,7 @@ public class StartScene extends PixelScene {
 			super.createChildren();
 
 			bg = Chrome.get(Chrome.Type.TOAST_TR);
-			// Apply initial theme tint (if any)
-			applyHalloweenTint();
+			applyThemeTint();
 			add(bg);
 
 			name = PixelScene.renderTextBlock(9);
@@ -252,23 +268,17 @@ public class StartScene extends PixelScene {
 			lastPlayed = PixelScene.renderTextBlock(6);
 			add(lastPlayed);
 
-			// initialize theme tracking
-			lastTheme = SPDSettings.theme();
+			lastThemeId = com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.getTheme().themeId;
 		}
 
 		@Override
 		public void update() {
 			super.update();
-			// Live-update the background tint if theme changes while this button exists
-			String theme = SPDSettings.theme();
-			if (lastTheme == null)
-				lastTheme = theme;
-			if (!theme.equals(lastTheme)) {
-				lastTheme = theme;
-				if (bg != null) {
-					bg.resetColor();
-					applyHalloweenTint();
-				}
+			String themeId = com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.getTheme().themeId;
+			if (lastThemeId == null) lastThemeId = themeId;
+			if (!themeId.equals(lastThemeId)) {
+				lastThemeId = themeId;
+				applyThemeTint();
 			}
 		}
 
@@ -421,7 +431,7 @@ public class StartScene extends PixelScene {
 
 		@Override
 		protected void onPointerUp() {
-			bg.resetColor();
+			applyThemeTint();
 		}
 
 		@Override

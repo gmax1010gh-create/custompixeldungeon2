@@ -243,11 +243,18 @@ abstract public class KindOfWeapon extends EquipableItem {
 	abstract public int max(int lvl);
 
 	public int damageRoll( Char owner ) {
+		int dmg;
 		if (owner instanceof Hero){
-			return Hero.heroDamageIntRange(min(), max());
+			dmg = Hero.heroDamageIntRange(min(), max());
+			float mult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.WEAPON_DAMAGE, 0.1f, 10.0f);
+			if (mult != 1.0f && dmg > 0) {
+				dmg = Math.max(1, Math.round(dmg * mult));
+			}
 		} else {
-			return Random.NormalIntRange(min(), max());
+			dmg = Random.NormalIntRange(min(), max());
 		}
+		return dmg;
 	}
 	
 	public float accuracyFactor( Char owner, Char target ) {

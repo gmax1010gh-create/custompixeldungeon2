@@ -40,6 +40,12 @@ public class MobSpawner extends Actor {
 	@Override
 	protected boolean act() {
 
+		if (SPDSettings.getBoolean(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.DISABLE_ENEMIES, false)) {
+			spend(Dungeon.level.respawnCooldown());
+			return true;
+		}
+
 		if (Dungeon.level.mobCount() < Dungeon.level.mobLimit()) {
 
 			//must spawn a mob in at least a 12 tile path away, no spawn during duelist challenge either
@@ -91,58 +97,8 @@ public class MobSpawner extends Actor {
 			swapMobAlts(mobs);
 		}
 
-		// Apply seasonal/theme spawn tweaks
-		if ("halloween".equals(SPDSettings.theme())){
-			applyHalloweenSpawnBias(mobs);
-			// Ensure cross-floor availability of specific mobs per request
-			ensureHalloweenGlobalSpawns(mobs, depth);
-		}
 		Random.shuffle(mobs);
 		return mobs;
-	}
-
-	private static void applyHalloweenSpawnBias(ArrayList<Class<? extends Mob>> rotation){
-		if (rotation == null || rotation.isEmpty()) return;
-		ArrayList<Class<? extends Mob>> extra = new ArrayList<>();
-		for (Class<? extends Mob> cl : rotation){
-			if (cl == Slime.class || cl == Skeleton.class || cl == Bat.class || cl == Ghoul.class || cl == Eye.class){
-				// duplicate once to roughly double spawn weight
-				extra.add(cl);
-			}
-		}
-		rotation.addAll(extra);
-	}
-
-	// NEW: Ensure slimes, skeletons, bats, and ghouls are present in rotation after given depths (non-boss floors only)
-	private static void ensureHalloweenGlobalSpawns(ArrayList<Class<? extends Mob>> rotation, int depth){
-		if (rotation == null) return;
-		if (isBossFloor()) return;
-		// after floor 4 -> Slime
-		if (depth > 4 && !rotation.contains(Slime.class)){
-			rotation.add(Slime.class);
-		}
-		// after floor 6 -> Skeleton
-		if (depth > 6 && !rotation.contains(Skeleton.class)){
-			rotation.add(Skeleton.class);
-		}
-		// after floor 11 -> Bat (acts as vampire bat)
-		if (depth > 11 && !rotation.contains(Bat.class)){
-			rotation.add(Bat.class);
-		}
-		// after floor 16 -> Ghoul (dwarven ghoul)
-		if (depth > 16 && !rotation.contains(Ghoul.class)){
-			rotation.add(Ghoul.class);
-		}
-	}
-
-	// Boss floor detection
-	private static boolean isBossFloor(){
-		if (Dungeon.level == null) return false;
-		return Dungeon.level instanceof com.shatteredpixel.shatteredpixeldungeon.levels.SewerBossLevel
-			|| Dungeon.level instanceof com.shatteredpixel.shatteredpixeldungeon.levels.PrisonBossLevel
-			|| Dungeon.level instanceof com.shatteredpixel.shatteredpixeldungeon.levels.CavesBossLevel
-			|| Dungeon.level instanceof com.shatteredpixel.shatteredpixeldungeon.levels.CityBossLevel
-			|| Dungeon.level instanceof com.shatteredpixel.shatteredpixeldungeon.levels.HallsBossLevel;
 	}
 
 	//returns a rotation of standard mobs, unshuffled.

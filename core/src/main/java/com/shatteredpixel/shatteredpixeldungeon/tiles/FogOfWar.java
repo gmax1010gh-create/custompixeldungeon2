@@ -24,64 +24,22 @@ package com.shatteredpixel.shatteredpixeldungeon.tiles;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
+import com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings;
+import com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeConfig;
+import com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager;
 import com.watabou.gltextures.TextureCache;
 import com.watabou.noosa.Image;
+import com.watabou.noosa.NoosaScript;
 import com.watabou.utils.Rect;
 
 import java.util.ArrayList;
 
 public class FogOfWar extends Image {
 
-	//first index is visibility type, second is brightness level
-	private static final int FOG_COLORS[][] = new int[][]{{
-			//visible
-			0x00000000, //default and reduced brightness
-			0x00000000, //+1  brightness
-			0x00000000, //+2  brightness
-	}, {
-			//visited
-			0x99000000,
-			0x77000000,
-			0x55000000
-	}, {
-			//mapped
-			0x99193366,
-			0x77193366,
-			0x55193366,
-	}, {
-			//invisible
-			0xFF000000,
-			0xFF000000,
-			0xFF000000
-	}};
-
-	// Halloween variant: darker fog with spooky hues (purple/green/orange)
-	private static final int FOG_COLORS_HALLOWEEN[][] = new int[][]{{
-			//visible (no fog)
-			0x00000000,
-			0x00000000,
-			0x00000000
-			},{
-			//visited (heavier, dark purplish)
-			0xEE100818,
-			0xCC0E0614,
-			0x990A0410
-			},{
-			//mapped (mixed eerie colors)
-			0xEE1A1122, // dark purple
-			0xCC0F1A08, // dark greenish
-			0xCC1E0E00  // dark orange/brown
-			},{
-			//invisible (solid black)
-			0xFF000000,
-			0xFF000000,
-			0xFF000000
-			}};
-
 	private static final int VISIBLE    =   0x00000000;
 	private static final int INVISIBLE  =   0xFF000000;
 
-	//these two can be adjusted by brightness level
+	//these two can be adjusted by brightness level, theme tint, and custom fog opacity
 	private static int VISITED    =   0x99000000;
 	private static int MAPPED     =   0x99193366;
 
@@ -198,20 +156,33 @@ public class FogOfWar extends Image {
 
 		moveToUpdating();
 
-		if ("halloween".equals(SPDSettings.theme())) {
-			// Force darkest Halloween variant palette while halloween theme is active
-			VISITED = FOG_COLORS_HALLOWEEN[1][0];
-			MAPPED = FOG_COLORS_HALLOWEEN[2][0];
+		int brightness = SPDSettings.brightness();
+		int baseAlpha;
+		if (brightness <= 0) {
+			baseAlpha = 0x99;
+		} else if (brightness == 1) {
+			baseAlpha = 0x77;
 		} else {
-			int brightness = SPDSettings.brightness();
-			if (brightness <= 0){
-				VISITED = 0x99000000;
-				MAPPED = 0x99193366;
-			} else if (brightness >= 1){
-				//fog of war is lightening if brightness is increased, to improve visibility
-				VISITED = 0x77000000;
-				MAPPED = 0x77193388;
-			}
+			baseAlpha = 0x55;
+		}
+
+		// Scale visited/mapped alpha by custom fog opacity (0.5..1.2)
+		float fogOpacity = CustomizerSettings.getFogOpacity();
+		int scaledAlpha = Math.max(0x33, Math.min(0xEE, Math.round(baseAlpha * fogOpacity)));
+
+		ThemeConfig theme = ThemeManager.getTheme();
+		if (!theme.isDefault()) {
+			int visitedRgb = theme.fogOfWarColor & 0x00FFFFFF;
+			VISITED = (scaledAlpha << 24) | visitedRgb;
+			// Mapped tint stays slightly brighter/bluer than visited for readability
+			int mr = Math.min(0xFF, ((visitedRgb >> 16) & 0xFF) + 0x19);
+			int mg = Math.min(0xFF, ((visitedRgb >> 8) & 0xFF) + 0x33);
+			int mb = Math.min(0xFF, (visitedRgb & 0xFF) + 0x66);
+			MAPPED = (scaledAlpha << 24) | (mr << 16) | (mg << 8) | mb;
+		} else {
+			VISITED = (scaledAlpha << 24) | 0x000000;
+			int mappedRgb = (brightness >= 1) ? 0x193388 : 0x193366;
+			MAPPED = (scaledAlpha << 24) | mappedRgb;
 		}
 
 		boolean fullUpdate = false;
@@ -368,7 +339,13 @@ public class FogOfWar extends Image {
 			updateTexture(Dungeon.level.heroFOV, Dungeon.level.visited, Dungeon.level.mapped);
 		}
 
-		super.draw();
+		boolean prevSuppress = NoosaScript.suppressInvert;
+		NoosaScript.suppressInvert = true;
+		try {
+			super.draw();
+		} finally {
+			NoosaScript.suppressInvert = prevSuppress;
+		}
 	}
 	
 	@Override

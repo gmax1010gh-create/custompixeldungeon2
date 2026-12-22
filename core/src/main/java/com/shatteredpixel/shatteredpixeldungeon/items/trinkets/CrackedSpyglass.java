@@ -57,7 +57,10 @@ public class CrackedSpyglass extends Trinket{
 		if (level <= -1){
 			return 0;
 		} else {
-			return 0.375f*(level+1);
+			float base = 0.375f*(level+1);
+			float mult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.TRINKET_EFFECT, 0.1f, 10.0f);
+			return mult > 1.0f ? base * mult : base;
 		}
 	}
 

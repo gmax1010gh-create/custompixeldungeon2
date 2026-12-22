@@ -83,6 +83,9 @@ public class ShatteredPixelDungeon extends Game {
 				} else if (path.startsWith("effects/")) {
 					customPath = "effects/custom effects/" + filename;
 				} else if (path.startsWith("music/")) {
+					if (!Music.INSTANCE.isCustomMusicPackEnabled()) {
+						return path;
+					}
 					customPath = "music/custom music/" + filename;
 				}
 
@@ -103,6 +106,8 @@ public class ShatteredPixelDungeon extends Game {
 		Music.INSTANCE.volume(SPDSettings.musicVol() * SPDSettings.musicVol() / 100f);
 		Sample.INSTANCE.enable(SPDSettings.soundFx());
 		Sample.INSTANCE.volume(SPDSettings.SFXVol() * SPDSettings.SFXVol() / 100f);
+		Music.INSTANCE.refreshCustomSettings();
+		Sample.INSTANCE.refreshCustomSettings();
 
 		Sample.INSTANCE.load(Assets.Sounds.all);
 

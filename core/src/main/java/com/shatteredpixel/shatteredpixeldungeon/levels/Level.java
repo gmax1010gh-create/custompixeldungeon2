@@ -647,20 +647,52 @@ public abstract class Level implements Bundlable {
 	}
 
 	public void rollForChampion(Mob m){
+		if (m == null) return;
+
+		float champFreq = SPDSettings.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.CHAMPION_FREQUENCY_MULTIPLIER, 1.0f);
+
+		// 0.0x disables champion spawning completely
+		if (SPDSettings.customMode() && champFreq <= 0f) {
+			return;
+		}
+
+		if (SPDSettings.customMode() && Dungeon.isChallenged(Challenges.CHAMPION_ENEMIES)
+				&& Math.abs(champFreq - 1.0f) > 0.01f) {
+			// Adjust mobsToChampion countdown proportionally to frequency multiplier
+			Dungeon.mobsToChampion -= (champFreq - 1.0f);
+		}
+
 		ChampionEnemy.rollForChampion(m);
 
-		// Halloween scaling: always apply depth-based scaling to select mobs during
-		// holiday or manual theme.
-		if (Holiday.getCurrentHoliday() == Holiday.HALLOWEEN || "halloween".equals(SPDSettings.theme())) {
-			if (m instanceof Slime || m instanceof Skeleton || m instanceof Bat || m instanceof Ghoul) {
-				// Remove any non-Halloween champion buffs so scaling is consistent
-				for (ChampionEnemy ce : m.buffs(ChampionEnemy.class)) {
-					if (!(ce instanceof ChampionEnemy.HalloweenScaled)) {
-						ce.detach();
-					}
+		// In custom mode without Hostile Champions challenge, >1.0x still spawns champions at scaled chance
+		if (SPDSettings.customMode() && !Dungeon.isChallenged(Challenges.CHAMPION_ENEMIES)
+				&& champFreq > 1.01f
+				&& m.alignment == Char.Alignment.ENEMY
+				&& !m.properties().contains(Char.Property.BOSS)
+				&& !m.properties().contains(Char.Property.MINIBOSS)
+				&& !m.properties().contains(Char.Property.OBJECT)
+				&& m.buffs(ChampionEnemy.class).isEmpty()) {
+			// Respect vanilla early-floor standout guards
+			if (m instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Crab && Dungeon.scalingDepth() <= 3) return;
+			if (m instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Thief && Dungeon.scalingDepth() <= 4) return;
+			if (m instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Guard && Dungeon.scalingDepth() <= 7) return;
+			if (m instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Bat && Dungeon.scalingDepth() <= 9) return;
+
+			float chance = Math.min(1.0f, (champFreq - 1.0f) * 0.125f);
+			if (Random.Float() < chance) {
+				Class<? extends ChampionEnemy> buffCls;
+				switch (Random.Int(6)) {
+					case 0: default: buffCls = ChampionEnemy.Blazing.class;    break;
+					case 1:          buffCls = ChampionEnemy.Projecting.class; break;
+					case 2:          buffCls = ChampionEnemy.AntiMagic.class;  break;
+					case 3:          buffCls = ChampionEnemy.Giant.class;      break;
+					case 4:          buffCls = ChampionEnemy.Blessed.class;    break;
+					case 5:          buffCls = ChampionEnemy.Growing.class;    break;
 				}
-				if (m.buff(ChampionEnemy.HalloweenScaled.class) == null) {
-					Buff.affect(m, ChampionEnemy.HalloweenScaled.class);
+				Buff.affect(m, buffCls);
+				if (m.state != m.PASSIVE) {
+					m.state = m.WANDERING;
 				}
 			}
 		}
@@ -996,10 +1028,19 @@ public abstract class Level implements Bundlable {
 		} else {
 			cooldown = TIME_TO_RESPAWN;
 		}
-		return cooldown / DimensionalSundial.spawnMultiplierAtCurrentTime();
+		float spawnRate = SPDSettings.getFloat(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.ENEMY_SPAWN_RATE, 1.0f);
+		if (spawnRate <= 0f) {
+			return TIME_TO_RESPAWN * 100f;
+		}
+		return (cooldown / DimensionalSundial.spawnMultiplierAtCurrentTime()) / Math.max(0.1f, spawnRate);
 	}
 
 	public boolean spawnMob(int disLimit) {
+		if (SPDSettings.getBoolean(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.DISABLE_ENEMIES, false)) {
+			return false;
+		}
 		PathFinder.buildDistanceMap(Dungeon.hero.pos, BArray.or(passable, avoid, null));
 
 		Mob mob = createMob();
@@ -1333,6 +1374,14 @@ public abstract class Level implements Bundlable {
 			traps.remove(pos);
 		}
 		trap.set(pos);
+		if (SPDSettings.getBoolean(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.TRAPS_ALWAYS_VISIBLE, false)
+				&& !trap.visible) {
+			trap.visible = true;
+			if (map != null && pos >= 0 && pos < map.length && map[pos] == Terrain.SECRET_TRAP) {
+				map[pos] = Terrain.TRAP;
+			}
+		}
 		traps.put(pos, trap);
 		GameScene.updateMap(pos);
 		return trap;
@@ -1679,8 +1728,11 @@ public abstract class Level implements Bundlable {
 
 			Dungeon.hero.mindVisionEnemies.clear();
 
+			boolean seeAll = SPDSettings.getBoolean(
+					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.HERO_SEE_ALL, false);
+
 			int mindVisRange = 0;
-			if (c.buff(MindVision.class) != null) {
+			if (c.buff(MindVision.class) != null || seeAll) {
 				mindVisRange = Integer.MAX_VALUE;
 			} else {
 				if (((Hero) c).hasTalent(Talent.HEIGHTENED_SENSES)) {
@@ -1718,7 +1770,7 @@ public abstract class Level implements Bundlable {
 				}
 			}
 
-			if (c.buff(Awareness.class) != null) {
+			if (c.buff(Awareness.class) != null || seeAll) {
 				for (Heap heap : heaps.valueList()) {
 					int p = heap.pos;
 					for (int i : PathFinder.NEIGHBOURS9)

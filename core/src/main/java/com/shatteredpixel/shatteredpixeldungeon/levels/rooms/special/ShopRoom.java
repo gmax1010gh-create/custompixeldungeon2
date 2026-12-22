@@ -354,6 +354,18 @@ public class ShopRoom extends SpecialRoom {
 		rare.cursedKnown = true;
 		itemsToSpawn.add( rare );
 
+		// Optional bonus shop stock when custom Item Drop Rate > 1.0x (capped to fit small shop rooms)
+		float dropMult = Generator.customDropRateMultiplier();
+		if (dropMult > 1.0f) {
+			int extraItems = Math.min(4, Math.round((dropMult - 1.0f)));
+			for (int i = 0; i < extraItems; i++) {
+				Item extra = Generator.random();
+				if (extra != null && !(extra instanceof com.shatteredpixel.shatteredpixeldungeon.items.Gold)) {
+					itemsToSpawn.add(extra);
+				}
+			}
+		}
+
 		//use a new generator here to prevent items in shop stock affecting levelgen RNG (e.g. sandbags)
 		//we can use a random long for the seed as it will be the same long every time
 		Random.pushGenerator(Random.Long());

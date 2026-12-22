@@ -1,212 +1,206 @@
+/*
+ * Pixel Dungeon
+ * Copyright (C) 2012-2015 Oleg Dolya
+ *
+ * Shattered Pixel Dungeon
+ * Copyright (C) 2014-2026 Evan Debenham
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ */
+
 package com.shatteredpixel.shatteredpixeldungeon.windows;
 
-import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
-import com.shatteredpixel.shatteredpixeldungeon.ui.ExitButton;
-import com.shatteredpixel.shatteredpixeldungeon.ui.OptionSlider;
-import com.shatteredpixel.shatteredpixeldungeon.ui.CheckBox;
-import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
-import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
-import com.shatteredpixel.shatteredpixeldungeon.ui.AccessibilityConstants;
-import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
+import com.shatteredpixel.shatteredpixeldungeon.Assets;
+import com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys;
+import com.shatteredpixel.shatteredpixeldungeon.Customizations;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
-import com.watabou.noosa.Camera;
-import com.watabou.utils.PlatformSupport;
-import com.watabou.utils.RectF;
+import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
+import com.watabou.noosa.audio.Music;
+import com.watabou.noosa.audio.Sample;
 import com.watabou.noosa.ui.Component;
-import com.watabou.noosa.Group;
+import com.watabou.utils.Random;
 
-import java.util.Map;
-import java.util.LinkedHashMap;
+import java.util.Locale;
 
-public class WndAudio extends Window {
+/**
+ * Overhauled Audio customization window built on WndCustomizationBase.
+ *
+ * Features:
+ * - Full-width responsive sliders with live % / x readouts (no duplicate labels)
+ * - Immediate zero-reflection live updates to Music.INSTANCE & Sample.INSTANCE
+ * - Working UI Clicks toggle, Mute All, SFX Pitch Shift, Music Jukebox & Custom Pack toggle
+ * - Live "Test SFX" and "Preview Music" buttons
+ */
+public class WndAudio extends WndCustomizationBase {
 
-    private Map<OptionSlider, String> sliderKeys = new LinkedHashMap<>();
-    private Map<CheckBox, String> checkboxKeys = new LinkedHashMap<>();
+    private static final String[] JUKEBOX_OPTIONS = {
+            "Default (Region)",
+            "Shuffle All Regions",
+            "Sewers",
+            "Prison",
+            "Caves",
+            "City",
+            "Demon Halls",
+            "Boss Themes"
+    };
 
     public WndAudio() {
-        super();
-
-        // CRITICAL FIX: Camera.main null check with PixelScene.uiCamera fallback
-        com.watabou.noosa.Camera cam = Camera.main != null ? Camera.main : PixelScene.uiCamera;
-
-        RectF all = com.watabou.noosa.Game.platform.getSafeInsets(PlatformSupport.INSET_ALL);
-        RectF blk = com.watabou.noosa.Game.platform.getSafeInsets(PlatformSupport.INSET_BLK);
-        all.left = blk.left;
-        all.right = blk.right;
-        RectF scaled = all.scale(1f / PixelScene.defaultZoom);
-        int availW = (int) (cam.width - scaled.left - scaled.right);
-        int availH = (int) (cam.height - scaled.top - scaled.bottom);
-        int w = (int) (availW * 0.95f);
-        int h = (int) (availH * 0.88f);
-        resize(w, h);
-
-        // Create content container
-        Component content = new Component();
-        int contentHeight = buildAudioContent(content, w);
-        content.setSize(w, contentHeight);
-
-        // Wrap in ScrollPane if needed
-        com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane sp = new com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane(
-                content);
-        add(sp);
-        sp.setRect(0, 0, w, h - 20);
-
-        ExitButton btnExit = new ExitButton() {
-            @Override
-            protected void onClick() {
-                hide();
-            }
-        };
-        btnExit.setPos(w - btnExit.width() - 5, 5);
-        add(btnExit);
+        super("Audio", Icons.AUDIO);
+        initUI();
     }
 
-    private int buildAudioContent(Component content, int w) {
-        int spacing = 6;
-        int leftCol = 16;
-        int y = 12;
+    @Override
+    protected String getCategoryId() {
+        return CustomizationKeys.CAT_AUDIO;
+    }
 
-        // ===== CUSTOM MODE GATE =====
-        // FIX: Enforce custom mode isolation at frontend to prevent user confusion
-        if (!SPDSettings.customMode()) {
-            RenderedTextBlock warning = PixelScene.renderTextBlock(
-                    "Enable Custom Mode to modify audio settings.", 8);
-            warning.setPos(leftCol, y);
-            content.add(warning);
-            return y + 20;
-        }
+    @Override
+    protected int getPreferredMaxWidth() {
+        return 300;
+    }
 
-        // Title
-        RenderedTextBlock title = PixelScene.renderTextBlock("Audio Settings", 9);
-        title.hardlight(Window.TITLE_COLOR);
-        title.setPos(leftCol, y);
-        content.add(title);
-        y += title.height() + 8;
+    @Override
+    protected int getPreferredMaxHeight() {
+        return 264;
+    }
 
-        // Master Volume Slider
-        y = addAudioSlider(content, "Master Volume", "custom_audio_master_volume", 0, 100, 100, leftCol, y, w,
-                new IntCallback() {
-                    @Override
-                    public void call(int value) {
-                        SPDSettings.put("custom_audio_master_volume", value / 100f);
-                        // Apply to audio system when implemented
-                    }
+    private void syncAudioEngines() {
+        boolean muteAll = SPDSettings.getBoolean(CustomizationKeys.AUDIO_MUTE_ALL, false);
+        float master = SPDSettings.getFloat(CustomizationKeys.AUDIO_MASTER_VOLUME, 1.0f);
+        float music = SPDSettings.getFloat(CustomizationKeys.AUDIO_MUSIC_VOLUME, 1.0f);
+        float sfx = SPDSettings.getFloat(CustomizationKeys.AUDIO_SFX_VOLUME, 1.0f);
+        boolean uiSounds = SPDSettings.getBoolean(CustomizationKeys.AUDIO_UI_SOUNDS, true);
+        float pitch = SPDSettings.getFloat(CustomizationKeys.AUDIO_SFX_PITCH, 1.0f);
+        int jukebox = SPDSettings.getInt(CustomizationKeys.AUDIO_MUSIC_JUKEBOX, 0);
+        boolean customPack = SPDSettings.getBoolean(CustomizationKeys.AUDIO_CUSTOM_MUSIC_PACK, true);
+
+        Music.INSTANCE.applyCustomAudio(muteAll, master, music, jukebox, customPack);
+        Sample.INSTANCE.applyCustomSettings(muteAll, master, sfx, uiSounds, pitch);
+    }
+
+    private void playTestSfx() {
+        syncAudioEngines();
+        String sfx = Random.oneOf(
+                Assets.Sounds.GOLD,
+                Assets.Sounds.ITEM,
+                Assets.Sounds.HIT,
+                Assets.Sounds.EVOKE,
+                Assets.Sounds.SECRET,
+                Assets.Sounds.DEWDROP
+        );
+        Sample.INSTANCE.play(sfx);
+    }
+
+    @Override
+    protected float buildSingleContent(Component content, float cw) {
+        float y = 4f;
+
+        // Explain relationship with vanilla audio sliders clearly
+        int vanillaMusic = SPDSettings.musicVol() * 10;
+        int vanillaSfx = SPDSettings.SFXVol() * 10;
+        y = addInfoBanner(content, y,
+                "Multiplies with Game Settings audio (Music: " + vanillaMusic + "%, SFX: " + vanillaSfx + "%). Changes apply live and are global.",
+                0xBBBBCC);
+
+        // ===== VOLUME MIXER =====
+        y = addSectionHeader(content, y, Icons.AUDIO, "Volume Mixer");
+
+        y = addFloatSliderRow(content, y, "Master Volume", CustomizationKeys.AUDIO_MASTER_VOLUME,
+                0.0f, 1.0f, 0.05f, 1.0f, "0%", "100%",
+                v -> Math.round(v * 100f) + "%",
+                "Global volume multiplier applied on top of both Music and Sound Effects.",
+                v -> {
+                    SPDSettings.put(CustomizationKeys.AUDIO_MASTER_VOLUME, v);
+                    syncAudioEngines();
                 });
 
-        // Music Volume Slider
-        y = addAudioSlider(content, "Music Volume", "custom_audio_music_volume", 0, 100, 100, leftCol, y, w,
-                new IntCallback() {
-                    @Override
-                    public void call(int value) {
-                        SPDSettings.put("custom_audio_music_volume", value / 100f);
-                        // Apply to audio system when implemented
-                    }
+        y = addFloatSliderRow(content, y, "Music Volume", CustomizationKeys.AUDIO_MUSIC_VOLUME,
+                0.0f, 1.0f, 0.05f, 1.0f, "0%", "100%",
+                v -> Math.round(v * 100f) + "%",
+                "Custom music volume multiplier. Updates currently playing music immediately.",
+                v -> {
+                    SPDSettings.put(CustomizationKeys.AUDIO_MUSIC_VOLUME, v);
+                    syncAudioEngines();
                 });
 
-        // SFX Volume Slider
-        y = addAudioSlider(content, "Sound Effects Volume", "custom_audio_sfx_volume", 0, 100, 100, leftCol, y, w,
-                new IntCallback() {
-                    @Override
-                    public void call(int value) {
-                        SPDSettings.put("custom_audio_sfx_volume", value / 100f);
-                        // Apply to audio system when implemented
-                    }
+        y = addFloatSliderRow(content, y, "Sound Effects Volume", CustomizationKeys.AUDIO_SFX_VOLUME,
+                0.0f, 1.0f, 0.05f, 1.0f, "0%", "100%",
+                v -> Math.round(v * 100f) + "%",
+                "Custom sound effects multiplier. Plays a preview chime when released.",
+                v -> {
+                    SPDSettings.put(CustomizationKeys.AUDIO_SFX_VOLUME, v);
+                    playTestSfx();
                 });
 
-        // UI Sound Effects Toggle
-        y += spacing;
-        CheckBox uiSoundsBox = new CheckBox("UI Sound Effects") {
-            @Override
-            protected void onClick() {
-                super.onClick();
-                SPDSettings.put("custom_audio_ui_sounds", checked());
-            }
-        };
-        uiSoundsBox.checked(SPDSettings.getBoolean("custom_audio_ui_sounds", true));
-        int checkboxHeight = AccessibilityConstants.getCheckBoxHeight();
-        uiSoundsBox.setRect(leftCol, y, w - leftCol - 20, checkboxHeight);
-        content.add(uiSoundsBox);
-        checkboxKeys.put(uiSoundsBox, "custom_audio_ui_sounds");
-        y += checkboxHeight + spacing;
+        y = addToggleRow(content, y, "Mute All Audio", CustomizationKeys.AUDIO_MUTE_ALL, false,
+                "Immediately silences all music and sound effects in Custom Mode.",
+                value -> {
+                    SPDSettings.put(CustomizationKeys.AUDIO_MUTE_ALL, value);
+                    syncAudioEngines();
+                });
 
-        // Mute All Toggle
-        CheckBox muteAllBox = new CheckBox("Mute All") {
-            @Override
-            protected void onClick() {
-                super.onClick();
-                SPDSettings.put("custom_audio_mute_all", checked());
-            }
-        };
-        muteAllBox.checked(SPDSettings.getBoolean("custom_audio_mute_all", false));
-        muteAllBox.setRect(leftCol, y, w - leftCol - 20, checkboxHeight);
-        content.add(muteAllBox);
-        checkboxKeys.put(muteAllBox, "custom_audio_mute_all");
-        y += checkboxHeight + spacing;
+        // ===== SOUND EFFECTS & MUSIC =====
+        y = addSectionHeader(content, y, Icons.PREFS, "Effects & Jukebox");
 
-        // Reset to Defaults Button (WCAG 2.1 AAA: platform-aware sizing)
-        int buttonHeight = AccessibilityConstants.getButtonHeight();
-        int buttonTextSize = AccessibilityConstants.getButtonTextSize();
-        RedButton resetBtn = new RedButton("Reset to Defaults", buttonTextSize) {
-            @Override
-            protected void onClick() {
-                SPDSettings.put("custom_audio_master_volume", 1.0f);
-                SPDSettings.put("custom_audio_music_volume", 1.0f);
-                SPDSettings.put("custom_audio_sfx_volume", 1.0f);
-                SPDSettings.put("custom_audio_ui_sounds", true);
-                SPDSettings.put("custom_audio_mute_all", false);
+        y = addToggleRow(content, y, "UI Click Sounds", CustomizationKeys.AUDIO_UI_SOUNDS, true,
+                "Enables or mutes button click sounds across menus and HUD windows.",
+                value -> {
+                    SPDSettings.put(CustomizationKeys.AUDIO_UI_SOUNDS, value);
+                    syncAudioEngines();
+                });
 
-                // Refresh window in-place
-                refreshAllUIValues();
-            }
-        };
-        resetBtn.setRect(leftCol, y, w - leftCol - 20, buttonHeight);
-        content.add(resetBtn);
-        y += buttonHeight + spacing;
+        y = addFloatSliderRow(content, y, "SFX Pitch Shift", CustomizationKeys.AUDIO_SFX_PITCH,
+                0.5f, 1.5f, 0.05f, 1.0f, "0.5x", "1.5x",
+                v -> String.format(Locale.ROOT, "%.2fx", v),
+                "Adjusts pitch of all sound effects for a retro deep (0.5x) or playful high (1.5x) sound.",
+                v -> {
+                    SPDSettings.put(CustomizationKeys.AUDIO_SFX_PITCH, v);
+                    playTestSfx();
+                });
 
-        return y;
+        y = addDropdownRow(content, y, "Music Jukebox", CustomizationKeys.AUDIO_MUSIC_JUKEBOX,
+                JUKEBOX_OPTIONS, 0,
+                "Override dungeon region music with a favorite soundtrack or shuffle across every region.",
+                idx -> {
+                    SPDSettings.put(CustomizationKeys.AUDIO_MUSIC_JUKEBOX, idx);
+                    syncAudioEngines();
+                });
+
+        y = addToggleRow(content, y, "Use Custom Music Pack", CustomizationKeys.AUDIO_CUSTOM_MUSIC_PACK, true,
+                "When enabled, loads tracks from music/custom music/ if available instead of vanilla music.",
+                value -> {
+                    SPDSettings.put(CustomizationKeys.AUDIO_CUSTOM_MUSIC_PACK, value);
+                    syncAudioEngines();
+                });
+
+        // ===== LIVE PREVIEW =====
+        y = addSectionHeader(content, y, Icons.TARGET, "Live Test");
+
+        y = addTwoButtonRow(content, y,
+                "Test SFX", this::playTestSfx,
+                "Preview Music", () -> {
+                    syncAudioEngines();
+                    Music.INSTANCE.previewCurrentSelection();
+                });
+
+        return y + 4;
     }
 
-    private void refreshAllUIValues() {
-        for (Map.Entry<CheckBox, String> entry : checkboxKeys.entrySet()) {
-            entry.getKey().checked(SPDSettings.getBoolean(entry.getValue(), false));
-        }
-        for (Map.Entry<OptionSlider, String> entry : sliderKeys.entrySet()) {
-            OptionSlider slider = entry.getKey();
-            String key = entry.getValue();
-            float value = SPDSettings.getFloat(key, 1.0f);
-            slider.setSelectedValue(Math.round(value * 100f));
-        }
-    }
-
-    private int addAudioSlider(Component parent, String label, String settingKey, int min, int max, int defaultValue,
-            int x, int y, int w, final IntCallback callback) {
-        RenderedTextBlock labelText = PixelScene.renderTextBlock(label, 8);
-        labelText.setPos(x, y);
-        parent.add(labelText);
-
-        float savedValue = SPDSettings.getFloat(settingKey, defaultValue / 100f);
-        int savedIntValue = Math.round(savedValue * 100f);
-
-        // WCAG 2.1 AAA: Platform-aware slider height
-        int sliderHeight = AccessibilityConstants.getSliderHeight();
-
-        OptionSlider slider = new OptionSlider(
-                label, Integer.toString(min) + "%", Integer.toString(max) + "%", min, max) {
-            @Override
-            protected void onChange() {
-                int value = getSelectedValue();
-                callback.call(value);
-            }
-        };
-        slider.setSelectedValue(savedIntValue);
-        slider.setRect(x + 70, y, w - x - 90, sliderHeight);
-        parent.add(slider);
-        sliderKeys.put(slider, settingKey);
-
-        return (int) (Math.max(labelText.bottom(), slider.bottom()) + 6);
-    }
-
-    private interface IntCallback {
-        void call(int value);
+    @Override
+    protected void onResetDefaults() {
+        Customizations.resetCategory(CustomizationKeys.CAT_AUDIO);
+        syncAudioEngines();
+        refreshAll();
     }
 }

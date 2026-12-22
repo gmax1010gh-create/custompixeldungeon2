@@ -47,10 +47,12 @@ public class Sungrass extends Plant {
 	public void activate( Char ch ) {
 		
 		if (ch != null){
+			float mult = Plant.customEffectMultiplier();
+			int healAmt = Math.max(1, Math.round(ch.HT * mult));
 			if (ch instanceof Hero && ((Hero) ch).subClass == HeroSubClass.WARDEN) {
-				Buff.affect(ch, Healing.class).setHeal(ch.HT, 0, 1);
+				Buff.affect(ch, Healing.class).setHeal(healAmt, 0, 1);
 			} else {
-				Buff.affect(ch, Health.class).boost(ch.HT);
+				Buff.affect(ch, Health.class).boost(healAmt);
 			}
 		}
 		

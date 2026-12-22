@@ -146,7 +146,8 @@ public class Chasm implements Hero.Doom {
 		Dungeon.level.occupyCell(hero );
 
 		// Check if "No Fall Damage" custom setting is enabled
-		if (SPDSettings.getBoolean("custom_hero_no_fall_damage", false)) {
+		if (SPDSettings.getBoolean(
+				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.HERO_NO_FALL_DAMAGE, false)) {
 			// No fall damage enabled - skip damage and debuffs
 			return;
 		}

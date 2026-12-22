@@ -346,10 +346,6 @@ public class GameScene extends PixelScene {
 
 		fog = new FogOfWar( Dungeon.level.width(), Dungeon.level.height() );
 		add( fog );
-		// Force darkest brightness when halloween theme is active (after fog exists so updateFog is safe)
-		if ("halloween".equals(SPDSettings.theme()) && SPDSettings.brightness() != -1){
-			SPDSettings.brightness(-1);
-		}
 
 		spells = new Group();
 		add( spells );
@@ -524,16 +520,19 @@ public class GameScene extends PixelScene {
 		log.newLine();
 		add( log );
 
-		// Phase 2.7 - Add FPS indicator
+		// Position FPS indicator clear of StatusPane (above status in full UI, below status in mobile UI)
 		fpsIndicator = new FPSIndicator();
 		fpsIndicator.camera = uiCamera;
-		fpsIndicator.setPos(insets.left + 2, insets.top + 2);
+		float fpsY = uiSize > 0 ? screentop + 2 : screentop + 51;
+		fpsIndicator.setPos(insets.left + 2, fpsY);
 		add(fpsIndicator);
 
-		// Phase 3 Tier 4 - Add Danger Level Indicator
+		// Position Danger Level Indicator cleanly beneath MenuPane (never covers menu buttons)
 		dangerLevelIndicator = new DangerLevelIndicator();
 		dangerLevelIndicator.camera = uiCamera;
-		dangerLevelIndicator.setPos(uiCamera.width - 22, insets.top + 2);
+		float dangerX = Math.min(uiCamera.width - insets.right - dangerLevelIndicator.width() - 2,
+				menuBarMaxLeft + MenuPane.WIDTH - dangerLevelIndicator.width() - 2);
+		dangerLevelIndicator.setPos(dangerX, screentop + 32);
 		add(dangerLevelIndicator);
 
 		if (uiSize > 0){
@@ -913,7 +912,9 @@ public class GameScene extends PixelScene {
 
 		if (notifyDelay > 0) notifyDelay -= Game.elapsed;
 
-		if (!Emitter.freezeEmitters) {
+		if (!Emitter.freezeEmitters
+				&& com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.isWaterRipplesEnabled()
+				&& !com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.shouldReduceMotion()) {
 			waterOfs -= 5 * Game.elapsed;
 			water.offsetTo( 0, waterOfs );
 			waterOfs = water.offsetY(); //re-assign to account for auto adjust
@@ -1316,6 +1317,9 @@ public class GameScene extends PixelScene {
 	}
 	
 	public static FloatingText status() {
+		if (!com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.shouldShowFloatingDamage()) {
+			return null;
+		}
 		return scene != null ? (FloatingText)scene.statuses.recycle( FloatingText.class ) : null;
 	}
 	
@@ -1573,6 +1577,8 @@ public class GameScene extends PixelScene {
 
 	public static void flash( int color, boolean lightmode ) {
 		if (scene != null) {
+			float intensity = com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.getFlashIntensity();
+			if (intensity <= 0.01f) return;
 			//don't want to do this on the actor thread
 			ShatteredPixelDungeon.runOnRenderThread(new Callback() {
 				@Override
@@ -1580,9 +1586,9 @@ public class GameScene extends PixelScene {
 					//greater than 0 to account for negative values (which have the first bit set to 1)
 					if (scene != null) {
 						if (color > 0 && color < 0x01000000) {
-							scene.fadeIn(0xFF000000 | color, lightmode);
+							scene.fadeIn(0xFF000000 | color, lightmode, intensity);
 						} else {
-							scene.fadeIn(color, lightmode);
+							scene.fadeIn(color, lightmode, intensity);
 						}
 					}
 				}
