@@ -25,6 +25,8 @@ import com.badlogic.gdx.Input;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
+import com.shatteredpixel.shatteredpixeldungeon.customruns.Achievement;
+import com.shatteredpixel.shatteredpixeldungeon.effects.AchievementBanner;
 import com.shatteredpixel.shatteredpixeldungeon.effects.BadgeBanner;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Languages;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
@@ -454,6 +456,18 @@ public class PixelScene extends Scene {
 					WndJournal.last_index = 4;
 					WndJournal.BadgesTab.global = badge.type != Badges.BadgeType.LOCAL;
 
+				}
+			}
+		});
+	}
+
+	public static void showAchievement( Achievement ach ) {
+		if (ach == null) return;
+		Game.runOnRenderThread(new Callback() {
+			@Override
+			public void call() {
+				if (Game.scene() != null && (uiCamera != null || Camera.main != null)) {
+					AchievementBanner.enqueue(ach);
 				}
 			}
 		});

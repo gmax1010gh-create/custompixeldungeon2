@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,138 +21,281 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.windows;
 
+import com.shatteredpixel.shatteredpixeldungeon.Assets;
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.Achievement;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.AchievementsScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
-import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
-import com.shatteredpixel.shatteredpixeldungeon.ui.ExitButton;
+import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
-import com.watabou.noosa.Camera;
-import com.watabou.utils.PlatformSupport;
-import com.watabou.utils.RectF;
+import com.watabou.input.PointerEvent;
+import com.watabou.noosa.ColorBlock;
+import com.watabou.noosa.Image;
+import com.watabou.noosa.PointerArea;
+import com.watabou.noosa.audio.Sample;
 import com.watabou.noosa.ui.Component;
-import com.watabou.noosa.Game;
 
-public class WndAchievements extends Window {
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Responsive in-run / post-run quick-viewer modal for Achievements, built on
+ * WndCustomizationBase with All / Unlocked / Locked filter tabs, dynamic card
+ * heights, cumulative progress bars, and tap-to-inspect detail modals.
+ */
+public class WndAchievements extends WndCustomizationBase {
+
+	private static final int FILTER_ALL = 0;
+	private static final int FILTER_UNLOCKED = 1;
+	private static final int FILTER_LOCKED = 2;
 
 	public WndAchievements() {
-		super();
+		super("ACHIEVEMENTS", Icons.BADGES);
+		AchievementUnlock.load();
 
-		// CRITICAL FIX: Camera.main null check with PixelScene.uiCamera fallback
-		Camera cam = Camera.main != null ? Camera.main : PixelScene.uiCamera;
+		addTab("All", (content, w) -> buildFilteredList(content, w, FILTER_ALL));
+		addTab("Unlocked", (content, w) -> buildFilteredList(content, w, FILTER_UNLOCKED));
+		addTab("Locked", (content, w) -> buildFilteredList(content, w, FILTER_LOCKED));
 
-		// Calculate responsive window size with safe insets
-		RectF all = Game.platform.getSafeInsets(PlatformSupport.INSET_ALL);
-		RectF blk = Game.platform.getSafeInsets(PlatformSupport.INSET_BLK);
-		all.left = blk.left;
-		all.right = blk.right;
-		RectF scaled = all.scale(1f / PixelScene.defaultZoom);
-		int availW = (int) (cam.width - scaled.left - scaled.right);
-		int availH = (int) (cam.height - scaled.top - scaled.bottom);
-		int w = (int) (availW * 0.95f);
-		int h = (int) (availH * 0.88f);
-		resize(w, h);
-
-		// Create content container
-		Component content = new Component();
-		int contentHeight = buildAchievementContent(content, w);
-		content.setSize(w, contentHeight);
-
-		// Wrap in ScrollPane for overflow
-		com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane sp =
-			new com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane(content);
-		add(sp);
-		sp.setRect(0, 0, w, h - 20);
-
-		// Exit button
-		ExitButton btnExit = new ExitButton() {
-			@Override
-			protected void onClick() {
-				hide();
-			}
-		};
-		btnExit.setPos(w - btnExit.width() - 5, 5);
-		add(btnExit);
+		initUI();
 	}
 
-	private int buildAchievementContent(Component content, int w) {
-		int spacing = 6;
-		int leftCol = 12;
-		int y = 12;
+	@Override
+	protected boolean requiresCustomMode() {
+		return false;
+	}
 
-		// Title
-		RenderedTextBlock title = PixelScene.renderTextBlock("Achievements", 9);
-		title.hardlight(Window.TITLE_COLOR);
-		title.setPos(leftCol, y);
-		content.add(title);
-		y += title.height() + 8;
+	@Override
+	protected boolean showResetButton() {
+		return false;
+	}
 
-		// Stats bar
+	@Override
+	protected int getPreferredMaxWidth() {
+		return 310;
+	}
+
+	@Override
+	protected int getPreferredMaxHeight() {
+		return 260;
+	}
+
+	@Override
+	protected int getModifiedCount() {
+		return 0;
+	}
+
+	private float buildFilteredList(Component content, float width, int filter) {
+		float px = padX();
+		float cw = contentWidth();
+		float y = 4f;
+
+		// === SUMMARY STRIP ===
 		int unlockedCount = AchievementUnlock.getUnlockedCount();
 		int totalCount = AchievementUnlock.getTotalCount();
-		int percentage = AchievementUnlock.getUnlockPercentage();
-		int points = AchievementUnlock.getTotalPoints();
+		int pct = AchievementUnlock.getCompletionPercentage();
+		int pts = AchievementUnlock.getTotalAchievementPoints();
+		String tier = AchievementUnlock.getRewardTier();
+		int tierColor = AchievementUnlock.getRewardTierColor() | 0xFF000000;
 
-		RenderedTextBlock statsText = PixelScene.renderTextBlock(
-			"Unlocked: " + unlockedCount + "/" + totalCount + " (" + percentage + "%)", 7);
-		statsText.setPos(leftCol, y);
-		content.add(statsText);
-		y += statsText.height() + 3;
+		float sumH = 26f;
+		ColorBlock sumBg = new ColorBlock(cw, sumH, 0xCC1E1830);
+		sumBg.x = px;
+		sumBg.y = y;
+		content.add(sumBg);
 
-		RenderedTextBlock pointsText = PixelScene.renderTextBlock(
-			"Points: " + points, 7);
-		pointsText.setPos(leftCol, y);
-		content.add(pointsText);
-		y += pointsText.height() + 8;
+		ColorBlock sumAccent = new ColorBlock(3f, sumH, 0xFFFFD700);
+		sumAccent.x = px;
+		sumAccent.y = y;
+		content.add(sumAccent);
 
-		// Display achievements by category
-		String[] categories = Achievement.getAllCategories();
-		for (String category : categories) {
-			// Category header
-			RenderedTextBlock categoryHeader = PixelScene.renderTextBlock(category, 8);
-			categoryHeader.hardlight(0xFFCC44);
-			categoryHeader.setPos(leftCol, y);
-			content.add(categoryHeader);
-			y += categoryHeader.height() + 4;
+		RenderedTextBlock tierTxt = PixelScene.renderTextBlock(tier, 6);
+		tierTxt.hardlight(tierColor);
+		tierTxt.setPos(px + cw - tierTxt.width() - 4f, y + 3.5f);
+		PixelScene.align(tierTxt);
+		content.add(tierTxt);
 
-			// Achievements in this category
-			Achievement[] achievements = Achievement.getByCategory(category);
-			for (Achievement ach : achievements) {
-				boolean unlocked = AchievementUnlock.isUnlocked(ach);
+		RenderedTextBlock statsTxt = PixelScene.renderTextBlock(
+				unlockedCount + "/" + totalCount + " (" + pct + "%)", 6);
+		statsTxt.hardlight(0xFFFFFFFF);
+		statsTxt.setPos(px + 6f, y + 3.5f);
+		PixelScene.align(statsTxt);
+		content.add(statsTxt);
 
-				// Achievement name (with lock icon indicator)
-				String achName = (unlocked ? "✓ " : "✗ ") + ach.displayName;
-				RenderedTextBlock achNameText = PixelScene.renderTextBlock(achName, 7);
+		RenderedTextBlock ptsTxt = PixelScene.renderTextBlock(pts + " pts", 6);
+		ptsTxt.hardlight(0xFFFFCC44);
+		ptsTxt.setPos(px + cw - ptsTxt.width() - 4f, y + 14f);
+		PixelScene.align(ptsTxt);
+		content.add(ptsTxt);
 
-				if (unlocked) {
-					achNameText.hardlight(0x00FF00); // Green for unlocked
-				} else {
-					achNameText.hardlight(0x888888); // Gray for locked
-				}
+		float barW = Math.max(24f, ptsTxt.left() - (px + 6f) - 4f);
+		ColorBlock barBg = new ColorBlock(barW, 4f, 0xFF2B243D);
+		barBg.x = px + 6f;
+		barBg.y = y + 15.5f;
+		content.add(barBg);
 
-				achNameText.setPos(leftCol + 12, y);
-				content.add(achNameText);
-				y += achNameText.height() + 2;
-
-				// Achievement description
-				RenderedTextBlock descText = PixelScene.renderTextBlock(ach.description, 6);
-				descText.maxWidth(w - leftCol - 24);
-
-				if (unlocked) {
-					descText.hardlight(0xCCCCCC);
-				} else {
-					descText.hardlight(0x666666);
-				}
-
-				descText.setPos(leftCol + 12, y);
-				content.add(descText);
-				y += descText.height() + spacing;
-			}
-
-			// Space between categories
-			y += spacing;
+		if (unlockedCount > 0 && totalCount > 0) {
+			ColorBlock barFill = new ColorBlock(
+					Math.min(barW, barW * ((float) unlockedCount / (float) totalCount)),
+					4f, 0xFF55CC66);
+			barFill.x = px + 6f;
+			barFill.y = y + 15.5f;
+			content.add(barFill);
 		}
 
-		return y;
+		y += sumH + 5f;
+
+		// === CATEGORY SECTIONS & DYNAMIC CARDS ===
+		int rendered = 0;
+		for (String cat : Achievement.getAllCategories()) {
+			Achievement[] allInCat = Achievement.getByCategory(cat);
+			List<Achievement> items = new ArrayList<>();
+			int catUnlocked = 0;
+
+			for (Achievement a : allInCat) {
+				boolean u = AchievementUnlock.isUnlocked(a);
+				if (u) catUnlocked++;
+				if (filter == FILTER_UNLOCKED && !u) continue;
+				if (filter == FILTER_LOCKED && u) continue;
+				items.add(a);
+			}
+			if (items.isEmpty()) continue;
+
+			y = addSectionHeader(content, y,
+					AchievementsScene.iconForCategory(cat),
+					cat.toUpperCase(Locale.ROOT) + " (" + catUnlocked + "/" + allInCat.length + ")");
+
+			for (Achievement ach : items) {
+				y = addAchievementCard(content, ach, px, y, cw);
+				y += 3f;
+				rendered++;
+			}
+			y += 2f;
+		}
+
+		if (rendered == 0) {
+			RenderedTextBlock empty = PixelScene.renderTextBlock(
+					filter == FILTER_UNLOCKED
+							? "No achievements unlocked yet."
+							: "All achievements unlocked!",
+					7);
+			empty.hardlight(COLOR_MUTED);
+			empty.maxWidth((int) Math.max(60f, cw - 8f));
+			empty.align(RenderedTextBlock.CENTER_ALIGN);
+			empty.setPos(px + (cw - empty.width()) / 2f, y + 14f);
+			PixelScene.align(empty);
+			content.add(empty);
+			y = empty.bottom() + 18f;
+		}
+
+		return y + 4f;
+	}
+
+	private float addAchievementCard(Component content, Achievement ach, float x, float y, float w) {
+		boolean unlocked = AchievementUnlock.isUnlocked(ach);
+		boolean hideSecret = ach.isSecret() && !unlocked;
+		int diffColor = ach.getDifficultyColor() | 0xFF000000;
+		Achievement.Progress prog = AchievementUnlock.getProgress(
+				ach, Dungeon.customRunStats, Dungeon.customRunConfig);
+
+		float iconSlot = 16f;
+		float textLeft = x + 3f + 3f + iconSlot;
+		float rightEdge = x + w - 4f;
+
+		RenderedTextBlock ptsTxt = PixelScene.renderTextBlock("+" + ach.getPoints(), 6);
+		ptsTxt.hardlight(unlocked ? 0xFFFFCC44 : diffColor);
+
+		RenderedTextBlock titleTxt = PixelScene.renderTextBlock(hideSecret ? "???" : ach.displayName, 7);
+		float maxTitleW = Math.max(30f, rightEdge - ptsTxt.width() - textLeft - 4f);
+		if (titleTxt.width() > maxTitleW) {
+			titleTxt.maxWidth((int) maxTitleW);
+		}
+		titleTxt.hardlight(unlocked ? 0xFFFFFFFF : 0xFFBBB6CA);
+
+		String descStr = hideSecret ? AchievementsScene.safeHint(ach) : ach.description;
+		RenderedTextBlock descTxt = PixelScene.renderTextBlock(descStr, 6);
+		descTxt.maxWidth((int) Math.max(36f, rightEdge - textLeft));
+		descTxt.hardlight(unlocked ? 0xFFCCCCCC : 0xFF888299);
+
+		boolean showProgress = !unlocked && prog != null && prog.target > 1;
+		float cardH = Math.max(26f, 3f + titleTxt.height() + 2f + descTxt.height() + 4f + (showProgress ? 8f : 0f));
+
+		ColorBlock bg = new ColorBlock(w, cardH, unlocked ? 0xCC1F2820 : 0xCC1E1830);
+		bg.x = x;
+		bg.y = y;
+		content.add(bg);
+
+		ColorBlock border = new ColorBlock(w, 1f, unlocked ? 0xFF557744 : 0xFF3E3258);
+		border.x = x;
+		border.y = y + cardH - 1f;
+		content.add(border);
+
+		ColorBlock stripe = new ColorBlock(3f, cardH, diffColor);
+		stripe.x = x;
+		stripe.y = y;
+		content.add(stripe);
+
+		Image ic = AchievementsScene.scaledIcon(
+				unlocked ? Icons.CHECKED : (hideSecret ? Icons.INFO : AchievementsScene.iconForCategory(ach.category)),
+				11f);
+		if (unlocked) {
+			ic.hardlight(0xFF66FF88);
+		} else {
+			ic.brightness(0.45f);
+		}
+		ic.x = x + 5.5f;
+		ic.y = y + 5f;
+		PixelScene.align(ic);
+		content.add(ic);
+
+		ptsTxt.setPos(rightEdge - ptsTxt.width(), y + 3f);
+		PixelScene.align(ptsTxt);
+		content.add(ptsTxt);
+
+		titleTxt.setPos(textLeft, y + 3f);
+		PixelScene.align(titleTxt);
+		content.add(titleTxt);
+
+		descTxt.setPos(textLeft, titleTxt.bottom() + 2f);
+		PixelScene.align(descTxt);
+		content.add(descTxt);
+
+		if (showProgress) {
+			float barY = descTxt.bottom() + 3f;
+			RenderedTextBlock pLbl = PixelScene.renderTextBlock(prog.label(), 6);
+			pLbl.hardlight(0xFFAAA4BC);
+			pLbl.setPos(rightEdge - pLbl.width(), barY - 1f);
+			PixelScene.align(pLbl);
+			content.add(pLbl);
+
+			float pbW = Math.max(18f, pLbl.left() - textLeft - 4f);
+			ColorBlock pbBg = new ColorBlock(pbW, 4f, 0xFF2B243D);
+			pbBg.x = textLeft;
+			pbBg.y = barY + 1f;
+			content.add(pbBg);
+
+			float frac = prog.fraction();
+			if (frac > 0f) {
+				ColorBlock pbFill = new ColorBlock(Math.min(pbW, pbW * frac), 4f, diffColor);
+				pbFill.x = textLeft;
+				pbFill.y = barY + 1f;
+				content.add(pbFill);
+			}
+		}
+
+		// Tap card to open WndAchievementDetail (never steals vertical scroll drag)
+		PointerArea tap = new PointerArea(x, y, w, cardH) {
+			@Override
+			protected void onClick(PointerEvent event) {
+				Sample.INSTANCE.play(Assets.Sounds.CLICK);
+				showModal(new WndAchievementDetail(ach));
+			}
+		};
+		tap.blockLevel = PointerArea.NEVER_BLOCK;
+		content.add(tap);
+
+		return y + cardH;
 	}
 }

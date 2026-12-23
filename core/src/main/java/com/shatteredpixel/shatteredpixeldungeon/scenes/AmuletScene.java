@@ -82,8 +82,8 @@ public class AmuletScene extends PixelScene {
 				Dungeon.win( Amulet.class );
 				Dungeon.deleteGame( GamesInProgress.curSlot, true );
 				Badges.saveGlobal();
-				if (Dungeon.isRandomizerRun()) {
-					Dungeon.recordRandomizerRunOnce(true);
+				if (Dungeon.isAchievementTrackedRun()) {
+					Dungeon.recordRunAchievementsOnce(true);
 				}
 				btnExit.enable(false);
 				btnStay.enable(false);
@@ -127,14 +127,19 @@ public class AmuletScene extends PixelScene {
 		btnStay.setSize( WIDTH, BTN_HEIGHT );
 		add( btnStay );
 
-		if (Dungeon.isRandomizerRun() && Dungeon.customRunConfig != null && Dungeon.customRunStats != null) {
-			btnResults = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Randomizer Results") {
+		if (Dungeon.isAchievementTrackedRun() && Dungeon.customRunStats != null) {
+			String resultsLabel = Dungeon.isRandomizerRun() ? "Randomizer Results" : "Run Results";
+			btnResults = new StyledButton(Chrome.Type.GREY_BUTTON_TR, resultsLabel) {
 				@Override
 				protected void onClick() {
-					Dungeon.recordRandomizerRunOnce(true);
+					Dungeon.recordRunAchievementsOnce(true);
+					com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig displayConfig =
+							Dungeon.customRunConfig != null
+									? Dungeon.customRunConfig
+									: new com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig();
 					com.shatteredpixel.shatteredpixeldungeon.windows.WndCustomizationBase.showModal(
 							new com.shatteredpixel.shatteredpixeldungeon.windows.WndCustomRunResults(
-									Dungeon.customRunConfig, Dungeon.customRunStats, true));
+									displayConfig, Dungeon.customRunStats, true));
 				}
 			};
 			btnResults.icon(Icons.RANKINGS.get());

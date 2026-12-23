@@ -133,6 +133,10 @@ public class HornOfPlenty extends Artifact {
 		Talent.onFoodEaten(hero, satietyPerCharge * chargesToUse, this);
 
 		Statistics.foodEaten++;
+		if (Dungeon.customRunStats != null) {
+			Dungeon.customRunStats.onConsumableUsed(
+					com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunStatistics.ConsumableType.FOOD);
+		}
 
 		charge -= chargesToUse;
 		Talent.onArtifactUsed(hero);

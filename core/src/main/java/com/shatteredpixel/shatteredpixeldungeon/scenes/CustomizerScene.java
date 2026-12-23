@@ -21,22 +21,31 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.scenes;
 
+import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Chrome;
 import com.shatteredpixel.shatteredpixeldungeon.Customizations;
 import com.shatteredpixel.shatteredpixeldungeon.DifficultyPreset;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
+import com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings;
+import com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock;
+import com.shatteredpixel.shatteredpixeldungeon.effects.BannerSprites;
+import com.shatteredpixel.shatteredpixeldungeon.effects.Fireball;
+import com.shatteredpixel.shatteredpixeldungeon.ui.CustomTitleBackground;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.ui.StyledButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndPerformance;
+import com.watabou.glwrap.Blending;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.Image;
+import com.watabou.noosa.audio.Music;
+import com.watabou.utils.GameMath;
 import com.watabou.utils.RectF;
 
 import java.util.ArrayList;
@@ -51,6 +60,13 @@ public class CustomizerScene extends PixelScene {
 	@Override
 	public void create() {
 		super.create();
+
+		Music.INSTANCE.playTracks(
+				new String[] { Assets.Music.THEME_1, Assets.Music.THEME_2 },
+				new float[] { 1, 1 },
+				false);
+
+		uiCamera.visible = false;
 
 		int enabledModCount = 0;
 		try {
@@ -80,18 +96,8 @@ public class CustomizerScene extends PixelScene {
 		float safeH = h - insets.top - insets.bottom;
 		boolean portrait = safeW < 220;
 
-		// Background splash art
-		String bgPath = portrait ? "splashes/customtitle.png" : "splashes/custom.png";
-		try {
-			Image bg = new Image(bgPath);
-			bg.scale.set(Math.max(w / bg.width, h / bg.height));
-			bg.x = (w - bg.width * bg.scale.x) / 2f;
-			bg.y = portrait ? safeY : (h - bg.height * bg.scale.y) / 2f;
-			add(bg);
-		} catch (Exception e) {
-			ColorBlock fallback = new ColorBlock(w, h, 0xFF181828);
-			add(fallback);
-		}
+		// Authentic animated SPD dungeon tunnel backdrop with atmospheric wash & embers
+		add(new CustomTitleBackground(w, h, modsActive));
 
 		// Compute live summary status text
 		int modifiedCount = Customizations.countAllModified();
@@ -123,7 +129,20 @@ public class CustomizerScene extends PixelScene {
 			statusColor = modifiedCount > 0 ? Window.TITLE_COLOR : 0xCCCCCC;
 		}
 
+		// Load live achievement completion count for the active mode
+		String achLabel = "Achievements";
+		try {
+			AchievementUnlock.load();
+			int unlocked = AchievementUnlock.getUnlockedCount();
+			int total = AchievementUnlock.getTotalCount();
+			if (total > 0) {
+				achLabel = "Achievements (" + unlocked + "/" + total + ")";
+			}
+		} catch (Throwable ignored) {
+		}
+
 		int btnTextSize = portrait ? 7 : 8;
+		int achTextSize = portrait ? 6 : (safeW < 340 ? 7 : btnTextSize);
 
 		StyledButton btnSettings = new StyledButton(
 				Chrome.Type.GREY_BUTTON_TR,
@@ -180,7 +199,7 @@ public class CustomizerScene extends PixelScene {
 		btnRandomizations.icon(Icons.get(Icons.SHUFFLE));
 		btnRandomizations.textColor(0xFFBB77FF);
 
-		StyledButton btnAchievements = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Achievements", btnTextSize) {
+		StyledButton btnAchievements = new StyledButton(Chrome.Type.GREY_BUTTON_TR, achLabel, achTextSize) {
 			@Override
 			protected void onClick() {
 				ShatteredPixelDungeon.switchNoFade(AchievementsScene.class);
@@ -239,8 +258,12 @@ public class CustomizerScene extends PixelScene {
 		RenderedTextBlock statusLabel = renderTextBlock(statusStr, 6);
 		statusLabel.hardlight(statusColor);
 
+		float bandTop;
+		float bandBottom;
+		ColorBlock pillBg;
+
 		if (portrait) {
-			// Anchor from bottom up within safe insets so top splash stays clear and zero buttons overlap
+			// Anchor from bottom up within safe insets so top emblem stays clear and zero buttons overlap
 			float btnAreaW = Math.min(safeW - 6f, 184f);
 			float left = safeX + (safeW - btnAreaW) / 2f;
 			float halfW = (btnAreaW - 2f) / 2f;
@@ -270,14 +293,15 @@ public class CustomizerScene extends PixelScene {
 			statusLabel.maxWidth((int) (btnAreaW - 6));
 			float pillH = statusLabel.height() + 4;
 			float pillY = Math.max(safeY + 2, yRow1 - pillH - 4);
-			ColorBlock pillBg = new ColorBlock(btnAreaW, pillH, 0x99000000);
+			pillBg = new ColorBlock(btnAreaW, pillH, 0x99000000);
 			pillBg.x = left;
 			pillBg.y = pillY;
-			add(pillBg);
 
 			statusLabel.setPos(left + (btnAreaW - statusLabel.width()) / 2f, pillY + 2);
 			align(statusLabel);
-			add(statusLabel);
+
+			bandTop = safeY + 2f;
+			bandBottom = pillY - 4f;
 		} else {
 			// Responsive landscape/desktop layout: guaranteed zero overlap from 220px to 1920px+
 			int btnH = 20;
@@ -294,15 +318,19 @@ public class CustomizerScene extends PixelScene {
 			btnRandomizations.setRect(btnMods.right() + gap, topY, topBtnW, btnH);
 
 			// Bottom region: Left (Achievements), Center (Enter/Exit + Status), Right (Donate/Support)
-			float sideW = Math.max(54f, Math.min(82f, safeW * 0.22f));
-			float centerW = Math.min(200f, Math.max(96f, safeW - sideW * 2f - 20f));
-			float centerX = safeX + (safeW - centerW) / 2f;
+			float sideW = Math.max(50f, Math.min(82f, safeW * 0.22f));
+			float leftW = Math.max(sideW, Math.min(112f, safeW * 0.28f));
+			float maxCenterW = Math.max(80f, safeW - leftW - sideW - 20f);
+			float centerW = Math.min(200f, maxCenterW);
+			float minCenterX = safeX + 6f + leftW + 4f;
+			float maxCenterX = safeX + safeW - sideW - 6f - 4f - centerW;
+			float centerX = GameMath.gate(minCenterX, safeX + (safeW - centerW) / 2f, maxCenterX);
 			float bottomY = safeY + safeH - 6f;
 
 			btnExit.setRect(centerX, bottomY - btnH, centerW, btnH);
 			btnEnter.setRect(centerX, btnExit.top() - gap - btnH, centerW, btnH);
 
-			btnAchievements.setRect(safeX + 6f, bottomY - btnH, sideW, btnH);
+			btnAchievements.setRect(safeX + 6f, bottomY - btnH, leftW, btnH);
 
 			float rightX = safeX + safeW - sideW - 6f;
 			btnSupport.setRect(rightX, bottomY - btnH, sideW, btnH);
@@ -314,15 +342,89 @@ public class CustomizerScene extends PixelScene {
 			float pillH = statusLabel.height() + 4f;
 			float pillX = safeX + (safeW - pillW) / 2f;
 			float pillY = btnEnter.top() - pillH - 4f;
-			ColorBlock pillBg = new ColorBlock(pillW, pillH, 0x99000000);
+			pillBg = new ColorBlock(pillW, pillH, 0x99000000);
 			pillBg.x = pillX;
 			pillBg.y = pillY;
-			add(pillBg);
 
 			statusLabel.setPos(pillX + (pillW - statusLabel.width()) / 2f, pillY + 2f);
 			align(statusLabel);
-			add(statusLabel);
+
+			bandTop = btnSettings.bottom() + 4f;
+			bandBottom = pillY - 4f;
 		}
+
+		// Crisp SPD-native carved-stone centerpiece framing ("CUSTOM PIXEL DUNGEON 2")
+		// Match banner orientation to PixelScene.landscape() so Fireball sprite dimensions match
+		boolean isLandBanner = landscape();
+		final Image backgroundBanner = new Image(Assets.Interfaces.BANNER2);
+		final Image title = BannerSprites.get(
+				isLandBanner ? BannerSprites.Type.TITLE_LAND : BannerSprites.Type.TITLE_PORT);
+		final int glowColor = modsActive ? 0x66DDFF : 0xFFDD88;
+		final Image signs = new Image(BannerSprites.get(
+				isLandBanner ? BannerSprites.Type.TITLE_GLOW_LAND : BannerSprites.Type.TITLE_GLOW_PORT)) {
+			private float time = 0;
+
+			@Override
+			public void update() {
+				super.update();
+				if (CustomizerSettings.shouldReduceMotion()) {
+					am = Math.min(0.55f, title.am);
+				} else {
+					am = Math.max(0f, (float) Math.sin(time += Game.elapsed));
+					am = Math.min(am, title.am);
+					if (time >= 1.5f * Math.PI) time = 0;
+				}
+			}
+
+			@Override
+			public void draw() {
+				Blending.setLightMode();
+				super.draw();
+				Blending.setNormalMode();
+			}
+		};
+		signs.color(glowColor);
+
+		float baseBgRatio = isLandBanner ? 0.38f : 0.32f;
+		float availW = Math.max(40f, safeW - 8f);
+		float availH = Math.max(24f, bandBottom - bandTop);
+		float refW = title.width + (isLandBanner ? 8f : 6f);
+		// BANNER2 opaque rune height is ~324px inside its 373px canvas
+		float refH = Math.max(title.height + (isLandBanner ? 24f : 8f), 324f * baseBgRatio);
+		float emblemScale = GameMath.gate(0.25f, Math.min(availW / refW, availH / refH), 1.0f);
+
+		float emblemCenterX = safeX + safeW / 2f;
+		float emblemCenterY = (bandTop + bandBottom) / 2f;
+
+		title.scale.set(emblemScale);
+		title.x = emblemCenterX - title.width() / 2f;
+		title.y = emblemCenterY - title.height() / 2f;
+		align(title);
+
+		backgroundBanner.scale.set(baseBgRatio * emblemScale);
+		backgroundBanner.x = title.x + (title.width() - backgroundBanner.width()) / 2f;
+		backgroundBanner.y = title.y + (title.height() - backgroundBanner.height()) / 2f;
+		align(backgroundBanner);
+
+		signs.scale.set(emblemScale);
+		signs.x = title.x + (title.width() - signs.width()) / 2f;
+		signs.y = title.y;
+		align(signs);
+
+		float torchOffsetX = (isLandBanner ? 30f : 16f) * emblemScale;
+		float torchOffsetY = (isLandBanner ? 35f : 70f) * emblemScale;
+		Fireball leftFB = createTorch(title.x + torchOffsetX, title.y + torchOffsetY, emblemScale, false);
+		Fireball rightFB = createTorch(title.x + title.width() - torchOffsetX, title.y + torchOffsetY, emblemScale, true);
+
+		// Z-order matches TitleScene: BANNER2 -> TITLE -> torches -> additive glowing runes -> UI
+		add(backgroundBanner);
+		add(title);
+		add(leftFB);
+		add(rightFB);
+		add(signs);
+
+		add(pillBg);
+		add(statusLabel);
 
 		add(btnSettings);
 		add(btnMods);
@@ -334,6 +436,16 @@ public class CustomizerScene extends PixelScene {
 		add(btnSupport);
 
 		fadeIn();
+	}
+
+	private Fireball createTorch(float x, float y, float scale, boolean second) {
+		Fireball fb = new Fireball(second);
+		fb.scale.set(scale);
+		fb.x = x - fb.width() / 2f;
+		fb.y = y - fb.height();
+		fb.paused = CustomizerSettings.shouldReduceMotion();
+		align(fb);
+		return fb;
 	}
 
 	private void enterCustomDungeon() {

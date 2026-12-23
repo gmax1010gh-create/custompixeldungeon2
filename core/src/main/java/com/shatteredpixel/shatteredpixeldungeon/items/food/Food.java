@@ -89,6 +89,10 @@ public class Food extends Item {
 			hero.spend( eatingTime() );
 			
 			Statistics.foodEaten++;
+			if (Dungeon.customRunStats != null) {
+				Dungeon.customRunStats.onConsumableUsed(
+						com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunStatistics.ConsumableType.FOOD);
+			}
 			Badges.validateFoodEaten();
 			
 		}

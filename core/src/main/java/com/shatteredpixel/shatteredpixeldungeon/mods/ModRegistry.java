@@ -193,6 +193,9 @@ public class ModRegistry {
 
         calculateLoadOrder(loadOrder);
         saveRegistry();
+        try {
+            com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock.onModInstalled(getAllMods().size());
+        } catch (Throwable ignored) {}
         return mod;
     }
 
@@ -226,10 +229,17 @@ public class ModRegistry {
                 saveRegistry();
                 reloadEnabledModRuntimes();
             }
+            try {
+                com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock.onModCreated();
+            } catch (Throwable ignored) {}
             return installed;
         }
 
-        return installModFromFile(tempZip);
+        Mod installed = installModFromFile(tempZip);
+        try {
+            com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock.onModCreated();
+        } catch (Throwable ignored) {}
+        return installed;
     }
 
     /**
@@ -246,12 +256,18 @@ public class ModRegistry {
                     safeId + "-" + mod.version + ".zip");
         }
         File sourceZip = (mod.installPath != null && !mod.installPath.isEmpty()) ? new File(mod.installPath) : null;
+        File exported;
         if (sourceZip != null && sourceZip.exists() && sourceZip.isFile()) {
             ModStorageManager.copyFile(sourceZip, targetZip);
-            return targetZip;
+            exported = targetZip;
+        } else {
+            File cacheDir = ModStorageManager.getInstance().getExtractedCacheDir(modId);
+            exported = ModStorageManager.getInstance().packageModToZip(cacheDir, targetZip);
         }
-        File cacheDir = ModStorageManager.getInstance().getExtractedCacheDir(modId);
-        return ModStorageManager.getInstance().packageModToZip(cacheDir, targetZip);
+        try {
+            com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock.onModExportedOrShared();
+        } catch (Throwable ignored) {}
+        return exported;
     }
 
     /**

@@ -82,6 +82,7 @@ public class Heap implements Bundlable {
 	public LinkedList<Item> items = new LinkedList<>();
 	
 	public void open( Hero hero ) {
+		boolean isChest = (type == Type.CHEST || type == Type.LOCKED_CHEST || type == Type.CRYSTAL_CHEST);
 		switch (type) {
 		case TOMB:
 			Wraith.spawnAround( hero.pos );
@@ -106,6 +107,11 @@ public class Heap implements Bundlable {
 		}
 
 		type = Type.HEAP;
+		if (isChest && Dungeon.customRunStats != null) {
+			Dungeon.customRunStats.onChestOpened();
+			com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock
+					.checkAndUnlockLive(Dungeon.customRunStats, Dungeon.customRunConfig);
+		}
 		ArrayList<Item> bonus = RingOfWealth.tryForBonusDrop(hero, 1);
 		if (bonus != null && !bonus.isEmpty()) {
 			items.addAll(0, bonus);

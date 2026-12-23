@@ -675,9 +675,27 @@ public class InterlevelScene extends PixelScene {
 
 	}
 
+	private float getFloorExplorePercent(int depth) {
+		Float val = Statistics.floorsExplored.get(depth);
+		return val != null ? val : 0f;
+	}
+
+	private void checkPreviousFloorExplored(int prevDepth, float prevPct) {
+		if (Dungeon.customRunStats != null && prevDepth > 0 && prevPct < 1f && getFloorExplorePercent(prevDepth) >= 1f) {
+			Dungeon.customRunStats.onFloorFullyExplored();
+		}
+	}
+
 	private void notifyRandomizerFloorChange(Level level, boolean floorChanged) {
-		if (floorChanged && Dungeon.customRunStats != null) {
-			Dungeon.customRunStats.onFloorChanged(Dungeon.depth);
+		if (Dungeon.customRunStats != null) {
+			if (floorChanged) {
+				Dungeon.customRunStats.onFloorChanged(Dungeon.depth);
+			}
+			if (level instanceof com.shatteredpixel.shatteredpixeldungeon.levels.VaultLevel) {
+				Dungeon.customRunStats.onVaultEntered();
+			}
+			com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock
+					.checkAndUnlockLive(Dungeon.customRunStats, Dungeon.customRunConfig);
 		}
 		if (Dungeon.isRandomizerRun() && level != null) {
 			com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.RandomizationCoordinator
@@ -723,7 +741,10 @@ public class InterlevelScene extends PixelScene {
 			} else {
 				Mob.holdAllies(Dungeon.level);
 			}
+			int prevDepth = Dungeon.depth;
+			float prevExplore = getFloorExplorePercent(prevDepth);
 			Dungeon.saveAll();
+			checkPreviousFloorExplored(prevDepth, prevExplore);
 
 			Level level;
 			Dungeon.depth = curTransition.destDepth;
@@ -750,7 +771,10 @@ public class InterlevelScene extends PixelScene {
 		Mob.holdAllies(Dungeon.level);
 
 		Buff.affect(Dungeon.hero, Chasm.Falling.class);
+		int prevDepth = Dungeon.depth;
+		float prevExplore = getFloorExplorePercent(prevDepth);
 		Dungeon.saveAll();
+		checkPreviousFloorExplored(prevDepth, prevExplore);
 
 		Level level;
 		Dungeon.depth++;
@@ -770,7 +794,10 @@ public class InterlevelScene extends PixelScene {
 		} else {
 			Mob.holdAllies(Dungeon.level);
 		}
+		int prevDepth = Dungeon.depth;
+		float prevExplore = getFloorExplorePercent(prevDepth);
 		Dungeon.saveAll();
+		checkPreviousFloorExplored(prevDepth, prevExplore);
 
 		Level level;
 		Dungeon.depth = curTransition.destDepth;
@@ -790,7 +817,10 @@ public class InterlevelScene extends PixelScene {
 
 	private void returnTo() throws IOException {
 		Mob.holdAllies(Dungeon.level);
+		int prevDepth = Dungeon.depth;
+		float prevExplore = getFloorExplorePercent(prevDepth);
 		Dungeon.saveAll();
+		checkPreviousFloorExplored(prevDepth, prevExplore);
 
 		Level level;
 		Dungeon.depth = returnDepth;

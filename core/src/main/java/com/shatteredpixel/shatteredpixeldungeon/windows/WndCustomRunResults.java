@@ -21,19 +21,27 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.windows;
 
+import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.customruns.Achievement;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunRewards;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunScoring;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunStatistics;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.AchievementsScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.utils.DungeonSeed;
+import com.watabou.input.PointerEvent;
 import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.Image;
+import com.watabou.noosa.PointerArea;
+import com.watabou.noosa.audio.Sample;
 import com.watabou.noosa.ui.Component;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -165,41 +173,24 @@ public class WndCustomRunResults extends WndCustomizationBase {
 		}
 		y += 4f;
 
-		// === ACHIEVEMENTS EARNED ===
-		boolean anyBadge = false;
-		float badgeHeaderY = y;
-		if (stats.noDamageTaken && victory) {
-			if (!anyBadge) {
-				y = addSectionHeader(content, y, Icons.BADGES, "ACHIEVEMENTS");
-				anyBadge = true;
+		// === REAL NEWLY UNLOCKED ACHIEVEMENTS ===
+		List<Achievement> earnedList = new ArrayList<>();
+		if (stats.newlyUnlockedAchievementIds != null) {
+			for (String id : stats.newlyUnlockedAchievementIds) {
+				Achievement a = Achievement.getById(id);
+				if (a != null && !earnedList.contains(a)) {
+					earnedList.add(a);
+				}
 			}
-			y = addBadgeRow(content, y, px, cw, "Flawless Victory!");
 		}
-		if (stats.noMobsKilled && victory) {
-			if (!anyBadge) {
-				y = addSectionHeader(content, y, Icons.BADGES, "ACHIEVEMENTS");
-				anyBadge = true;
+
+		if (!earnedList.isEmpty()) {
+			y = addSectionHeader(content, y, Icons.BADGES,
+					"ACHIEVEMENTS UNLOCKED (" + earnedList.size() + ")");
+			for (Achievement ach : earnedList) {
+				y = addAchievementRow(content, y, px, cw, ach);
 			}
-			y = addBadgeRow(content, y, px, cw, "Pacifist Run!");
-		}
-		if (stats.noUpgradesUsed && victory) {
-			if (!anyBadge) {
-				y = addSectionHeader(content, y, Icons.BADGES, "ACHIEVEMENTS");
-				anyBadge = true;
-			}
-			y = addBadgeRow(content, y, px, cw, "No Upgrades!");
-		}
-		if (stats.speedRunUnderXTurns(3000)) {
-			if (!anyBadge) {
-				y = addSectionHeader(content, y, Icons.BADGES, "ACHIEVEMENTS");
-				anyBadge = true;
-			}
-			y = addBadgeRow(content, y, px, cw, "Speed Demon!");
-		}
-		if (anyBadge) {
-			y += 4f;
-		} else {
-			y = badgeHeaderY;
+			y += 3f;
 		}
 
 		// === NAVIGATION BUTTONS ===
@@ -207,6 +198,9 @@ public class WndCustomRunResults extends WndCustomizationBase {
 		y = addTwoButtonRow(content, y,
 				"Leaderboard", () -> showModal(new WndLeaderboard(null, cfgHash)),
 				"Rewards", () -> showModal(new WndRewards()));
+
+		y = addButtonRow(content, y, "View All Achievements", 0xFFFFD700,
+				() -> showModal(new WndAchievements()));
 
 		if (config != null && config.randomization != null && config.randomization.hasAnyRandomization()) {
 			y = addButtonRow(content, y, "View Active Randomizations", 0xFFBB77FF,
@@ -237,31 +231,53 @@ public class WndCustomRunResults extends WndCustomizationBase {
 		return y + 14f;
 	}
 
-	private float addBadgeRow(Component content, float y, float px, float cw, String text) {
-		ColorBlock bg = new ColorBlock(cw, 15f, 0x88282010);
+	private float addAchievementRow(Component content, float y, float px, float cw, Achievement ach) {
+		int diffColor = ach.getDifficultyColor() | 0xFF000000;
+		float rowH = 18f;
+
+		ColorBlock bg = new ColorBlock(cw, rowH, 0x88282010);
 		bg.x = px;
 		bg.y = y;
 		content.add(bg);
 
-		ColorBlock accent = new ColorBlock(2f, 15f, 0xFFFFD700);
+		ColorBlock accent = new ColorBlock(3f, rowH, diffColor);
 		accent.x = px;
 		accent.y = y;
 		content.add(accent);
 
-		Image ic = Icons.get(Icons.TALENT);
-		if (ic.height() > 11f) ic.scale.set(11f / ic.height());
+		Image ic = AchievementsScene.scaledIcon(AchievementsScene.iconForCategory(ach.category), 11f);
 		ic.hardlight(0xFFFFD700);
-		ic.x = px + 5f;
-		ic.y = y + (15f - ic.height()) / 2f;
+		ic.x = px + 6f;
+		ic.y = y + (rowH - ic.height()) / 2f;
 		PixelScene.align(ic);
 		content.add(ic);
 
-		RenderedTextBlock t = PixelScene.renderTextBlock(text, 7);
-		t.hardlight(0xFFFFD700);
-		t.setPos(ic.x + ic.width() + 4f, y + (15f - t.height()) / 2f);
-		PixelScene.align(t);
-		content.add(t);
+		RenderedTextBlock pts = PixelScene.renderTextBlock("+" + ach.getPoints() + " pts", 6);
+		pts.hardlight(0xFFFFCC44);
+		pts.setPos(px + cw - pts.width() - 4f, y + (rowH - pts.height()) / 2f);
+		PixelScene.align(pts);
+		content.add(pts);
 
-		return y + 17f;
+		RenderedTextBlock nameTxt = PixelScene.renderTextBlock(ach.displayName, 7);
+		float maxNameW = Math.max(30f, pts.left() - (ic.x + ic.width() + 4f) - 4f);
+		if (nameTxt.width() > maxNameW) {
+			nameTxt.maxWidth((int) maxNameW);
+		}
+		nameTxt.hardlight(0xFFFFD700);
+		nameTxt.setPos(ic.x + ic.width() + 4f, y + (rowH - nameTxt.height()) / 2f);
+		PixelScene.align(nameTxt);
+		content.add(nameTxt);
+
+		PointerArea tap = new PointerArea(px, y, cw, rowH) {
+			@Override
+			protected void onClick(PointerEvent event) {
+				Sample.INSTANCE.play(Assets.Sounds.CLICK);
+				showModal(new WndAchievementDetail(ach));
+			}
+		};
+		tap.blockLevel = PointerArea.NEVER_BLOCK;
+		content.add(tap);
+
+		return y + rowH + 2f;
 	}
 }

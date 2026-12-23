@@ -128,6 +128,9 @@ public class WndResurrect extends Window {
 		hide();
 
 		Statistics.ankhsUsed++;
+		if (Dungeon.customRunStats != null) {
+			Dungeon.customRunStats.onAnkhUsed();
+		}
 		Catalog.countUse(Ankh.class);
 
 		ankh.detach(Dungeon.hero.belongings.backpack);

@@ -954,8 +954,13 @@ public class Hero extends Char {
 	public void spend(float time) {
 		super.spend(time);
 		if (time > 0f && Dungeon.level != null && isAlive()) {
-			if ((Dungeon.isRandomizerRun() || Dungeon.isCustomRun()) && Dungeon.customRunStats != null) {
+			if (Dungeon.customRunStats != null) {
 				Dungeon.customRunStats.onTurnTaken();
+				Dungeon.customRunStats.onHeroHpChanged(HP, HT);
+				if (Dungeon.customRunStats.turnsTaken % 25 == 0) {
+					com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock
+							.checkAndUnlockLive(Dungeon.customRunStats, Dungeon.customRunConfig);
+				}
 			}
 			if (Dungeon.isRandomizerRun()) {
 				com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.RandomizationCoordinator
@@ -1326,7 +1331,7 @@ public class Hero extends Char {
 				Item item = heap.peek();
 				if (item.doPickUp(this)) {
 					heap.pickUp();
-					if ((Dungeon.isRandomizerRun() || Dungeon.isCustomRun()) && Dungeon.customRunStats != null) {
+					if (Dungeon.customRunStats != null) {
 						if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.Gold) {
 							Dungeon.customRunStats.onGoldCollected(item.quantity());
 						} else {
@@ -1795,13 +1800,6 @@ public class Hero extends Char {
 			default:
 		}
 
-		if ((com.shatteredpixel.shatteredpixeldungeon.Dungeon.isRandomizerRun()
-				|| com.shatteredpixel.shatteredpixeldungeon.Dungeon.isCustomRun())
-				&& com.shatteredpixel.shatteredpixeldungeon.Dungeon.customRunStats != null
-				&& damage > 0) {
-			com.shatteredpixel.shatteredpixeldungeon.Dungeon.customRunStats.onDamageDealt(damage);
-		}
-
 		return damage;
 	}
 
@@ -1814,14 +1812,6 @@ public class Hero extends Char {
 				&& com.shatteredpixel.shatteredpixeldungeon.Dungeon.customRunConfig != null
 				&& com.shatteredpixel.shatteredpixeldungeon.Dungeon.customRunConfig.hero.invulnerable) {
 			damage = 0;
-		}
-
-		// Track damage taken for custom/randomizer runs (after invulnerability check)
-		if ((com.shatteredpixel.shatteredpixeldungeon.Dungeon.isRandomizerRun()
-				|| com.shatteredpixel.shatteredpixeldungeon.Dungeon.isCustomRun())
-				&& com.shatteredpixel.shatteredpixeldungeon.Dungeon.customRunStats != null
-				&& damage > 0) {
-			com.shatteredpixel.shatteredpixeldungeon.Dungeon.customRunStats.onDamageTaken(damage);
 		}
 
 		if (damage > 0 && subClass == HeroSubClass.BERSERKER) {
@@ -1962,6 +1952,12 @@ public class Hero extends Char {
 		// Phase 3 Tier 4 - Track damage for danger indicator
 		if (effectiveDamage > 0) {
 			lastDamageTakenTurn = com.shatteredpixel.shatteredpixeldungeon.Dungeon.turnCount;
+			if (Dungeon.customRunStats != null) {
+				Dungeon.customRunStats.onDamageTaken(effectiveDamage);
+				Dungeon.customRunStats.onHeroHpChanged(HP, HT);
+				com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock
+						.checkAndUnlockLive(Dungeon.customRunStats, Dungeon.customRunConfig);
+			}
 			try {
 				if (HookManager.getInstance().hasHooksForPoint(HookPoint.HERO_TAKE_DAMAGE_POST)) {
 					HookManager.HookContext postCtx = new HookManager.HookContext(HookPoint.HERO_TAKE_DAMAGE_POST);
@@ -2614,6 +2610,9 @@ public class Hero extends Char {
 				GLog.w(Messages.get(this, "revive"));
 				applyRevivePenalty();
 				Statistics.ankhsUsed++;
+				if (Dungeon.customRunStats != null) {
+					Dungeon.customRunStats.onAnkhUsed();
+				}
 				Catalog.countUse(Ankh.class);
 
 				if (!com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
@@ -2757,6 +2756,9 @@ public class Hero extends Char {
 		Dungeon.resurrectionCount++;
 		if (ankh != null) {
 			Statistics.ankhsUsed++;
+			if (Dungeon.customRunStats != null) {
+				Dungeon.customRunStats.onAnkhUsed();
+			}
 			Catalog.countUse(Ankh.class);
 			if (!com.shatteredpixel.shatteredpixeldungeon.Customizations.getBool(
 					com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.INFINITE_ANKH)) {
@@ -3306,7 +3308,7 @@ public class Hero extends Char {
 				// Collect directly without calling spendAndNext() mid-move
 				if (item.collect(belongings.backpack)) {
 					heap.pickUp();
-					if ((Dungeon.isRandomizerRun() || Dungeon.isCustomRun()) && Dungeon.customRunStats != null) {
+					if (Dungeon.customRunStats != null) {
 						if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.Gold) {
 							Dungeon.customRunStats.onGoldCollected(item.quantity());
 						} else {

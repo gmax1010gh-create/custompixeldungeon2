@@ -23,6 +23,7 @@ package com.shatteredpixel.shatteredpixeldungeon.items.spells;
 
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Badges;
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Degrade;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invisibility;
@@ -111,6 +112,9 @@ public class MagicalInfusion extends InventorySpell {
 		Catalog.countUse(item.getClass());
 
 		Statistics.upgradesUsed++;
+		if (Dungeon.customRunStats != null) {
+			Dungeon.customRunStats.onUpgradeUsed();
+		}
 
 		return item;
 	}

@@ -31,6 +31,7 @@ import com.watabou.noosa.TextureFilm;
 import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.Point;
 import com.watabou.utils.PointF;
+import com.watabou.utils.RectF;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -55,17 +56,21 @@ public class BadgeBanner extends Image {
 	private static TextureFilm atlas;
 	private static TextureFilm custAtlas;
 	
+	private boolean isCustom;
+	
 	public static ArrayList<BadgeBanner> showing = new ArrayList<>();
 	
 	private BadgeBanner( int index ) {
 		super();
 		if (index < Badges.CUSTOM_THRESHOLD){
+			isCustom = false;
 			texture( Assets.Interfaces.BADGES );
 			if (atlas == null) {
 				atlas = new TextureFilm( texture, SIZE, SIZE );
 			}
 			setup(index);
 		} else {
+			isCustom = true;
 			texture( Assets.Custom.BADGES_CUSTOM );
 			if (custAtlas == null) {
 				custAtlas = new TextureFilm( texture, SIZE, SIZE );
@@ -77,7 +82,19 @@ public class BadgeBanner extends Image {
 	public void setup( int index ){
 		this.index = index;
 		
-		frame( atlas.get( index ) );
+		TextureFilm film = (isCustom && custAtlas != null) ? custAtlas : atlas;
+		if (film == null) {
+			film = new TextureFilm( texture, SIZE, SIZE );
+			if (isCustom) custAtlas = film;
+			else atlas = film;
+		}
+		RectF f = film.get( index );
+		if (f == null && atlas != null) {
+			f = atlas.get( 0 );
+		}
+		if (f != null) {
+			frame( f );
+		}
 		origin.set( width / 2, height / 2 );
 		
 		alpha( 0 );

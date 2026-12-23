@@ -1121,7 +1121,37 @@ public abstract class Mob extends Char {
 			}
 		}
 
+		int preHP = HP + shielding();
 		super.damage(dmg, src);
+		int actualDmg = preHP - (HP + shielding());
+		if (actualDmg > 0 && Dungeon.customRunStats != null && alignment == Alignment.ENEMY
+				&& isHeroCausedDamage(src)) {
+			Dungeon.customRunStats.onDamageDealt(actualDmg);
+			if (properties().contains(Property.BOSS)) {
+				Dungeon.customRunStats.onBossFightStarted();
+			}
+		}
+	}
+
+	private boolean isHeroCausedDamage(Object src) {
+		if (src == null || src == this) return false;
+		if (src == Dungeon.hero || src instanceof Hero) return true;
+		if (src instanceof Weapon || src instanceof Weapon.Enchantment) return true;
+		if (src instanceof Wand || src instanceof ClericSpell || src instanceof ArmorAbility) return true;
+		if (src instanceof Item) return true;
+		if (src instanceof Char && ((Char) src).alignment == Alignment.ALLY) return true;
+		if (src instanceof Buff) return true;
+		return false;
+	}
+
+	private boolean isHeroDirectKill(Object cause) {
+		if (cause == null) return false;
+		if (cause == Dungeon.hero || cause instanceof Hero) return true;
+		if (cause instanceof Weapon || cause instanceof Weapon.Enchantment) return true;
+		if (cause instanceof Wand || cause instanceof ClericSpell || cause instanceof ArmorAbility) return true;
+		if (cause instanceof Item) return true;
+		if (cause instanceof Char && ((Char) cause).alignment == Alignment.ALLY) return true;
+		return false;
 	}
 
 	@Override
@@ -1196,17 +1226,24 @@ public abstract class Mob extends Char {
 	@Override
 	public void die(Object cause) {
 
-		// Track kill for custom/randomizer run statistics
-		if ((Dungeon.isRandomizerRun() || Dungeon.isCustomRun())
-				&& Dungeon.customRunStats != null
-				&& alignment == Alignment.ENEMY) {
-			boolean killedByHero = (cause == Dungeon.hero || cause instanceof Weapon
-					|| cause instanceof Weapon.Enchantment);
+		// Track kill for custom/randomizer/modded run statistics
+		if (Dungeon.customRunStats != null && alignment == Alignment.ENEMY) {
+			boolean directByHero = isHeroDirectKill(cause);
+			boolean isBoss = properties().contains(Property.BOSS);
+			boolean isChampion = !buffs(ChampionEnemy.class).isEmpty();
 			boolean killedByTrap = (buff(Trap.HazardAssistTracker.class) != null);
 			boolean killedByEnvironment = (cause == Chasm.class) || (cause instanceof Level);
-			Dungeon.customRunStats.onMobKilled(killedByHero, killedByTrap, killedByEnvironment);
-			if (properties().contains(Property.BOSS)) {
-				Dungeon.customRunStats.onBossDefeated();
+			if (killedByTrap) {
+				Dungeon.customRunStats.mobsKilledWithTraps++;
+			}
+			if (killedByEnvironment) {
+				Dungeon.customRunStats.mobsKilledWithEnvironment++;
+			}
+			Dungeon.customRunStats.onMobKilled(directByHero, isBoss, isChampion);
+			if (isBoss || isChampion || killedByTrap || killedByEnvironment
+					|| (Dungeon.customRunStats.enemiesSlain % 25 == 0)) {
+				com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock
+						.checkAndUnlockLive(Dungeon.customRunStats, Dungeon.customRunConfig);
 			}
 		}
 
@@ -1445,6 +1482,9 @@ public abstract class Mob extends Char {
 
 	public void notice() {
 		sprite.showAlert();
+		if (alignment == Alignment.ENEMY && properties().contains(Property.BOSS) && Dungeon.customRunStats != null) {
+			Dungeon.customRunStats.onBossFightStarted();
+		}
 	}
 
 	public void yell(String str) {

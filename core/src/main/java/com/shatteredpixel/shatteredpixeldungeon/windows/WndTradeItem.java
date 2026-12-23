@@ -299,6 +299,12 @@ public class WndTradeItem extends WndInfoItem {
 		int price = Shopkeeper.sellPrice( item );
 		Dungeon.gold -= price;
 		Catalog.countUses(Gold.class, price);
+		if (Dungeon.customRunStats != null) {
+			Dungeon.customRunStats.onGoldSpent(price);
+			Dungeon.customRunStats.onShopItemBought();
+			com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock
+					.checkAndUnlockLive(Dungeon.customRunStats, Dungeon.customRunConfig);
+		}
 		
 		if (!item.doPickUp( Dungeon.hero )) {
 			Dungeon.level.drop( item, heap.pos ).sprite.drop();

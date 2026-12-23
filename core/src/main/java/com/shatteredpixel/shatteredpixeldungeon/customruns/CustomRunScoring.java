@@ -163,29 +163,58 @@ public class CustomRunScoring {
 	 */
 	public static RunResult recordCompletedRun(CustomRunConfig config, CustomRunStatistics stats, boolean won) {
 		RunResult result = new RunResult();
-		if (config == null || stats == null) {
+		if (stats == null) {
 			return result;
 		}
 
 		stats.gameWon = stats.gameWon || won;
 		result.won = stats.gameWon;
-		result.randomizationMultiplier = getRandomizationMultiplier(config);
-		result.multiplier = getScoreMultiplier(config);
-		result.chaosPercentage = config.randomization != null ? config.randomization.getChaosPercentage() : 0;
-		result.score = calculateRunScore(config, stats);
+		if (config != null) {
+			result.randomizationMultiplier = getRandomizationMultiplier(config);
+			result.multiplier = getScoreMultiplier(config);
+			result.chaosPercentage = config.randomization != null
+					? config.randomization.getChaosPercentage()
+					: stats.chaosPercentage;
+			result.score = calculateRunScore(config, stats);
+		} else {
+			result.randomizationMultiplier = 1.0f;
+			result.multiplier = 1.0f;
+			result.chaosPercentage = stats.chaosPercentage;
+			result.score = 0;
+		}
 
 		if (stats.resultRecorded) {
-			result.rank = CustomRunLeaderboard.getRank(result.score);
-			result.madeLeaderboard = result.rank > 0;
+			if (result.score > 0 && stats.modsActiveThisRun == 0) {
+				result.rank = CustomRunLeaderboard.getRank(result.score);
+				result.madeLeaderboard = result.rank > 0;
+			}
+			if (stats.newlyUnlockedAchievementIds != null) {
+				result.newlyUnlockedAchievements.addAll(stats.newlyUnlockedAchievementIds);
+			}
 			if (stats.achievements != null) {
-				result.newlyUnlockedAchievements = stats.achievements.getEarnedThisRun();
+				result.newlyUnlockedAchievements.addAll(stats.achievements.getEarnedThisRun());
 			}
 			return result;
 		}
 
 		stats.resultRecorded = true;
-		stats.chaosLevel = Math.min(4, Math.max(0, result.chaosPercentage / 25));
-		stats.usedRandomHero = config.randomization != null && config.randomization.randomHeroClass;
+		stats.chaosPercentage = result.chaosPercentage;
+		if (result.chaosPercentage >= 90) {
+			stats.chaosLevel = 4;
+		} else if (result.chaosPercentage >= 40) {
+			stats.chaosLevel = 3;
+		} else if (result.chaosPercentage >= 20) {
+			stats.chaosLevel = 2;
+		} else if (result.chaosPercentage >= 1) {
+			stats.chaosLevel = 1;
+		} else {
+			stats.chaosLevel = 0;
+		}
+		if (config != null) {
+			stats.usedRandomHero = stats.usedRandomHero
+					|| (config.randomization != null && config.randomization.randomHeroClass);
+			stats.isDailyChaos = stats.isDailyChaos || config.isDailyChaosPreset;
+		}
 
 		// Award reward points & deepest floor
 		CustomRunRewards.updateDeepestFloor(stats.deepestFloor);
@@ -194,26 +223,35 @@ public class CustomRunScoring {
 			result.pointsAwarded = result.score;
 		}
 
-		// Submit leaderboard entry
+		// Submit leaderboard entry (skip when mods are active to keep leaderboards fair)
 		String heroName = "WARRIOR";
 		try {
 			if (com.shatteredpixel.shatteredpixeldungeon.Dungeon.hero != null
 					&& com.shatteredpixel.shatteredpixeldungeon.Dungeon.hero.heroClass != null) {
 				heroName = com.shatteredpixel.shatteredpixeldungeon.Dungeon.hero.heroClass.name();
+				if (stats.heroClassOrdinal < 0) {
+					stats.heroClassOrdinal = com.shatteredpixel.shatteredpixeldungeon.Dungeon.hero.heroClass.ordinal();
+				}
 			}
 		} catch (Throwable ignored) {
 		}
-		if (result.score > 0) {
+		if (result.score > 0 && config != null && stats.modsActiveThisRun == 0) {
 			result.madeLeaderboard = CustomRunLeaderboard.submitScore(result.score, config, stats, heroName);
 			result.rank = result.madeLeaderboard ? CustomRunLeaderboard.getRank(result.score) : -1;
 		}
 
-		// Unlock achievements
+		// Unlock achievements across Custom, Randomizer, and Modded runs
 		if (stats.achievements == null) {
 			stats.achievements = new AchievementUnlock();
 		}
-		stats.achievements.checkAndUnlockAll(stats, config, result.score);
-		result.newlyUnlockedAchievements = stats.achievements.getEarnedThisRun();
+		java.util.List<Achievement> unlocked = AchievementUnlock.checkAndUnlockAll(stats, config, result.score);
+		for (Achievement ach : unlocked) {
+			result.newlyUnlockedAchievements.add(ach.id);
+		}
+		if (stats.newlyUnlockedAchievementIds != null) {
+			result.newlyUnlockedAchievements.addAll(stats.newlyUnlockedAchievementIds);
+		}
+		result.newlyUnlockedAchievements.addAll(stats.achievements.getEarnedThisRun());
 
 		return result;
 	}
@@ -643,27 +681,30 @@ public class CustomRunScoring {
 	}
 
 	/**
-	 * Calculate bonus points for special achievements
+	 * Calculate bonus points for genuinely earned run challenges.
+	 * Guards default-true flags (noMobsKilled, noDamageTaken, noUpgradesUsed) with
+	 * turnsTaken > 0 and explicit counters so unstarted/untracked runs never earn free bonuses.
 	 */
 	private static int calculateAchievementBonus(CustomRunConfig config, CustomRunStatistics stats) {
 		int bonus = 0;
+		boolean trackedWin = stats.gameWon && stats.turnsTaken > 0;
 
 		// Pacifist achievements
-		if (stats.noMobsKilled && stats.gameWon) {
+		if (trackedWin && stats.noMobsKilled && stats.directKills == 0 && stats.enemiesSlain == 0) {
 			bonus += 2000;
-		} else if (stats.isPacifist(10) && stats.gameWon) {
+		} else if (trackedWin && stats.isPacifist(10)) {
 			bonus += 1000;
 		}
 
 		// Flawless achievements
-		if (stats.noDamageTaken && stats.gameWon) {
+		if (trackedWin && stats.noDamageTaken && stats.damageTaken == 0) {
 			bonus += 5000; // extremely hard
-		} else if (stats.isFlawless(100) && stats.gameWon) {
+		} else if (trackedWin && stats.isFlawless(100)) {
 			bonus += 2000;
 		}
 
 		// No upgrades challenge
-		if (stats.noUpgradesUsed && stats.gameWon) {
+		if (trackedWin && stats.noUpgradesUsed && stats.upgradesUsed == 0) {
 			bonus += 1500;
 		}
 
@@ -675,12 +716,13 @@ public class CustomRunScoring {
 		}
 
 		// Special combo achievements
-		if (config.meta.permadeath == CustomRunConfig.MetaModifiers.PermadeathMode.ONE_LIFE_WONDER &&
-				stats.gameWon) {
+		if (config.meta != null
+				&& config.meta.permadeath == CustomRunConfig.MetaModifiers.PermadeathMode.ONE_LIFE_WONDER
+				&& stats.gameWon) {
 			bonus += 10000; // insane achievement
 		}
 
-		if (config.meta.chaosMode && config.meta.chaosIntensity >= 8 && stats.gameWon) {
+		if (config.meta != null && config.meta.chaosMode && config.meta.chaosIntensity >= 8 && stats.gameWon) {
 			bonus += 5000;
 		}
 
@@ -693,7 +735,7 @@ public class CustomRunScoring {
 		}
 
 		// Consecutive no-damage bonus
-		if (stats.maxConsecutiveTurnsWithoutDamage > 1000) {
+		if (Math.max(stats.maxConsecutiveTurnsWithoutDamage, stats.maxTurnsWithoutDamage) > 1000) {
 			bonus += 1000;
 		}
 

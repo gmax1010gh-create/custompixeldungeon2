@@ -100,6 +100,19 @@ public class WndGame extends Window {
 			}
 		}
 
+		// Achievements quick-viewer in custom, randomizer, and modded runs
+		if (Dungeon.isAchievementTrackedRun()) {
+			addButton( curBtn = new RedButton( "Achievements" ) {
+				@Override
+				protected void onClick() {
+					hide();
+					WndCustomizationBase.showModal( new WndAchievements() );
+				}
+			} );
+			curBtn.icon(Icons.get(Icons.BADGES));
+			curBtn.textColor(0xFFFFD700);
+		}
+
 		// Restart
 		if (Dungeon.hero == null || !Dungeon.hero.isAlive()) {
 

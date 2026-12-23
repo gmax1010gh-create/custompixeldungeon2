@@ -1502,10 +1502,18 @@ public abstract class Level implements Bundlable {
 	}
 
 	public void discover(int cell) {
-		set(cell, Terrain.discover(map[cell]));
+		int oldTerr = map[cell];
+		int newTerr = Terrain.discover(oldTerr);
+		set(cell, newTerr);
 		Trap trap = traps.get(cell);
+		boolean trapWasHidden = (trap != null && !trap.visible);
 		if (trap != null)
 			trap.reveal();
+		if ((oldTerr != newTerr || trapWasHidden) && Dungeon.customRunStats != null) {
+			Dungeon.customRunStats.onSecretFound();
+			com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock
+					.checkAndUnlockLive(Dungeon.customRunStats, Dungeon.customRunConfig);
+		}
 		GameScene.updateMap(cell);
 	}
 

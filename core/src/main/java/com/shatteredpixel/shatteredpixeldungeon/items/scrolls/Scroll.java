@@ -208,6 +208,10 @@ public abstract class Scroll extends Item {
 
 		if (!anonymous) {
 			Catalog.countUse(getClass());
+			if (Dungeon.customRunStats != null) {
+				Dungeon.customRunStats.onConsumableUsed(
+						com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunStatistics.ConsumableType.SCROLL);
+			}
 		}
 		if (Random.Float() < talentChance) {
 			Talent.onScrollUsed(curUser, curUser.pos, talentFactor, getClass());

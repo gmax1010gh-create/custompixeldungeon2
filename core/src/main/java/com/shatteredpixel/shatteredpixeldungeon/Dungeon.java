@@ -253,6 +253,60 @@ public class Dungeon {
 	}
 
 	/**
+	 * Check if current game is tracked for achievements (Customization, Randomizer, or Modded — never vanilla Normal slots).
+	 */
+	public static boolean isAchievementTrackedRun() {
+		return isRandomizerRun() || isModdedRun()
+				|| GamesInProgress.isCustomSlot(GamesInProgress.curSlot)
+				|| com.shatteredpixel.shatteredpixeldungeon.Customizations.isActiveCustomGameplay();
+	}
+
+	/**
+	 * Syncs current mode metadata (challenges, customizer mods, hero class, active mods, chaos) into customRunStats.
+	 */
+	private static void syncAchievementRunMetadata() {
+		if (customRunStats == null) {
+			return;
+		}
+		customRunStats.activeChallengesCount = Integer.bitCount(challenges);
+		customRunStats.activeCustomizerCount = (!moddedRun && !randomizerRun
+				&& (GamesInProgress.isCustomSlot(GamesInProgress.curSlot)
+						|| com.shatteredpixel.shatteredpixeldungeon.Customizations.isActiveCustomGameplay()))
+				? com.shatteredpixel.shatteredpixeldungeon.Customizations.countAllModified()
+				: 0;
+		if (GamesInProgress.selectedClass != null) {
+			customRunStats.heroClassOrdinal = GamesInProgress.selectedClass.ordinal();
+		} else if (hero != null && hero.heroClass != null) {
+			customRunStats.heroClassOrdinal = hero.heroClass.ordinal();
+		}
+		if (isModdedRun()) {
+			int modCount = activeModManifest.size();
+			if (modCount == 0) {
+				try {
+					modCount = com.shatteredpixel.shatteredpixeldungeon.mods.ModRegistry.getInstance()
+							.getEnabledMods().size();
+				} catch (Throwable ignored) {}
+			}
+			customRunStats.modsActiveThisRun = modCount;
+		} else {
+			customRunStats.modsActiveThisRun = 0;
+		}
+		if (isRandomizerRun() && customRunConfig != null) {
+			customRunStats.isDailyChaos = customRunConfig.isDailyChaosPreset;
+			if (customRunConfig.randomization != null) {
+				customRunStats.usedRandomHero = customRunConfig.randomization.randomHeroClass;
+				int chaosPct = customRunConfig.randomization.getChaosPercentage();
+				customRunStats.chaosPercentage = chaosPct;
+				customRunStats.chaosLevel = chaosPct >= 90 ? 4 : (chaosPct >= 40 ? 3 : (chaosPct >= 20 ? 2 : (chaosPct >= 1 ? 1 : 0)));
+			}
+		} else {
+			customRunStats.isDailyChaos = false;
+			customRunStats.chaosPercentage = 0;
+		}
+		customRunStats.finalGold = Dungeon.gold;
+	}
+
+	/**
 	 * Clears all runtime randomizer state and resets all sub-randomizers so state never leaks across modes.
 	 */
 	public static void clearRandomizerState() {
@@ -273,32 +327,51 @@ public class Dungeon {
 	}
 
 	/**
-	 * Records a completed Randomizer run exactly once (scoring, rewards, leaderboard, achievements).
+	 * Records a completed Randomizer run exactly once (backward-compatible wrapper).
 	 */
 	public static void recordRandomizerRunOnce(boolean won) {
-		if (!isRandomizerRun() || randomizerRunRecorded || customRunConfig == null) {
+		recordRunAchievementsOnce(won);
+	}
+
+	/**
+	 * Records a completed achievement-tracked run (Customization, Randomizer, or Modded) exactly once.
+	 */
+	public static void recordRunAchievementsOnce(boolean won) {
+		if (!isAchievementTrackedRun() || randomizerRunRecorded) {
 			return;
 		}
 		if (customRunStats == null) {
 			customRunStats = new com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunStatistics();
+			customRunStats.reset();
 		}
+		syncAchievementRunMetadata();
 		customRunStats.gameWon = won;
 		customRunStats.ascended = Statistics.ascended;
 		customRunStats.deepestFloor = Math.max(customRunStats.deepestFloor, Statistics.deepestFloor);
 		customRunStats.goldCollected = Math.max(customRunStats.goldCollected, Statistics.goldCollected);
+		customRunStats.finalGold = Dungeon.gold;
 		customRunStats.enemiesSlain = Math.max(customRunStats.enemiesSlain, Statistics.enemiesSlain);
 		customRunStats.duration = Math.max(customRunStats.duration, Statistics.duration);
-		if (customRunConfig.randomization != null) {
-			customRunStats.usedRandomHero = customRunConfig.randomization.randomHeroClass;
-			customRunStats.chaosLevel = customRunConfig.randomization.getChaosPercentage();
+		customRunStats.ankhsUsed = Math.max(customRunStats.ankhsUsed, Statistics.ankhsUsed);
+		if (hero != null) {
+			customRunStats.onHeroHpChanged(hero.HP, hero.HT);
 		}
 
 		randomizerRunRecorded = true;
-		try {
-			com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunScoring.recordCompletedRun(
-					customRunConfig, customRunStats, won);
-		} catch (Throwable t) {
-			ShatteredPixelDungeon.reportException(t);
+		if (isRandomizerRun() && customRunConfig != null) {
+			try {
+				com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunScoring.recordCompletedRun(
+						customRunConfig, customRunStats, won);
+			} catch (Throwable t) {
+				ShatteredPixelDungeon.reportException(t);
+			}
+		} else {
+			try {
+				com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock.checkAndUnlockAll(
+						customRunStats, customRunConfig);
+			} catch (Throwable t) {
+				ShatteredPixelDungeon.reportException(t);
+			}
 		}
 	}
 
@@ -511,6 +584,19 @@ public class Dungeon {
 		if (isRandomizerRun()) {
 			com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.RandomizationCoordinator
 					.get().onHeroCreated(hero);
+		}
+
+		// Track achievements across ALL non-vanilla modes (Custom, Randomizer, Modded)
+		if (isAchievementTrackedRun()) {
+			if (customRunStats == null) {
+				customRunStats = new com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunStatistics();
+				customRunStats.reset();
+			}
+			syncAchievementRunMetadata();
+			try {
+				com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock
+						.checkAndUnlockLive(customRunStats, customRunConfig);
+			} catch (Throwable ignored) {}
 		}
 
 		// PHASE 5: Apply Challenge Mode Enforcement (pure Custom Mode only)
@@ -1162,17 +1248,12 @@ public class Dungeon {
 			Badges.saveLocal(badges);
 			bundle.put(BADGES, badges);
 
-			// Save randomizer state strictly for randomizer saves
+			// Save randomizer config strictly for randomizer saves
 			if (isRandomizerSave) {
 				if (customRunConfig != null) {
 					Bundle customConfig = new Bundle();
 					customRunConfig.storeInBundle(customConfig);
 					bundle.put(CUSTOM_RUN_CONFIG, customConfig);
-				}
-				if (customRunStats != null) {
-					Bundle customStats = new Bundle();
-					customRunStats.storeInBundle(customStats);
-					bundle.put(CUSTOM_RUN_STATS, customStats);
 				}
 				if (shuffledBosses != null && !shuffledBosses.isEmpty()) {
 					String[] bossNames = new String[shuffledBosses.size()];
@@ -1181,12 +1262,21 @@ public class Dungeon {
 					}
 					bundle.put(SHUFFLED_BOSSES, bossNames);
 				}
-				bundle.put(RANDOMIZER_RUN_RECORDED, randomizerRunRecorded);
 				try {
 					com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.RandomizationCoordinator
 							.get().storeStateInBundle(bundle);
 				} catch (Throwable ignored) {
 				}
+			}
+
+			// Save achievement/run statistics for ALL non-vanilla tracked saves (Custom, Randomizer, Modded)
+			boolean isTrackedSave = isRandomizerSave || isModdedSave || GamesInProgress.isCustomSlot(save)
+					|| com.shatteredpixel.shatteredpixeldungeon.Customizations.isActiveCustomGameplay();
+			if (isTrackedSave && customRunStats != null) {
+				Bundle customStats = new Bundle();
+				customRunStats.storeInBundle(customStats);
+				bundle.put(CUSTOM_RUN_STATS, customStats);
+				bundle.put(RANDOMIZER_RUN_RECORDED, randomizerRunRecorded);
 			}
 
 			// Save customizer state if active (never in modded or randomizer saves)
@@ -1421,6 +1511,7 @@ public class Dungeon {
 
 			randomizerRunRecorded = bundle.contains(RANDOMIZER_RUN_RECORDED)
 					&& bundle.getBoolean(RANDOMIZER_RUN_RECORDED);
+			syncAchievementRunMetadata();
 
 			// Restore persisted boss shuffle so reloads never duplicate or drop bosses
 			shuffledBosses = null;
@@ -1458,6 +1549,25 @@ public class Dungeon {
 			}
 		} else {
 			clearRandomizerState();
+			if (moddedRun || GamesInProgress.isCustomSlot(save)
+					|| com.shatteredpixel.shatteredpixeldungeon.Customizations.isActiveCustomGameplay()) {
+				if (bundle.contains(CUSTOM_RUN_STATS)) {
+					try {
+						customRunStats = new com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunStatistics();
+						customRunStats.restoreFromBundle(bundle.getBundle(CUSTOM_RUN_STATS));
+					} catch (Exception e) {
+						customRunStats = new com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunStatistics();
+						customRunStats.reset();
+						e.printStackTrace();
+					}
+				} else {
+					customRunStats = new com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunStatistics();
+					customRunStats.reset();
+				}
+				randomizerRunRecorded = bundle.contains(RANDOMIZER_RUN_RECORDED)
+						&& bundle.getBoolean(RANDOMIZER_RUN_RECORDED);
+				syncAchievementRunMetadata();
+			}
 		}
 
 		// Restore customizer state (with backward compatibility for old saves)
@@ -1571,8 +1681,8 @@ public class Dungeon {
 			Statistics.gameWon = false;
 			Rankings.INSTANCE.submit(false, cause);
 
-			if (isRandomizerRun()) {
-				recordRandomizerRunOnce(false);
+			if (isAchievementTrackedRun()) {
+				recordRunAchievementsOnce(false);
 			}
 
 			// PHASE 5: Delete save from disk if Ironman Mode is enabled in pure custom mode
@@ -1603,8 +1713,8 @@ public class Dungeon {
 
 		Rankings.INSTANCE.submit(true, cause);
 
-		if (isRandomizerRun()) {
-			recordRandomizerRunOnce(true);
+		if (isAchievementTrackedRun()) {
+			recordRunAchievementsOnce(true);
 		}
 	}
 

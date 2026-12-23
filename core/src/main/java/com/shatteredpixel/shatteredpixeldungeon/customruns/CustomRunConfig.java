@@ -44,6 +44,7 @@ public class CustomRunConfig implements Bundlable {
 	// Meta flags
 	public boolean isCustomRun = false;
 	public boolean isRandomizerRun = false;
+	public boolean isDailyChaosPreset = false;
 	public long configSeed = 0; // for reproducing exact configurations
 
 	// Modifier categories
@@ -1063,6 +1064,7 @@ public class CustomRunConfig implements Bundlable {
 	public void storeInBundle(Bundle bundle) {
 		bundle.put("isCustom", isCustomRun);
 		bundle.put("is_randomizer_run", isRandomizerRun);
+		bundle.put("is_daily_chaos_preset", isDailyChaosPreset);
 		bundle.put("seed", configSeed);
 
 		Bundle combatBundle = new Bundle();
@@ -1098,6 +1100,7 @@ public class CustomRunConfig implements Bundlable {
 	public void restoreFromBundle(Bundle bundle) {
 		isCustomRun = bundle.contains("isCustom") && bundle.getBoolean("isCustom");
 		isRandomizerRun = bundle.contains("is_randomizer_run") && bundle.getBoolean("is_randomizer_run");
+		isDailyChaosPreset = bundle.contains("is_daily_chaos_preset") && bundle.getBoolean("is_daily_chaos_preset");
 		configSeed = bundle.contains("seed") ? bundle.getLong("seed") : 0L;
 
 		if (bundle.contains("combat")) {
@@ -1202,6 +1205,7 @@ public class CustomRunConfig implements Bundlable {
 				break;
 
 			case "DAILY_CHAOS": {
+				config.isDailyChaosPreset = true;
 				Calendar cal = Calendar.getInstance();
 				String dateKey = String.format(Locale.US, "DAY-%04d%02d%02d",
 						cal.get(Calendar.YEAR),

@@ -311,6 +311,11 @@ public class Potion extends Item {
 				Talent.onPotionUsed(curUser, curUser.pos, talentFactor);
 			}
 		}
+
+		if (Dungeon.customRunStats != null) {
+			Dungeon.customRunStats.onConsumableUsed(
+					com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunStatistics.ConsumableType.POTION);
+		}
 	}
 	
 	@Override

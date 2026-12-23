@@ -106,7 +106,7 @@ public class TitleBackground extends Component {
 			archs = null;
 			clustersFar = null;
 			clusters = null;
-			smallFarLayer = null;
+			smallFars = null;
 			mids1 = null;
 			mids2 = null;
 			smallCloses = null;

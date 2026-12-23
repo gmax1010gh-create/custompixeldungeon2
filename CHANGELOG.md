@@ -4,6 +4,22 @@ All notable changes to Custom Pixel Dungeon 2 will be documented in this file.
 
 ## [Unreleased]
 
+### Achievements & Customizer Background Overhaul
+
+- **Unified Achievement Engine (56 Achievements / 2,210 Points)**:
+  - Unified persistent storage into `achievements.dat` with automatic one-time union migration from legacy `custom_achievements.dat` and `randomizer_achievements.dat`, tracking timestamps, mode tags, and lifetime counters across Custom, Randomizer, and Modded runs.
+  - Fixed modifier counting (`MODIFIER_NOVICE`/`ADEPT`/`MASTER` now combine `activeCustomizerCount`, `randomization.getActiveCount()`, and non-default `CustomRunConfig` multipliers), aligned chaos tier thresholds (`1/20/40/90%`) with `getChaosTierName()`, guarded challenge flags against false positives on fresh runs, fixed `EXECUTIONER`/`SPEED_RUNNER`/`MISER`/`UNDYING`/`ASCENSION`, added 2-pass `COMPLETIONIST` auto-unlock, and rescaled reward tiers so `"Legendary"` is reachable at 1,800+ points.
+  - Added 7 SPD v4.0.4 and mode achievements: `CLERIC_VICTORY`, `VAULT_RAIDER`, `DAILY_CHAOS_WIN`, `CHALLENGE_CONQUEROR`, `TRAP_MASTER`, `BLACK_MARKET_BARGAIN`, and `CHAMPION_SLAYER`; added `Achievement.Progress`, secret achievement masking/hints, live evaluation, and thread-safe notification queueing.
+  - Repurposed `MOD_PUBLISHER` for mod package export/sharing, made `CustomRunRewards.awardAchievementPoints()` idempotent, and removed duplicate unlockable reward logic.
+- **Gameplay & Statistics Wiring**:
+  - Completed `CustomRunStatistics` bundle round-tripping for all previously unbundled fields and metadata, fixed `getCurrentFloorStats()` depth keying, and implemented accurate `onDamageTaken`/`onDamageDealt`, `onMobKilled`, `onBossFightStarted`/`onBossDefeated`, `onConsumableUsed`, `onUpgradeUsed`, `onChestOpened`, `onSecretFound`, `onFloorFullyExplored`, `onGoldSpent`/`onShopItemBought`, `onAnkhUsed`, `onHeroHpChanged`, and `onVaultEntered` hooks across `Dungeon`, `Hero`, `Mob`, items, `Level`, `InterlevelScene`, `AmuletScene`, `SurpriseEvents`, `WndTradeItem`, `WndResurrect`, `ModRegistry`, and `GameScene`.
+  - Isolated achievement tracking strictly to Custom (`101–105`), Randomizer (`201–205`), and Modded (`301–305`) runs via `Dungeon.isAchievementTrackedRun()` without touching vanilla saves.
+- **Achievements UI & Dynamic Customizer Background**:
+  - Rebuilt `AchievementsScene` with live `CustomTitleBackground`, pinned summary card, `All / Unlocked / Locked` + category filter pills, responsive 1-col/2-col dynamic cards, secret masking, inline progress bars, and caller-aware back routing (`returnScene`); overhauled `WndAchievements` and `WndCustomRunResults` (replacing hardcoded fake checks with real `newlyUnlockedAchievementIds`); added `WndAchievementDetail`, `AchievementBanner` slide-down toasts (`PixelScene.showAchievement`), `RandomizerScene` and `WndGame` entry points; and fixed `BadgeBanner` custom atlas lookup.
+  - Added `CustomTitleBackground` wrapping `TitleBackground` (fixing the line 109 `smallFars = null` orientation-flip typo) with non-destructive atmospheric washes, contrast vignettes, additive ember sparks, and reduced-motion support; upgraded `CustomizerScene` with a dynamic carved-stone/rune/torch centerpiece and live `"Achievements (X/Y)"` button while preserving mod-lock and donate links.
+  - Deleted ~12.4 MB of unused legacy splash/background assets (`splashes/custom.png`, `splashes/customtitle.png`, `interfaces/customizer_bg.png`, `interfaces/achievements_bg.png`).
+  - Added `AchievementSystemTests` covering catalog integrity, zero false positives, chaos/modifier thresholds, all 7 new achievements, 2-pass `COMPLETIONIST`, progress snapshots, notifications, mod hooks, reward tiers, and `CustomRunStatistics` bundling/hooks.
+
 ### Randomization Menu Audit & Overhaul
 
 - **Backend & Engine**:

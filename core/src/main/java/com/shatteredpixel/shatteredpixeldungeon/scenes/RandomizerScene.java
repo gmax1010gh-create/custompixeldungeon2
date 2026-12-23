@@ -279,10 +279,11 @@ public class RandomizerScene extends PixelScene {
 
 		pos += actH + 3f;
 
-		// === SECONDARY PILLS (Board / Rewards / Ranks) ===
+		// === SECONDARY PILLS (Board / Rewards / Achieve / Ranks) ===
 		int pillH = portrait ? 14 : 15;
 		int pillTxt = 6;
-		float pillW = (maxW - actGap * 2f) / 3f;
+		float pillGap = 2f;
+		float pillW = (maxW - pillGap * 3f) / 4f;
 
 		StyledButton btnBoard = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Board", pillTxt) {
 			@Override
@@ -290,19 +291,33 @@ public class RandomizerScene extends PixelScene {
 				WndCustomizationBase.showModal(new WndLeaderboard(null, config.generateConfigHash()));
 			}
 		};
-		btnBoard.icon(scaledIcon(Icons.RANKINGS, 9));
+		btnBoard.icon(scaledIcon(Icons.RANKINGS, portrait ? 8 : 9));
 		btnBoard.setRect(startX, pos, pillW, pillH);
 		add(btnBoard);
 
-		StyledButton btnRewards = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Rewards", pillTxt) {
+		StyledButton btnRewards = new StyledButton(Chrome.Type.GREY_BUTTON_TR, portrait ? "Rewd" : "Rewards", pillTxt) {
 			@Override
 			protected void onClick() {
 				WndCustomizationBase.showModal(new WndRewards());
 			}
 		};
-		btnRewards.icon(scaledIcon(Icons.GOLD, 9));
-		btnRewards.setRect(startX + pillW + actGap, pos, pillW, pillH);
+		btnRewards.icon(scaledIcon(Icons.GOLD, portrait ? 8 : 9));
+		btnRewards.setRect(startX + pillW + pillGap, pos, pillW, pillH);
 		add(btnRewards);
+
+		StyledButton btnAchieve = new StyledButton(Chrome.Type.GREY_BUTTON_TR, portrait ? "Achv" : "Achieve", pillTxt) {
+			@Override
+			protected void onClick() {
+				saveDraft();
+				SPDSettings.randomizerMode(true);
+				AchievementsScene.returnScene = RandomizerScene.class;
+				ShatteredPixelDungeon.switchNoFade(AchievementsScene.class);
+			}
+		};
+		btnAchieve.icon(scaledIcon(Icons.BADGES, portrait ? 8 : 9));
+		btnAchieve.textColor(ACCENT_HERO);
+		btnAchieve.setRect(startX + (pillW + pillGap) * 2f, pos, pillW, pillH);
+		add(btnAchieve);
 
 		StyledButton btnRanks = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Ranks", pillTxt) {
 			@Override
@@ -312,8 +327,8 @@ public class RandomizerScene extends PixelScene {
 				ShatteredPixelDungeon.switchNoFade(RankingsScene.class);
 			}
 		};
-		btnRanks.icon(scaledIcon(Icons.BADGES, 9));
-		btnRanks.setRect(startX + (pillW + actGap) * 2f, pos, maxW - (pillW + actGap) * 2f, pillH);
+		btnRanks.icon(scaledIcon(Icons.STATS, portrait ? 8 : 9));
+		btnRanks.setRect(startX + (pillW + pillGap) * 3f, pos, maxW - (pillW + pillGap) * 3f, pillH);
 		add(btnRanks);
 
 		pos += pillH + 5f;

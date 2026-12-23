@@ -910,6 +910,13 @@ public class GameScene extends PixelScene {
 
 		super.update();
 
+		com.shatteredpixel.shatteredpixeldungeon.customruns.Achievement unlockedAch =
+				com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock.pollPendingNotification();
+		if (unlockedAch != null) {
+			PixelScene.showAchievement(unlockedAch);
+			GLog.p("Achievement Unlocked: %s (+%d pts)", unlockedAch.displayName, unlockedAch.getPoints());
+		}
+
 		if (notifyDelay > 0) notifyDelay -= Game.elapsed;
 
 		if (!Emitter.freezeEmitters

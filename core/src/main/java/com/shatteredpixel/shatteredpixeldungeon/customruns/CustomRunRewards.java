@@ -30,6 +30,7 @@ import com.watabou.utils.FileUtils;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 
 /**
  * Manages persistent rewards and unlockables for custom and randomizer runs.
@@ -52,6 +53,9 @@ public class CustomRunRewards {
 
 	// Unlock tracking
 	private static HashMap<String, Boolean> unlockedItems = new HashMap<>();
+
+	// Achievement IDs already credited to totalPointsEarned (prevents double-awarding)
+	private static HashSet<String> awardedAchievementIds = new HashSet<>();
 
 	private static String getRewardsFile() {
 		try {
@@ -305,23 +309,6 @@ public class CustomRunRewards {
 			UnlockableType.TITLE,
 			2000
 		));
-
-		// === ACHIEVEMENT UNLOCKS ===
-		ALL_UNLOCKABLES.add(new Unlockable(
-			"achievement_first_victory",
-			"First Custom Victory",
-			"Complete your first custom run",
-			UnlockableType.ACHIEVEMENT,
-			0 // Free achievement
-		));
-
-		ALL_UNLOCKABLES.add(new Unlockable(
-			"achievement_perfect_score",
-			"Perfect 100k Score",
-			"Achieve a score of 100,000 or higher",
-			UnlockableType.ACHIEVEMENT,
-			0
-		));
 	}
 
 	// === PUBLIC API ===
@@ -342,9 +329,23 @@ public class CustomRunRewards {
 			bestScore = points;
 		}
 
-		// Check for auto-unlocked achievements
-		checkAchievements(points, won);
+		save();
+	}
 
+	/**
+	 * Idempotently credits achievement points to the player's reward balance.
+	 * Each achievement ID can only award points once.
+	 */
+	public static synchronized void awardAchievementPoints(String achievementId, int points) {
+		if (achievementId == null || achievementId.isEmpty() || points <= 0) {
+			return;
+		}
+		ensureLoaded();
+		if (awardedAchievementIds.contains(achievementId)) {
+			return;
+		}
+		awardedAchievementIds.add(achievementId);
+		totalPointsEarned += points;
 		save();
 	}
 
@@ -481,21 +482,6 @@ public class CustomRunRewards {
 		return deepestFloorReached;
 	}
 
-	/**
-	 * Check and auto-unlock achievements based on performance.
-	 */
-	private static void checkAchievements(int score, boolean won) {
-		// First victory achievement
-		if (won && !unlockedItems.getOrDefault("achievement_first_victory", false)) {
-			unlockedItems.put("achievement_first_victory", true);
-		}
-
-		// Perfect score achievement
-		if (score >= 100000 && !unlockedItems.getOrDefault("achievement_perfect_score", false)) {
-			unlockedItems.put("achievement_perfect_score", true);
-		}
-	}
-
 	// === PERSISTENCE ===
 
 	/**
@@ -526,12 +512,17 @@ public class CustomRunRewards {
 			System.arraycopy(unlockedIds, 0, trimmed, 0, i);
 			bundle.put("unlocked", trimmed);
 
+			// Save awarded achievement IDs
+			bundle.put("awarded_ach_ids", awardedAchievementIds.toArray(new String[0]));
+
 			FileUtils.bundleToFile(file, bundle);
 			loadedFile = file;
 
-		} catch (IOException e) {
-			e.printStackTrace();
-			System.err.println("CRITICAL: Failed to save custom run data!");
+		} catch (Throwable e) {
+			// Safe in unit tests without GDX files initialized
+			if (e instanceof IOException) {
+				System.err.println("CRITICAL: Failed to save custom run data: " + e.getMessage());
+			}
 		}
 	}
 
@@ -559,15 +550,30 @@ public class CustomRunRewards {
 			unlockedItems.clear();
 			if (bundle.contains("unlocked")) {
 				String[] unlockedIds = bundle.getStringArray("unlocked");
-				for (String id : unlockedIds) {
-					unlockedItems.put(id, true);
+				if (unlockedIds != null) {
+					for (String id : unlockedIds) {
+						unlockedItems.put(id, true);
+					}
 				}
 			}
 
-		} catch (IOException e) {
+			awardedAchievementIds.clear();
+			if (bundle.contains("awarded_ach_ids")) {
+				String[] achIds = bundle.getStringArray("awarded_ach_ids");
+				if (achIds != null) {
+					for (String id : achIds) {
+						if (id != null && !id.isEmpty()) {
+							awardedAchievementIds.add(id);
+						}
+					}
+				}
+			}
+
+		} catch (Throwable e) {
 			reset();
-			e.printStackTrace();
-			System.err.println("WARNING: Failed to load custom run data, starting fresh!");
+			if (e instanceof IOException) {
+				System.err.println("WARNING: Failed to load custom run data, starting fresh!");
+			}
 		}
 	}
 
@@ -582,6 +588,7 @@ public class CustomRunRewards {
 		bestScore = 0;
 		deepestFloorReached = 0;
 		unlockedItems.clear();
+		awardedAchievementIds.clear();
 	}
 
 	/**
