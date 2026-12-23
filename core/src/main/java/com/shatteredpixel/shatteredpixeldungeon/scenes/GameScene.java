@@ -1219,6 +1219,29 @@ public class GameScene extends PixelScene {
 	}
 	
 	public static void add( Mob mob, float delay ) {
+		if (com.shatteredpixel.shatteredpixeldungeon.SPDSettings.moddedMode()) {
+			float hpMult = com.shatteredpixel.shatteredpixeldungeon.mods.LuaGameAPI.getAggregateEnemyHealthMultiplier();
+			if (Math.abs(hpMult - 1.0f) > 0.001f && mob.alignment == com.shatteredpixel.shatteredpixeldungeon.actors.Char.Alignment.ENEMY) {
+				mob.HT = Math.max(1, Math.round(mob.HT * hpMult));
+				mob.HP = mob.HT;
+			}
+			try {
+				if (HookManager.getInstance().hasHooksForPoint(HookPoint.MOB_SPAWN)) {
+					HookManager.HookContext context = HookManager.createMobSpawnContext(mob, mob.pos);
+					context = HookManager.getInstance().executeHook(HookPoint.MOB_SPAWN, context);
+					if (context.isCancelled()) {
+						return;
+					}
+					if (context.hasModification("hp")) {
+						int newHp = context.getIntModification("hp", mob.HP);
+						mob.HT = Math.max(1, newHp);
+						mob.HP = mob.HT;
+					}
+				}
+			} catch (Exception e) {
+				e.printStackTrace();
+			}
+		}
 		Dungeon.level.mobs.add( mob );
 		//mobs added on partial turns wait until next full turn to act
 		delay = (float)Math.ceil(Actor.now() + delay) - Actor.now();

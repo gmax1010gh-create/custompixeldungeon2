@@ -28,6 +28,10 @@ public class ModSystemTests {
 
     @Before
     public void setUp() {
+        HookManager.getInstance().clear();
+        HookManager.setBypassModeGateForTests(true);
+        ModAssetManager.setBypassModeGateForTests(true);
+
         // Create temporary test directory
         testModsDir = new File("test-mods-" + System.currentTimeMillis());
         testModsDir.mkdirs();
@@ -38,6 +42,10 @@ public class ModSystemTests {
 
     @After
     public void tearDown() {
+        HookManager.getInstance().clear();
+        HookManager.setBypassModeGateForTests(false);
+        ModAssetManager.setBypassModeGateForTests(false);
+
         // Clean up test directory
         deleteDirectory(testModsDir);
     }
@@ -197,15 +205,24 @@ public class ModSystemTests {
         modB.dependencies.add(new Mod.ModDependency("mod.a", "*"));
 
         ConflictResolver resolver = new ConflictResolver();
+        ConflictResolver.ConflictReport report = resolver.detectConflicts(Arrays.asList(modA, modB));
+
+        boolean foundCycle = false;
+        for (ConflictResolver.Conflict c : report.getConflicts()) {
+            if (c.type == ConflictResolver.Conflict.Type.CIRCULAR_DEPENDENCY) {
+                foundCycle = true;
+                break;
+            }
+        }
+        assertTrue("Circular dependency should be detected", foundCycle);
 
         boolean caughtCycle = false;
         try {
             resolver.calculateLoadOrder(Arrays.asList(modA, modB));
-        } catch (Exception e) {
+        } catch (IllegalStateException e) {
             caughtCycle = true;
         }
-
-        assertTrue("Circular dependency should be detected", caughtCycle);
+        assertTrue("calculateLoadOrder should throw IllegalStateException on cycle", caughtCycle);
     }
 
     // ========================================================================

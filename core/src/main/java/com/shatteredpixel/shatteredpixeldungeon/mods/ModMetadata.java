@@ -4,8 +4,6 @@ import java.util.*;
 
 /**
  * Metadata structure loaded from metadata.json in mod packages.
- * This class represents the JSON structure without requiring external JSON libraries
- * (using manual parsing or bundled JSON utilities).
  *
  * Typical metadata.json structure:
  * {
@@ -14,22 +12,29 @@ import java.util.*;
  *   "author": "Developer Name",
  *   "version": "1.0.0",
  *   "description": "A detailed description...",
- *   "gameVersions": ["3.2.4", "3.2.3"],
+ *   "category": "Gameplay",
+ *   "tags": ["combat", "balance"],
+ *   "minGameVersion": "2.3.0",
+ *   "maxGameVersion": "4.9.9",
+ *   "gameVersions": [],
  *   "incompatibleVersions": [],
  *   "dependencies": [
- *     {"modId": "com.example.core", "versionConstraint": "1.0.*"}
+ *     {"modId": "com.example.core", "versionConstraint": "*"}
  *   ],
  *   "conflicts": ["com.example.incompatible"],
  *   "permissions": ["MODIFY_HERO", "MODIFY_ITEMS"],
  *   "hooks": [
- *     {"hookId": "hero.onLevelUp", "luaFunction": "onHeroLevelUp", "priority": 50}
+ *     {"hookId": "HERO_TAKE_DAMAGE", "luaFunction": "onHeroTakeDamage", "priority": 50}
  *   ],
  *   "assets": [
- *     {"original": "sprites/hero/warrior.png", "replacement": "assets/warrior.png"}
+ *     {"original": "sprites/warrior.png", "replacement": "assets/sprites/warrior.png", "type": "TEXTURE"}
  *   ]
  * }
  */
 public class ModMetadata {
+    public static final String DEFAULT_MIN_GAME_VERSION = "2.3.0";
+    public static final String DEFAULT_MAX_GAME_VERSION = "4.9.9";
+
     // Basic information
     public String id;
     public String name;
@@ -38,8 +43,8 @@ public class ModMetadata {
     public String description;
 
     // Compatibility
-    public List<String> gameVersions;           // Supported game versions
-    public List<String> incompatibleVersions;   // Explicitly unsupported versions
+    public List<String> gameVersions;
+    public List<String> incompatibleVersions;
 
     // Mod relationships
     public List<Mod.ModDependency> dependencies;
@@ -51,31 +56,23 @@ public class ModMetadata {
     public List<Mod.AssetReplacement> assets;
 
     // Additional metadata
-    public String website;              // Optional: mod's website/repo
-    public String updateUrl;            // Optional: where to check for updates
-    public long releaseDate;            // Unix timestamp
-    public String minGameVersion;       // e.g., "3.2.0"
-    public String maxGameVersion;       // e.g., "3.2.4"
+    public String website;
+    public String updateUrl;
+    public long releaseDate;
+    public String minGameVersion;
+    public String maxGameVersion;
 
-    // === PHASE 1.3: Marketplace-Specific Fields ===
-    // File and distribution metadata
-    public String fileSize;             // Human-readable size: "2.5 MB"
-    public long fileSizeBytes;          // Actual file size in bytes
-    public String fileHash;             // SHA-256 hash for integrity verification
-    public String storageUrl;           // Firebase Storage download URL
-
-    // Engagement metrics
-    public int downloadCount;           // Total download count
-    public float rating;                // Average rating (1-5 stars)
-    public int reviewCount;             // Number of reviews
-
-    // Categorization and tags
-    public String category;             // Category: "Combat", "Art", "Gameplay", etc.
-    public List<String> tags;           // Additional tags for discovery
-
-    // Update tracking
-    public long lastUpdateDate;         // When the mod was last updated
-    // ====================================
+    // Community / catalog fields (all mods are 100% free)
+    public String fileSize;
+    public long fileSizeBytes;
+    public String fileHash;
+    public String storageUrl;
+    public int downloadCount;
+    public float rating;
+    public int reviewCount;
+    public String category;
+    public List<String> tags;
+    public long lastUpdateDate;
 
     public ModMetadata() {
         this.id = "";
@@ -93,10 +90,9 @@ public class ModMetadata {
         this.website = "";
         this.updateUrl = "";
         this.releaseDate = System.currentTimeMillis();
-        this.minGameVersion = "3.2.0";
-        this.maxGameVersion = "3.2.4";
+        this.minGameVersion = DEFAULT_MIN_GAME_VERSION;
+        this.maxGameVersion = DEFAULT_MAX_GAME_VERSION;
 
-        // Initialize marketplace fields
         this.fileSize = "0 B";
         this.fileSizeBytes = 0;
         this.fileHash = "";
@@ -110,53 +106,61 @@ public class ModMetadata {
     }
 
     /**
-     * Validate that metadata is complete and valid
+     * Validate that required metadata fields are present and well-formed.
      */
     public void validate() throws Mod.ModValidationException {
-        if (id == null || id.isEmpty()) {
+        if (id == null || id.trim().isEmpty()) {
             throw new Mod.ModValidationException("Mod metadata missing required field: id");
         }
-        if (name == null || name.isEmpty()) {
+        if (name == null || name.trim().isEmpty()) {
             throw new Mod.ModValidationException("Mod metadata missing required field: name");
         }
-        if (version == null || version.isEmpty()) {
+        if (version == null || version.trim().isEmpty()) {
             throw new Mod.ModValidationException("Mod metadata missing required field: version");
         }
-
-        // Validate version format (basic semantic versioning)
-        if (!version.matches("\\d+\\.\\d+(\\.\\d+)?")) {
+        if (!version.matches("\\d+\\.\\d+(\\.\\d+)?([\\-+][a-zA-Z0-9._]+)?")) {
             throw new Mod.ModValidationException("Invalid version format: " + version);
         }
-
-        // Validate id format (reverse domain notation recommended)
         if (!id.matches("[a-zA-Z0-9._-]+")) {
             throw new Mod.ModValidationException("Invalid mod id format: " + id);
         }
     }
 
     /**
-     * Check if this mod is compatible with a given game version
+     * Check if this mod is compatible with a given game version (e.g. "2.3.0", "2.3.0-INDEV", "4.0.4").
      */
     public boolean isCompatibleWith(String gameVersion) {
-        // Explicitly incompatible
-        if (incompatibleVersions != null && incompatibleVersions.contains(gameVersion)) {
+        if (gameVersion == null || gameVersion.trim().isEmpty()) {
+            return true;
+        }
+        String normalized = normalizeVersion(gameVersion);
+
+        if (incompatibleVersions != null) {
+            for (String bad : incompatibleVersions) {
+                if (bad != null && (bad.equals(gameVersion) || normalizeVersion(bad).equals(normalized))) {
+                    return false;
+                }
+            }
+        }
+
+        if (gameVersions != null && !gameVersions.isEmpty()) {
+            for (String allowed : gameVersions) {
+                if (allowed != null && (allowed.equals("*") || allowed.equals(gameVersion)
+                        || normalizeVersion(allowed).equals(normalized))) {
+                    return true;
+                }
+            }
             return false;
         }
 
-        // Check supported versions if specified
-        if (gameVersions != null && !gameVersions.isEmpty()) {
-            return gameVersions.contains(gameVersion);
-        }
-
-        // Check version range
-        if (minGameVersion != null && !gameVersion.isEmpty()) {
-            if (compareVersions(gameVersion, minGameVersion) < 0) {
+        if (minGameVersion != null && !minGameVersion.trim().isEmpty()) {
+            if (compareVersions(normalized, normalizeVersion(minGameVersion)) < 0) {
                 return false;
             }
         }
 
-        if (maxGameVersion != null && !maxGameVersion.isEmpty()) {
-            if (compareVersions(gameVersion, maxGameVersion) > 0) {
+        if (maxGameVersion != null && !maxGameVersion.trim().isEmpty()) {
+            if (compareVersions(normalized, normalizeVersion(maxGameVersion)) > 0) {
                 return false;
             }
         }
@@ -164,64 +168,77 @@ public class ModMetadata {
         return true;
     }
 
-    /**
-     * Compare two semantic version strings
-     * Returns: -1 if v1 < v2, 0 if equal, 1 if v1 > v2
-     */
-    private static int compareVersions(String v1, String v2) {
-        String[] parts1 = v1.split("\\.");
-        String[] parts2 = v2.split("\\.");
+    public static String normalizeVersion(String v) {
+        if (v == null) return "0.0.0";
+        String s = v.trim();
+        if (s.startsWith("v") || s.startsWith("V")) {
+            s = s.substring(1);
+        }
+        int dash = s.indexOf('-');
+        if (dash >= 0) s = s.substring(0, dash);
+        int space = s.indexOf(' ');
+        if (space >= 0) s = s.substring(0, space);
+        return s.trim();
+    }
 
-        for (int i = 0; i < Math.max(parts1.length, parts2.length); i++) {
-            int num1 = (i < parts1.length) ? Integer.parseInt(parts1[i]) : 0;
-            int num2 = (i < parts2.length) ? Integer.parseInt(parts2[i]) : 0;
+    public static int compareVersions(String v1, String v2) {
+        String[] parts1 = normalizeVersion(v1).split("\\.");
+        String[] parts2 = normalizeVersion(v2).split("\\.");
 
+        int max = Math.max(parts1.length, parts2.length);
+        for (int i = 0; i < max; i++) {
+            int num1 = (i < parts1.length) ? parseSegment(parts1[i]) : 0;
+            int num2 = (i < parts2.length) ? parseSegment(parts2[i]) : 0;
             if (num1 < num2) return -1;
             if (num1 > num2) return 1;
         }
-
         return 0;
     }
 
-    // === PHASE 1.3: Helper Methods for Marketplace ===
+    private static int parseSegment(String s) {
+        if (s == null || s.isEmpty()) return 0;
+        try {
+            return Integer.parseInt(s.replaceAll("[^0-9]", ""));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
 
-    /**
-     * Format file size in bytes to human-readable format
-     */
+    public boolean hasTag(String tag) {
+        if (tag == null || tags == null) return false;
+        for (String t : tags) {
+            if (t != null && t.equalsIgnoreCase(tag.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static String formatFileSize(long bytes) {
         if (bytes <= 0) return "0 B";
         final String[] units = new String[]{"B", "KB", "MB", "GB", "TB"};
-        int digitGroups = (int) (Math.log10(bytes) / Math.log10(1024));
-        return String.format("%.1f %s", bytes / Math.pow(1024, digitGroups), units[digitGroups]);
+        int digitGroups = Math.min((int) (Math.log10(bytes) / Math.log10(1024)), units.length - 1);
+        return String.format(Locale.US, "%.1f %s", bytes / Math.pow(1024, digitGroups), units[digitGroups]);
     }
 
-    /**
-     * Update file size fields based on byte count
-     */
     public void setFileSizeFromBytes(long bytes) {
         this.fileSizeBytes = bytes;
         this.fileSize = formatFileSize(bytes);
     }
 
-    /**
-     * Format rating with star display
-     */
     public String getFormattedRating() {
         if (rating <= 0) return "No ratings";
-        return String.format("%.1f★ (%d)", rating, reviewCount);
+        return String.format(Locale.US, "%.1f★ (%d)", rating, reviewCount);
     }
 
-    /**
-     * Check if mod has recent updates
-     */
     public boolean hasRecentUpdate(long thresholdMs) {
         return System.currentTimeMillis() - lastUpdateDate < thresholdMs;
     }
 
     @Override
     public String toString() {
-        return String.format("ModMetadata{id='%s', name='%s', version='%s', " +
-                        "downloads=%d, rating=%.1f, category='%s'}",
-                id, name, version, downloadCount, rating, category);
+        return String.format(Locale.US,
+                "ModMetadata{id='%s', name='%s', version='%s', category='%s'}",
+                id, name, version, category);
     }
 }

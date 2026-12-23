@@ -156,6 +156,12 @@ public class TextureCache {
 			} else if (src instanceof String) {
 
 				String path = (String) src;
+				if (Game.assetFileResolver != null) {
+					com.badlogic.gdx.files.FileHandle resolved = Game.assetFileResolver.resolve(path);
+					if (resolved != null && resolved.exists()) {
+						return new Pixmap(resolved);
+					}
+				}
 				if (Game.assetRemapper != null) {
 					path = Game.assetRemapper.remap(path);
 				}

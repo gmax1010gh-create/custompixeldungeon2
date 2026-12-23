@@ -260,8 +260,19 @@ public class Customizations {
 	// TYPE-SAFE SNAPSHOT-AWARE & CUSTOM-MODE-ISOLATED GETTERS
 	// =========================================================================
 
+	public static boolean hasActiveEnabledMods() {
+		try {
+			return com.shatteredpixel.shatteredpixeldungeon.mods.ModRegistry.getInstance().hasEnabledMods();
+		} catch (Throwable ignored) {
+			return false;
+		}
+	}
+
 	public static boolean isActiveCustomGameplay() {
-		return activeSnapshot != null || SPDSettings.customMode();
+		if (SPDSettings.moddedMode()) return false;
+		if (!SPDSettings.customMode() && activeSnapshot == null) return false;
+		if (hasActiveEnabledMods()) return false;
+		return true;
 	}
 
 	public static float getFloat(String key) {
@@ -305,8 +316,8 @@ public class Customizations {
 	// =========================================================================
 
 	public static float heroAttackStrength() {
+		if (!isActiveCustomGameplay()) return 1.0f;
 		if (activeSnapshot != null) return activeSnapshot.attack;
-		if (!SPDSettings.customMode()) return 1.0f;
 		return SPDSettings.getFloat(SPDSettings.KEY_HERO_ATTACK_STRENGTH, 1.0f);
 	}
 
@@ -315,8 +326,8 @@ public class Customizations {
 	}
 
 	public static float heroHealthMultiplier() {
+		if (!isActiveCustomGameplay()) return 1.0f;
 		if (activeSnapshot != null) return activeSnapshot.health;
-		if (!SPDSettings.customMode()) return 1.0f;
 		return SPDSettings.getFloat(SPDSettings.KEY_HERO_HEALTH_MULTIPLIER, 1.0f);
 	}
 
@@ -325,8 +336,8 @@ public class Customizations {
 	}
 
 	public static float heroSpeedMultiplier() {
+		if (!isActiveCustomGameplay()) return 1.0f;
 		if (activeSnapshot != null) return activeSnapshot.speed;
-		if (!SPDSettings.customMode()) return 1.0f;
 		return SPDSettings.getFloat(SPDSettings.KEY_HERO_SPEED_MULTIPLIER, 1.0f);
 	}
 
@@ -335,8 +346,8 @@ public class Customizations {
 	}
 
 	public static boolean heroInvulnerable() {
+		if (!isActiveCustomGameplay()) return false;
 		if (activeSnapshot != null) return activeSnapshot.invulnerable;
-		if (!SPDSettings.customMode()) return false;
 		return SPDSettings.getBoolean(SPDSettings.KEY_HERO_INVULNERABLE, false);
 	}
 
@@ -345,8 +356,8 @@ public class Customizations {
 	}
 
 	public static boolean heroInfiniteHunger() {
+		if (!isActiveCustomGameplay()) return false;
 		if (activeSnapshot != null) return activeSnapshot.infiniteHunger;
-		if (!SPDSettings.customMode()) return false;
 		return SPDSettings.getBoolean(SPDSettings.KEY_HERO_INFINITE_HUNGER, false);
 	}
 
@@ -355,7 +366,8 @@ public class Customizations {
 	}
 
 	public static String theme() {
-		if (activeSnapshot != null) {
+		if (SPDSettings.moddedMode()) return "default";
+		if (activeSnapshot != null && !hasActiveEnabledMods()) {
 			if (activeSnapshot.theme != null) return activeSnapshot.theme;
 			String t = activeSnapshot.strings.get(KEY_THEME);
 			if (t != null) return t;
@@ -368,26 +380,27 @@ public class Customizations {
 	// =========================================================================
 
 	public static boolean hasActive() {
-		return activeSnapshot != null;
+		return activeSnapshot != null && !SPDSettings.moddedMode();
 	}
 
 	public static Boolean overrideBool(String key) {
-		if (activeSnapshot == null || CustomizationKeys.isGlobalPreference(key)) return null;
+		if (activeSnapshot == null || SPDSettings.moddedMode() || CustomizationKeys.isGlobalPreference(key)) return null;
+		if (KEY_CUSTOM_MODE.equals(key) || SPDSettings.KEY_MODDED_MODE.equals(key) || SPDSettings.KEY_RANDOMIZER_MODE.equals(key)) return null;
 		return activeSnapshot.bools.get(key);
 	}
 
 	public static Integer overrideInt(String key) {
-		if (activeSnapshot == null || CustomizationKeys.isGlobalPreference(key)) return null;
+		if (activeSnapshot == null || SPDSettings.moddedMode() || CustomizationKeys.isGlobalPreference(key)) return null;
 		return activeSnapshot.ints.get(key);
 	}
 
 	public static Float overrideFloat(String key) {
-		if (activeSnapshot == null || CustomizationKeys.isGlobalPreference(key)) return null;
+		if (activeSnapshot == null || SPDSettings.moddedMode() || CustomizationKeys.isGlobalPreference(key)) return null;
 		return activeSnapshot.floats.get(key);
 	}
 
 	public static String overrideString(String key) {
-		if (activeSnapshot == null || CustomizationKeys.isGlobalPreference(key)) return null;
+		if (activeSnapshot == null || SPDSettings.moddedMode() || CustomizationKeys.isGlobalPreference(key)) return null;
 		if (SPDSettings.KEY_THEME.equals(key)) {
 			if (activeSnapshot.theme != null) return activeSnapshot.theme;
 			return activeSnapshot.strings.get(SPDSettings.KEY_THEME);

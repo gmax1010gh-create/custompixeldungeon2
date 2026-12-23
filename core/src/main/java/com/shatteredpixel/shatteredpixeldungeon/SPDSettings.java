@@ -129,8 +129,8 @@ public class SPDSettings extends GameSettings {
 		if (ov != null)
 			return ov;
 
-		// ISOLATION GUARD: Prevent custom settings from leaking into normal mode
-		if (isCustomizationKey(key) && !customMode()) {
+		// ISOLATION GUARD: Prevent custom settings from leaking into normal or modded mode
+		if (isCustomizationKey(key) && (!customMode() || moddedMode())) {
 			return def;
 		}
 
@@ -142,8 +142,8 @@ public class SPDSettings extends GameSettings {
 		if (ov != null)
 			return ov;
 
-		// ISOLATION GUARD: Prevent custom settings from leaking into normal mode
-		if (isCustomizationKey(key) && !customMode()) {
+		// ISOLATION GUARD: Prevent custom settings from leaking into normal or modded mode
+		if (isCustomizationKey(key) && (!customMode() || moddedMode())) {
 			return def;
 		}
 
@@ -155,11 +155,13 @@ public class SPDSettings extends GameSettings {
 		if (ov != null)
 			return ov;
 
-		// ISOLATION GUARD: Prevent custom settings from leaking into normal mode
-		// Skip guard for KEY_CUSTOM_MODE itself to prevent infinite recursion
-		// (customMode() calls getBoolean(KEY_CUSTOM_MODE) which would call customMode()
-		// again)
-		if (isCustomizationKey(key) && !KEY_CUSTOM_MODE.equals(key) && !customMode()) {
+		// ISOLATION GUARD: Prevent custom settings from leaking into normal or modded mode
+		// Skip guard for mode flags themselves to prevent infinite recursion
+		if (isCustomizationKey(key)
+				&& !KEY_CUSTOM_MODE.equals(key)
+				&& !KEY_MODDED_MODE.equals(key)
+				&& !KEY_RANDOMIZER_MODE.equals(key)
+				&& (!customMode() || moddedMode())) {
 			return def;
 		}
 
@@ -297,8 +299,8 @@ public class SPDSettings extends GameSettings {
 	}
 
 	public static int customTextColor() {
-		// Outside of custom mode, always return default to prevent leakage
-		if (!customMode())
+		// Outside of custom mode (or while modded mode is active), always return default to prevent leakage
+		if (!customMode() || moddedMode())
 			return 0xFFFFFFFF;
 		return getInt(KEY_CUSTOM_TEXT_COLOR, 0xFFFFFFFF);
 	}
@@ -659,8 +661,11 @@ public class SPDSettings extends GameSettings {
 	public static void customMode(boolean value) {
 		boolean prev = getBoolean(KEY_CUSTOM_MODE, false);
 		put(KEY_CUSTOM_MODE, value);
-		// If turning off custom mode, bump color version to force UI to refresh to
-		// defaults
+		if (value) {
+			put(KEY_MODDED_MODE, false);
+			put(KEY_RANDOMIZER_MODE, false);
+		}
+		// If toggling custom mode, bump color version to force UI to refresh
 		if (prev != value) {
 			CUSTOM_TEXT_COLOR_VERSION++;
 			try {
@@ -677,11 +682,59 @@ public class SPDSettings extends GameSettings {
 	public static final String KEY_RANDOMIZER_MODE = "randomizer_mode";
 
 	public static void randomizerMode(boolean value) {
+		boolean prevCustom = getBoolean(KEY_CUSTOM_MODE, false);
 		put(KEY_RANDOMIZER_MODE, value);
+		if (value) {
+			put(KEY_MODDED_MODE, false);
+			put(KEY_CUSTOM_MODE, false);
+			if (prevCustom) {
+				CUSTOM_TEXT_COLOR_VERSION++;
+				try {
+					com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.refresh();
+				} catch (Throwable ignored) {
+				}
+			}
+		}
 	}
 
 	public static boolean randomizerMode() {
 		return getBoolean(KEY_RANDOMIZER_MODE, false);
+	}
+
+	public static final String KEY_MODDED_MODE = "modded_mode";
+
+	public static void moddedMode(boolean value) {
+		boolean prevCustom = getBoolean(KEY_CUSTOM_MODE, false);
+		put(KEY_MODDED_MODE, value);
+		if (value) {
+			put(KEY_CUSTOM_MODE, false);
+			put(KEY_RANDOMIZER_MODE, false);
+			if (prevCustom) {
+				CUSTOM_TEXT_COLOR_VERSION++;
+				try {
+					com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.refresh();
+				} catch (Throwable ignored) {
+				}
+			}
+		}
+	}
+
+	public static boolean moddedMode() {
+		return getBoolean(KEY_MODDED_MODE, false);
+	}
+
+	public static void clearAllModes() {
+		boolean prevCustom = getBoolean(KEY_CUSTOM_MODE, false);
+		put(KEY_CUSTOM_MODE, false);
+		put(KEY_RANDOMIZER_MODE, false);
+		put(KEY_MODDED_MODE, false);
+		if (prevCustom) {
+			CUSTOM_TEXT_COLOR_VERSION++;
+			try {
+				com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.refresh();
+			} catch (Throwable ignored) {
+			}
+		}
 	}
 
 	public static void windowResolution(Point p) {

@@ -1,41 +1,41 @@
 package com.shatteredpixel.shatteredpixeldungeon.mods;
 
-import java.io.*;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.RandomAccessFile;
 import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
 import java.net.URL;
-import java.net.URLConnection;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.*;
-import java.util.concurrent.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 /**
- * Manages downloads for the mod marketplace with resumable support and integrity verification.
- * Features:
- * - Resumable downloads (partial file support)
- * - SHA-256 hash verification
- * - Concurrent download management
- * - Automatic retry with exponential backoff
- * - Download progress tracking
- *
- * PHASE 1.5: Download infrastructure and file validation
+ * Manages free community mod downloads using platform-safe storage
+ * ({@link ModStorageManager}) with HTTP redirect support, optional resume,
+ * full-file SHA-256 verification, and 1-click package validation + install.
  */
 public class ModDownloadManager {
 
-    // Download configuration
     private static final int BUFFER_SIZE = 8192;
     private static final int MAX_RETRIES = 3;
-    private static final int CONNECT_TIMEOUT_MS = 30000;
+    private static final int MAX_REDIRECTS = 5;
+    private static final int CONNECT_TIMEOUT_MS = 20000;
     private static final int READ_TIMEOUT_MS = 60000;
+    private static final String USER_AGENT = "CustomPD2-ModClient/2.0";
 
-    // Singleton instance
     private static ModDownloadManager instance;
 
-    // Thread pool for concurrent downloads
-    private final ExecutorService executor = Executors.newFixedThreadPool(4);
-
-    // Active downloads tracking
+    private final ExecutorService executor = Executors.newFixedThreadPool(3);
     private final Map<String, ActiveDownload> activeDownloads = new ConcurrentHashMap<>();
 
     // === CALLBACK INTERFACES ===
@@ -50,8 +50,14 @@ public class ModDownloadManager {
     }
 
     /**
-     * Download error information
+     * Combined callback for download-validate-install operations.
      */
+    public interface DownloadCallback {
+        void onProgress(long bytesDownloaded, long totalBytes, float percentComplete);
+        void onSuccess(Mod installedMod, String actualSha256);
+        void onError(String message);
+    }
+
     public static class DownloadError {
         public enum Type {
             NETWORK_ERROR,
@@ -60,6 +66,7 @@ public class ModDownloadManager {
             STORAGE_ERROR,
             HASH_MISMATCH,
             TIMEOUT,
+            VALIDATION_ERROR,
             UNKNOWN
         }
 
@@ -83,28 +90,23 @@ public class ModDownloadManager {
         }
     }
 
-    /**
-     * Active download tracking
-     */
     private static class ActiveDownload {
-        String downloadId;
-        String modId;
-        String downloadUrl;
-        String expectedHash;
-        DownloadProgressListener progressListener;
-        DownloadCompleteListener completeListener;
+        final String downloadId;
+        final String modId;
+        final String downloadUrl;
+        final String expectedHash;
+        final DownloadProgressListener progressListener;
+        final DownloadCompleteListener completeListener;
         volatile boolean cancelled = false;
-        long startTime;
 
         ActiveDownload(String downloadId, String modId, String downloadUrl, String expectedHash,
-                      DownloadProgressListener progressListener, DownloadCompleteListener completeListener) {
+                       DownloadProgressListener progressListener, DownloadCompleteListener completeListener) {
             this.downloadId = downloadId;
             this.modId = modId;
             this.downloadUrl = downloadUrl;
             this.expectedHash = expectedHash;
             this.progressListener = progressListener;
             this.completeListener = completeListener;
-            this.startTime = System.currentTimeMillis();
         }
     }
 
@@ -123,21 +125,22 @@ public class ModDownloadManager {
     // === PUBLIC API ===
 
     /**
-     * Start downloading a mod
+     * Start downloading a mod archive into {@link ModStorageManager#getDownloadsDir()}.
      *
-     * @param modId         Unique mod identifier
-     * @param downloadUrl   URL to download from
-     * @param expectedHash  Expected SHA-256 hash (for validation)
-     * @param progress      Optional progress listener
-     * @param complete      Completion listener (required)
-     * @return Download ID for cancellation/tracking
+     * @param modId        Safe identifier used for temp/destination filenames
+     * @param downloadUrl  Direct HTTP(S) URL (redirects supported)
+     * @param expectedHash Optional expected SHA-256 hex hash (null/empty skips comparison)
+     * @param progress     Optional progress listener
+     * @param complete     Required completion listener
+     * @return download ID for cancellation
      */
     public String downloadMod(String modId, String downloadUrl, String expectedHash,
-                             DownloadProgressListener progress, DownloadCompleteListener complete) {
-
+                              DownloadProgressListener progress, DownloadCompleteListener complete) {
+        String safeId = sanitizeId(modId);
         String downloadId = UUID.randomUUID().toString();
 
-        ActiveDownload download = new ActiveDownload(downloadId, modId, downloadUrl, expectedHash, progress, complete);
+        ActiveDownload download = new ActiveDownload(
+                downloadId, safeId, downloadUrl, expectedHash, progress, complete);
         activeDownloads.put(downloadId, download);
 
         executor.submit(() -> {
@@ -152,52 +155,102 @@ public class ModDownloadManager {
     }
 
     /**
-     * Cancel an ongoing download
+     * Downloads a mod `.zip` / `.c2mod` from any direct URL, verifies optional SHA-256,
+     * validates the package with {@link ModPackageValidator}, and installs it via
+     * {@link ModRegistry#installModFromFile(File)}.
      */
+    public String downloadAndInstallFromUrl(String downloadUrl, String expectedSha256,
+                                            DownloadCallback callback) {
+        String tempId = "url_" + Math.abs(downloadUrl != null ? downloadUrl.hashCode() : 0)
+                + "_" + System.currentTimeMillis();
+        return downloadAndInstallFromUrl(tempId, downloadUrl, expectedSha256, callback);
+    }
+
+    /**
+     * Downloads a mod archive using a specific mod ID hint, verifies optional SHA-256,
+     * validates the package, and installs it into {@link ModRegistry}.
+     */
+    public String downloadAndInstallFromUrl(String modId, String downloadUrl, String expectedSha256,
+                                            DownloadCallback callback) {
+        if (downloadUrl == null || downloadUrl.trim().isEmpty()) {
+            if (callback != null) callback.onError("Please enter a valid download URL.");
+            return null;
+        }
+        String trimmedUrl = downloadUrl.trim();
+        if (!trimmedUrl.startsWith("https://") && !trimmedUrl.startsWith("http://")) {
+            if (callback != null) callback.onError("URL must start with https:// or http://");
+            return null;
+        }
+
+        return downloadMod(
+                modId,
+                trimmedUrl,
+                expectedSha256,
+                (bytes, total, pct) -> {
+                    if (callback != null) callback.onProgress(bytes, total, pct);
+                },
+                new DownloadCompleteListener() {
+                    @Override
+                    public void onSuccess(File downloadedFile) {
+                        try {
+                            String actualHash = calculateFileHash(downloadedFile);
+                            ModPackageValidator validator = new ModPackageValidator();
+                            validator.validateAndLoadMetadata(downloadedFile.getAbsolutePath());
+
+                            Mod installed = ModRegistry.getInstance().installModFromFile(downloadedFile);
+                            if (callback != null) {
+                                callback.onSuccess(installed, actualHash);
+                            }
+                        } catch (Exception e) {
+                            // Clean up invalid downloaded package
+                            try {
+                                if (downloadedFile != null && downloadedFile.exists()) {
+                                    downloadedFile.delete();
+                                }
+                            } catch (Exception ignored) {
+                            }
+                            if (callback != null) {
+                                String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+                                callback.onError("Mod validation/install failed: " + msg);
+                            }
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(DownloadError error) {
+                        if (callback != null) {
+                            callback.onError(error.message);
+                        }
+                    }
+                }
+        );
+    }
+
     public void cancelDownload(String downloadId) {
+        if (downloadId == null) return;
         ActiveDownload download = activeDownloads.get(downloadId);
         if (download != null) {
             download.cancelled = true;
         }
     }
 
-    /**
-     * Get download progress (0-100)
-     */
-    public float getDownloadProgress(String downloadId) {
-        ActiveDownload download = activeDownloads.get(downloadId);
-        if (download != null) {
-            File partialFile = ModStorageManager.getInstance().getPartialDownloadFile(download.modId);
-            if (partialFile.exists()) {
-                // Would need total size to calculate percentage
-                // For now, return -1 to indicate unknown
-                return -1;
-            }
-        }
-        return 0;
-    }
-
-    /**
-     * Check if download is active
-     */
     public boolean isDownloading(String modId) {
-        return activeDownloads.values().stream().anyMatch(d -> d.modId.equals(modId));
+        if (modId == null) return false;
+        String safe = sanitizeId(modId);
+        for (ActiveDownload d : activeDownloads.values()) {
+            if (safe.equals(d.modId)) return true;
+        }
+        return false;
     }
 
-    /**
-     * Get active download count
-     */
     public int getActiveDownloadCount() {
         return activeDownloads.size();
     }
 
     // === INTERNAL DOWNLOAD LOGIC ===
 
-    /**
-     * Perform the actual download with retry logic
-     */
     private void performDownload(ActiveDownload download) {
-        ModStorageManager storageManager = ModStorageManager.getInstance();
+        ModStorageManager storage = ModStorageManager.getInstance();
         int retryCount = 0;
 
         while (retryCount < MAX_RETRIES && !download.cancelled) {
@@ -206,120 +259,121 @@ public class ModDownloadManager {
             RandomAccessFile outputFile = null;
 
             try {
-                // Create URL connection
-                URL url = new URL(download.downloadUrl);
-                connection = (HttpURLConnection) url.openConnection();
-                connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
-                connection.setReadTimeout(READ_TIMEOUT_MS);
-                connection.setRequestProperty("User-Agent", "ShatteredPD-ModClient/2.0");
+                File partialFile = getPartialFile(storage, download.modId);
+                ensureParentDir(partialFile);
 
-                // Check for resumable download support
-                long resumeFromByte = storageManager.getPartialDownloadSize(download.modId);
-                if (resumeFromByte > 0) {
-                    connection.setRequestProperty("Range", "bytes=" + resumeFromByte + "-");
-                }
+                long resumeFromByte = partialFile.exists() ? partialFile.length() : 0L;
+                connection = openConnectionFollowingRedirects(download.downloadUrl, resumeFromByte);
 
                 int responseCode = connection.getResponseCode();
 
-                // Handle HTTP response codes
-                if (responseCode == HttpURLConnection.HTTP_OK ||
-                    responseCode == HttpURLConnection.HTTP_PARTIAL) {
+                if (responseCode == HttpURLConnection.HTTP_OK
+                        || responseCode == HttpURLConnection.HTTP_PARTIAL) {
 
-                    long totalBytes = connection.getContentLengthLong();
-                    if (totalBytes <= 0 && connection.getHeaderField("Content-Length") != null) {
-                        totalBytes = Long.parseLong(connection.getHeaderField("Content-Length"));
+                    // If server ignored Range and sent 200 OK, overwrite from byte 0
+                    boolean appending = (responseCode == HttpURLConnection.HTTP_PARTIAL && resumeFromByte > 0);
+                    if (!appending) {
+                        resumeFromByte = 0L;
                     }
+
+                    long contentLength = connection.getContentLengthLong();
+                    if (contentLength <= 0) {
+                        String header = connection.getHeaderField("Content-Length");
+                        if (header != null) {
+                            try {
+                                contentLength = Long.parseLong(header.trim());
+                            } catch (NumberFormatException ignored) {
+                            }
+                        }
+                    }
+                    long totalBytes = (contentLength > 0) ? (resumeFromByte + contentLength) : -1L;
 
                     inputStream = connection.getInputStream();
-
-                    // Open/create output file for writing
-                    File partialFile = storageManager.getPartialDownloadFile(download.modId);
                     outputFile = new RandomAccessFile(partialFile, "rw");
-
-                    // If resuming, seek to end
-                    if (resumeFromByte > 0) {
+                    if (appending) {
                         outputFile.seek(resumeFromByte);
+                    } else {
+                        outputFile.setLength(0L);
                     }
 
-                    // Download loop
                     byte[] buffer = new byte[BUFFER_SIZE];
                     int bytesRead;
                     long totalDownloaded = resumeFromByte;
-                    MessageDigest digest = MessageDigest.getInstance("SHA-256");
 
                     while ((bytesRead = inputStream.read(buffer)) != -1 && !download.cancelled) {
                         outputFile.write(buffer, 0, bytesRead);
                         totalDownloaded += bytesRead;
 
-                        // Update hash
-                        if (download.expectedHash != null) {
-                            digest.update(buffer, 0, bytesRead);
-                        }
-
-                        // Report progress
                         if (download.progressListener != null && totalBytes > 0) {
-                            float percent = (totalDownloaded * 100.0f) / totalBytes;
-                            download.progressListener.onProgress(totalDownloaded, totalBytes, percent);
+                            float pct = Math.min(100f, (totalDownloaded * 100.0f) / totalBytes);
+                            download.progressListener.onProgress(totalDownloaded, totalBytes, pct);
                         }
                     }
 
                     outputFile.close();
+                    outputFile = null;
                     inputStream.close();
+                    inputStream = null;
 
                     if (download.cancelled) {
-                        storageManager.cancelPartialDownload(download.modId);
+                        deleteQuietly(partialFile);
                         download.completeListener.onFailure(new DownloadError(
-                                DownloadError.Type.UNKNOWN, "Download cancelled by user"));
+                                DownloadError.Type.UNKNOWN, "Download cancelled."));
                         return;
                     }
 
-                    // Verify hash if provided
-                    if (download.expectedHash != null && !download.expectedHash.isEmpty()) {
-                        String actualHash = bytesToHex(digest.digest());
-                        if (!actualHash.equalsIgnoreCase(download.expectedHash)) {
-                            storageManager.cancelPartialDownload(download.modId);
+                    // Always verify SHA-256 over the COMPLETE file on disk (fixes resume hash bug!)
+                    if (download.expectedHash != null && !download.expectedHash.trim().isEmpty()) {
+                        String expected = download.expectedHash.trim();
+                        String actualHash = calculateFileHash(partialFile);
+                        if (!actualHash.equalsIgnoreCase(expected)) {
+                            deleteQuietly(partialFile);
                             download.completeListener.onFailure(new DownloadError(
                                     DownloadError.Type.HASH_MISMATCH,
-                                    "File hash mismatch. Expected: " + download.expectedHash +
-                                    ", got: " + actualHash));
+                                    "SHA-256 mismatch! Expected: " + expected + ", got: " + actualHash));
                             return;
                         }
                     }
 
-                    // Complete download
-                    File finalFile = storageManager.completePartialDownload(download.modId);
+                    File finalFile = getFinalDownloadFile(storage, download.modId, download.downloadUrl);
+                    ensureParentDir(finalFile);
+                    if (finalFile.exists()) {
+                        finalFile.delete();
+                    }
+                    if (!partialFile.renameTo(finalFile)) {
+                        ModStorageManager.copyFile(partialFile, finalFile);
+                        deleteQuietly(partialFile);
+                    }
 
-                    // Move to downloaded directory
-                    File downloadedFile = storageManager.moveModToDownloaded(finalFile, download.modId);
-
-                    download.completeListener.onSuccess(downloadedFile);
+                    download.completeListener.onSuccess(finalFile);
                     return;
+
+                } else if (responseCode == 416 /* Range Not Satisfiable */) {
+                    // Partial file is stale/corrupt; wipe and retry cleanly
+                    deleteQuietly(partialFile);
+                    retryCount++;
 
                 } else if (responseCode == HttpURLConnection.HTTP_NOT_FOUND) {
                     download.completeListener.onFailure(new DownloadError(
                             DownloadError.Type.FILE_NOT_FOUND,
-                            "File not found on server (404)"));
+                            "File not found (HTTP 404). Check the download URL."));
                     return;
 
                 } else if (responseCode >= 400 && responseCode < 500) {
-                    // Client error - don't retry
                     download.completeListener.onFailure(new DownloadError(
                             DownloadError.Type.NETWORK_ERROR,
-                            "HTTP " + responseCode + ": " + connection.getResponseMessage()));
+                            "HTTP " + responseCode + ": " + safeMessage(connection)));
                     return;
 
                 } else {
-                    // Server error or other - retry
                     retryCount++;
                     if (retryCount >= MAX_RETRIES) {
                         download.completeListener.onFailure(new DownloadError(
                                 DownloadError.Type.NETWORK_ERROR,
-                                "HTTP " + responseCode + " after " + MAX_RETRIES + " retries"));
+                                "HTTP " + responseCode + " after " + MAX_RETRIES + " retries."));
                         return;
                     }
-
-                    // Exponential backoff
-                    Thread.sleep(1000 * (long) Math.pow(2, retryCount - 1));
+                    sleepBackoff(retryCount);
                 }
 
             } catch (MalformedURLException e) {
@@ -333,16 +387,12 @@ public class ModDownloadManager {
                 if (retryCount >= MAX_RETRIES) {
                     download.completeListener.onFailure(new DownloadError(
                             DownloadError.Type.TIMEOUT,
-                            "Connection timeout after " + MAX_RETRIES + " retries", e));
+                            "Connection timed out after " + MAX_RETRIES + " retries.", e));
                     return;
                 }
-
-                try {
-                    Thread.sleep(1000 * (long) Math.pow(2, retryCount - 1));
-                } catch (InterruptedException ie) {
-                    Thread.currentThread().interrupt();
+                if (!sleepBackoff(retryCount)) {
                     download.completeListener.onFailure(new DownloadError(
-                            DownloadError.Type.UNKNOWN, "Download interrupted", ie));
+                            DownloadError.Type.UNKNOWN, "Download interrupted.", e));
                     return;
                 }
 
@@ -354,13 +404,9 @@ public class ModDownloadManager {
                             "Network error: " + e.getMessage(), e));
                     return;
                 }
-
-                try {
-                    Thread.sleep(1000 * (long) Math.pow(2, retryCount - 1));
-                } catch (InterruptedException ie) {
-                    Thread.currentThread().interrupt();
+                if (!sleepBackoff(retryCount)) {
                     download.completeListener.onFailure(new DownloadError(
-                            DownloadError.Type.UNKNOWN, "Download interrupted", ie));
+                            DownloadError.Type.UNKNOWN, "Download interrupted.", e));
                     return;
                 }
 
@@ -371,25 +417,113 @@ public class ModDownloadManager {
                 return;
 
             } finally {
-                // Cleanup resources
                 try {
                     if (outputFile != null) outputFile.close();
                     if (inputStream != null) inputStream.close();
                     if (connection != null) connection.disconnect();
-                } catch (IOException e) {
-                    // Ignore cleanup errors
+                } catch (IOException ignored) {
                 }
             }
         }
     }
 
-    // === UTILITY METHODS ===
-
     /**
-     * Convert byte array to hexadecimal string
+     * Opens an HTTP(S) connection following up to {@link #MAX_REDIRECTS} redirects
+     * (including cross-host/protocol redirects used by GitHub Releases and CDNs).
      */
+    public static HttpURLConnection openConnectionFollowingRedirects(String urlString, long rangeStart)
+            throws IOException {
+        URL currentUrl = new URL(urlString);
+        for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
+            HttpURLConnection conn = (HttpURLConnection) currentUrl.openConnection();
+            conn.setInstanceFollowRedirects(false);
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
+            conn.setReadTimeout(READ_TIMEOUT_MS);
+            conn.setRequestProperty("User-Agent", USER_AGENT);
+            if (rangeStart > 0) {
+                conn.setRequestProperty("Range", "bytes=" + rangeStart + "-");
+            }
+
+            int code = conn.getResponseCode();
+            if (code == HttpURLConnection.HTTP_MOVED_PERM
+                    || code == HttpURLConnection.HTTP_MOVED_TEMP
+                    || code == HttpURLConnection.HTTP_SEE_OTHER
+                    || code == 307
+                    || code == 308) {
+                String location = conn.getHeaderField("Location");
+                conn.disconnect();
+                if (location == null || location.trim().isEmpty()) {
+                    throw new IOException("Redirect (HTTP " + code + ") missing Location header.");
+                }
+                // Resolve relative redirect URLs against current URL
+                currentUrl = new URL(currentUrl, location.trim());
+                continue;
+            }
+            return conn;
+        }
+        throw new IOException("Too many redirects (>" + MAX_REDIRECTS + ") for URL: " + urlString);
+    }
+
+    private File getPartialFile(ModStorageManager storage, String safeId) {
+        return new File(storage.getDownloadsDir(), safeId + ".partial");
+    }
+
+    private File getFinalDownloadFile(ModStorageManager storage, String safeId, String url) {
+        String ext = ".zip";
+        if (url != null) {
+            String lower = url.toLowerCase();
+            int q = lower.indexOf('?');
+            if (q >= 0) lower = lower.substring(0, q);
+            if (lower.endsWith(".c2mod")) ext = ".c2mod";
+        }
+        return new File(storage.getDownloadsDir(), safeId + ext);
+    }
+
+    private static void ensureParentDir(File file) {
+        File parent = file.getParentFile();
+        if (parent != null && !parent.exists()) {
+            parent.mkdirs();
+        }
+    }
+
+    private static void deleteQuietly(File file) {
+        try {
+            if (file != null && file.exists()) file.delete();
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static boolean sleepBackoff(int retryCount) {
+        try {
+            Thread.sleep(1000L * (1L << Math.max(0, retryCount - 1)));
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    private static String safeMessage(HttpURLConnection conn) {
+        try {
+            String msg = conn.getResponseMessage();
+            return msg != null ? msg : "Request failed";
+        } catch (IOException e) {
+            return "Request failed";
+        }
+    }
+
+    private static String sanitizeId(String raw) {
+        if (raw == null || raw.trim().isEmpty()) {
+            return "mod_" + System.currentTimeMillis();
+        }
+        return raw.trim().replaceAll("[^a-zA-Z0-9._-]", "_");
+    }
+
+    // === HASHING & UTILITY ===
+
     private static String bytesToHex(byte[] bytes) {
-        StringBuilder sb = new StringBuilder();
+        StringBuilder sb = new StringBuilder(bytes.length * 2);
         for (byte b : bytes) {
             sb.append(String.format("%02x", b));
         }
@@ -397,50 +531,43 @@ public class ModDownloadManager {
     }
 
     /**
-     * Calculate SHA-256 hash of a file
+     * Calculate lowercase hex SHA-256 hash of a file.
      */
     public static String calculateFileHash(File file) throws IOException, NoSuchAlgorithmException {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
-        FileInputStream fis = new FileInputStream(file);
-
-        byte[] buffer = new byte[BUFFER_SIZE];
-        int bytesRead;
-        while ((bytesRead = fis.read(buffer)) != -1) {
-            digest.update(buffer, 0, bytesRead);
+        try (FileInputStream fis = new FileInputStream(file)) {
+            byte[] buffer = new byte[BUFFER_SIZE];
+            int bytesRead;
+            while ((bytesRead = fis.read(buffer)) != -1) {
+                digest.update(buffer, 0, bytesRead);
+            }
         }
-        fis.close();
-
         return bytesToHex(digest.digest());
     }
 
     /**
-     * Verify file hash
+     * Verify a file against an expected SHA-256 hex hash.
      */
-    public static boolean verifyFileHash(File file, String expectedHash) throws IOException, NoSuchAlgorithmException {
-        String actualHash = calculateFileHash(file);
-        return actualHash.equalsIgnoreCase(expectedHash);
+    public static boolean verifyFileHash(File file, String expectedHash)
+            throws IOException, NoSuchAlgorithmException {
+        if (expectedHash == null || expectedHash.trim().isEmpty()) return true;
+        return calculateFileHash(file).equalsIgnoreCase(expectedHash.trim());
     }
 
-    /**
-     * Shutdown manager and cleanup resources
-     */
     public void shutdown() {
-        // Cancel all active downloads
-        for (String downloadId : new ArrayList<>(activeDownloads.keySet())) {
-            cancelDownload(downloadId);
+        List<String> ids = new ArrayList<>(activeDownloads.keySet());
+        for (String id : ids) {
+            cancelDownload(id);
         }
-
-        // Shutdown executor
         executor.shutdown();
         try {
-            if (!executor.awaitTermination(10, TimeUnit.SECONDS)) {
+            if (!executor.awaitTermination(5, TimeUnit.SECONDS)) {
                 executor.shutdownNow();
             }
         } catch (InterruptedException e) {
             executor.shutdownNow();
             Thread.currentThread().interrupt();
         }
-
         activeDownloads.clear();
     }
 }

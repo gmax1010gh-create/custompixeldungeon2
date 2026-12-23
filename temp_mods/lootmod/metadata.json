@@ -2,13 +2,19 @@
   "id": "lootmod",
   "name": "Better Loot",
   "version": "1.0.0",
-  "author": "Test",
-  "description": "Demonstrates item drop and loot quality modification",
+  "author": "CustomPD2",
+  "category": "Gameplay",
+  "tags": ["loot", "drops", "starter"],
+  "description": "Increases mob drop rate by 25% and boosts dropped item upgrade chance.",
   "website": "",
-  "minGameVersion": "2.1.0",
-  "maxGameVersion": "",
+  "minGameVersion": "2.3.0",
+  "maxGameVersion": "4.9.9",
   "gameVersions": [],
   "incompatibleVersions": [],
   "conflicts": [],
-  "permissions": ["GAME_STATE_READ", "GAME_STATE_MODIFY"]
+  "permissions": ["MODIFY_ITEMS"],
+  "hooks": [
+    {"hookId": "ITEM_DROP", "luaFunction": "onItemDrop", "priority": 50}
+  ],
+  "assets": []
 }

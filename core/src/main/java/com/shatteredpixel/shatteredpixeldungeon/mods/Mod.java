@@ -2,44 +2,44 @@ package com.shatteredpixel.shatteredpixeldungeon.mods;
 
 import com.watabou.utils.Bundle;
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /**
- * Represents a single mod that can be installed, enabled/disabled, and
- * executed.
- * Mods are stored as ZIP archives containing:
- * - metadata.json (mod information, dependencies, hooks)
- * - assets/ (optional custom game assets)
- * - code.lua (optional game logic modifications)
+ * Represents a single mod that can be installed, enabled/disabled, and executed.
+ * Mods are stored as .zip / .c2mod archives containing:
+ * - metadata.json (required)
+ * - code.lua (optional Lua script)
+ * - assets/ (optional replacement sprites, tiles, music, SFX, data)
  */
 public class Mod {
     // Mod identification
-    public String id; // Unique identifier (e.g., "com.example.mymod")
-    public String name; // Display name
-    public String author; // Creator name
-    public String version; // Semantic version (1.0.0)
-    public String description; // Long-form description
+    public String id;
+    public String name;
+    public String author;
+    public String version;
+    public String description;
 
     // Mod state
-    public boolean enabled; // Whether mod is currently active
-    public long installDate; // Timestamp when mod was installed
-    public String installPath; // Full path to mod ZIP file
+    public boolean enabled;
+    public long installDate;
+    public String installPath;
 
     // Dependencies and conflicts
-    public List<ModDependency> dependencies; // Required mods and versions
-    public List<String> conflicts; // IDs of incompatible mods
-    public List<String> incompatibleVersions; // Game versions not supported
+    public List<ModDependency> dependencies;
+    public List<String> conflicts;
+    public List<String> incompatibleVersions;
 
     // Mod capabilities
-    public List<ModHook> hooks; // Game logic modification points
-    public List<AssetReplacement> assets; // Asset replacements
-    public String codeTemplate; // Editable Lua code
+    public List<ModHook> hooks;
+    public List<AssetReplacement> assets;
+    public String codeTemplate;
 
     // Permissions
-    public Set<ModPermission> permissions; // What this mod is allowed to do
+    public Set<ModPermission> permissions;
 
     // Metadata
-    public ModMetadata metadata; // Complete metadata from mod package
+    public ModMetadata metadata;
 
     public Mod() {
         this.id = "";
@@ -61,8 +61,7 @@ public class Mod {
     }
 
     /**
-     * Load a mod from a ZIP file.
-     * Validates structure and reads metadata.json
+     * Load a mod from a .zip or .c2mod file.
      */
     public static Mod loadFromFile(String zipPath) throws IOException, ModValidationException {
         Mod mod = new Mod();
@@ -70,121 +69,178 @@ public class Mod {
         mod.installDate = System.currentTimeMillis();
 
         try {
-            // Attempt to load and validate mod package
             ModPackageValidator validator = new ModPackageValidator();
             mod.metadata = validator.validateAndLoadMetadata(zipPath);
 
-            // Populate mod fields from metadata
             mod.id = mod.metadata.id;
             mod.name = mod.metadata.name;
             mod.author = mod.metadata.author;
             mod.version = mod.metadata.version;
             mod.description = mod.metadata.description;
-            mod.dependencies = mod.metadata.dependencies;
-            mod.conflicts = mod.metadata.conflicts;
-            mod.incompatibleVersions = mod.metadata.incompatibleVersions;
-            mod.permissions = mod.metadata.permissions;
-            mod.hooks = mod.metadata.hooks;
-            mod.assets = mod.metadata.assets;
+            mod.dependencies = mod.metadata.dependencies != null ? new ArrayList<>(mod.metadata.dependencies) : new ArrayList<>();
+            mod.conflicts = mod.metadata.conflicts != null ? new ArrayList<>(mod.metadata.conflicts) : new ArrayList<>();
+            mod.incompatibleVersions = mod.metadata.incompatibleVersions != null ? new ArrayList<>(mod.metadata.incompatibleVersions) : new ArrayList<>();
+            mod.permissions = mod.metadata.permissions != null ? new HashSet<>(mod.metadata.permissions) : new HashSet<>();
+            mod.hooks = mod.metadata.hooks != null ? new ArrayList<>(mod.metadata.hooks) : new ArrayList<>();
+            mod.assets = mod.metadata.assets != null ? new ArrayList<>(mod.metadata.assets) : new ArrayList<>();
 
-            // Load code template if exists
             mod.codeTemplate = loadCodeTemplate(zipPath);
-
             return mod;
         } catch (IOException e) {
             throw new ModValidationException("Failed to load mod from " + zipPath + ": " + e.getMessage(), e);
         }
     }
 
-    /**
-     * Load the Lua code template from the mod package
-     */
     private static String loadCodeTemplate(String zipPath) {
         try (java.util.zip.ZipFile zipFile = new java.util.zip.ZipFile(zipPath)) {
             java.util.zip.ZipEntry entry = zipFile.getEntry("code.lua");
+            if (entry == null) {
+                // Fallback: look for main.lua if someone authored with that name
+                entry = zipFile.getEntry("main.lua");
+            }
             if (entry != null) {
                 try (InputStream stream = zipFile.getInputStream(entry);
-                        BufferedReader reader = new BufferedReader(
-                                new InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8))) {
+                     BufferedReader reader = new BufferedReader(
+                             new InputStreamReader(stream, StandardCharsets.UTF_8))) {
                     StringBuilder sb = new StringBuilder();
                     String line;
                     while ((line = reader.readLine()) != null) {
-                        sb.append(line).append("\n");
+                        sb.append(line).append('\n');
                     }
                     return sb.toString();
                 }
             }
             return "";
         } catch (Exception e) {
-            System.err.println("Failed to load code template from " + zipPath + ": " + e.getMessage());
             return "";
         }
     }
 
-    /**
-     * Enable this mod (make it active)
-     * Does not validate conflicts - registry handles that
-     */
     public void enable() {
         this.enabled = true;
     }
 
-    /**
-     * Disable this mod (make it inactive)
-     */
     public void disable() {
         this.enabled = false;
     }
 
-    /**
-     * Toggle enabled state
-     */
     public void toggle() {
         this.enabled = !this.enabled;
     }
 
     /**
-     * Validate that this mod can be loaded
-     * Checks: version compatibility, dependencies, conflicts
+     * Validate game version compatibility and installed dependencies.
      */
     public void validate(ModRegistry registry) throws ModValidationException {
-        // Check game version compatibility
-        // Check game version compatibility
-        String gameVersion = com.watabou.noosa.Game.version;
-        if (incompatibleVersions.contains(gameVersion)) {
-            throw new ModValidationException(
-                    String.format("Mod %s is not compatible with game version %s", id, gameVersion));
+        String gameVersion = null;
+        try {
+            gameVersion = com.watabou.noosa.Game.version;
+        } catch (Throwable ignored) {
+            // Headless unit test without Game initialized
         }
 
-        // Check dependencies
-        for (ModDependency dep : dependencies) {
-            Mod requiredMod = registry.getModById(dep.modId);
-            if (requiredMod == null) {
+        if (gameVersion != null && !gameVersion.isEmpty()) {
+            if (incompatibleVersions != null && incompatibleVersions.contains(gameVersion)) {
                 throw new ModValidationException(
-                        String.format("Mod %s requires %s (not installed)", id, dep.modId));
+                        String.format("Mod %s is not compatible with game version %s", id, gameVersion));
             }
-            if (!requiredMod.meetsVersionRequirement(dep.versionConstraint)) {
-                throw new ModValidationException(
-                        String.format("Mod %s requires %s version %s (currently %s)",
-                                id, dep.modId, dep.versionConstraint, requiredMod.version));
+        }
+
+        if (registry != null && dependencies != null) {
+            for (ModDependency dep : dependencies) {
+                if (dep == null || dep.modId == null || dep.modId.isEmpty()) continue;
+                Mod requiredMod = registry.getModById(dep.modId);
+                if (requiredMod == null) {
+                    throw new ModValidationException(
+                            String.format("Mod %s requires %s (not installed)", id, dep.modId));
+                }
+                if (!requiredMod.meetsVersionRequirement(dep.versionConstraint)) {
+                    throw new ModValidationException(
+                            String.format("Mod %s requires %s version %s (currently %s)",
+                                    id, dep.modId, dep.versionConstraint, requiredMod.version));
+                }
             }
         }
     }
 
-    /**
-     * Check if this mod's version satisfies a version constraint
-     * Simple version comparison: exact match or "any" wildcard
-     */
-    private boolean meetsVersionRequirement(String constraint) {
-        if (constraint.equals("*") || constraint.equals("any")) {
+    public boolean meetsVersionRequirement(String constraint) {
+        if (constraint == null || constraint.isEmpty() || constraint.equals("*") || constraint.equalsIgnoreCase("any")) {
             return true;
         }
-        return this.version.equals(constraint);
+        if (constraint.endsWith(".*")) {
+            String prefix = constraint.substring(0, constraint.length() - 1);
+            return this.version.startsWith(prefix);
+        }
+        if (constraint.startsWith(">=")) {
+            return ModMetadata.compareVersions(this.version, constraint.substring(2).trim()) >= 0;
+        }
+        if (constraint.startsWith(">")) {
+            return ModMetadata.compareVersions(this.version, constraint.substring(1).trim()) > 0;
+        }
+        if (constraint.startsWith("<=")) {
+            return ModMetadata.compareVersions(this.version, constraint.substring(2).trim()) <= 0;
+        }
+        if (constraint.startsWith("<")) {
+            return ModMetadata.compareVersions(this.version, constraint.substring(1).trim()) < 0;
+        }
+        return ModMetadata.normalizeVersion(this.version).equals(ModMetadata.normalizeVersion(constraint));
     }
 
     /**
-     * Serialize mod state for persistent storage
+     * Resolve a HookPoint from either an enum name ("HERO_TAKE_DAMAGE") or legacy dotted alias ("hero.onTakeDamage").
      */
+    public static HookPoint resolveHookPoint(String hookId) {
+        if (hookId == null || hookId.trim().isEmpty()) {
+            return null;
+        }
+        String raw = hookId.trim();
+        try {
+            return HookPoint.valueOf(raw.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ignored) {
+            // Try friendly dotted aliases
+        }
+        switch (raw.toLowerCase(Locale.ROOT)) {
+            case "hero.onlevelup": return HookPoint.HERO_LEVEL_UP;
+            case "hero.onleveluppost": return HookPoint.HERO_LEVEL_UP_POST;
+            case "hero.ontakedamage": return HookPoint.HERO_TAKE_DAMAGE;
+            case "hero.ontakedamagepost": return HookPoint.HERO_TAKE_DAMAGE_POST;
+            case "hero.ondeath": return HookPoint.HERO_DEATH;
+            case "hero.onattack": return HookPoint.HERO_ATTACK;
+            case "hero.onattackpost": return HookPoint.HERO_ATTACK_POST;
+            case "hero.onuseitem": return HookPoint.HERO_USE_ITEM;
+            case "hero.onequipitem": return HookPoint.HERO_EQUIP_ITEM;
+            case "hero.onspendturn": return HookPoint.HERO_SPEND_TURN;
+            case "mob.onspawn":
+            case "enemy.onspawn": return HookPoint.MOB_SPAWN;
+            case "mob.ontakedamage":
+            case "enemy.ontakedamage": return HookPoint.MOB_TAKE_DAMAGE;
+            case "mob.ondeath":
+            case "enemy.ondeath": return HookPoint.MOB_DEATH;
+            case "mob.onattack":
+            case "enemy.onattack": return HookPoint.MOB_ATTACK;
+            case "mob.onaistep": return HookPoint.MOB_AI_STEP;
+            case "item.ondrop": return HookPoint.ITEM_DROP;
+            case "item.onpickup": return HookPoint.ITEM_PICKUP;
+            case "item.onidentify": return HookPoint.ITEM_IDENTIFY;
+            case "item.onupgrade": return HookPoint.ITEM_UPGRADE;
+            case "item.ondegrade": return HookPoint.ITEM_DEGRADE;
+            case "level.ongenerate": return HookPoint.LEVEL_GENERATE;
+            case "level.ongeneratepost": return HookPoint.LEVEL_GENERATE_POST;
+            case "level.onenter": return HookPoint.LEVEL_ENTER;
+            case "level.onexit": return HookPoint.LEVEL_EXIT;
+            case "combat.damage": return HookPoint.DAMAGE_CALCULATE;
+            case "combat.accuracy": return HookPoint.ACCURACY_CALCULATE;
+            case "combat.evasion": return HookPoint.EVASION_CALCULATE;
+            case "game.onstart": return HookPoint.GAME_START;
+            case "game.onload": return HookPoint.GAME_LOAD;
+            case "game.onsave": return HookPoint.GAME_SAVE;
+            case "game.ondepthchange": return HookPoint.DEPTH_CHANGE;
+            case "game.onbossdefeated": return HookPoint.BOSS_DEFEATED;
+            case "game.onwin": return HookPoint.GAME_WIN;
+            default: return null;
+        }
+    }
+
     public void storeInBundle(Bundle bundle) {
         bundle.put("id", id);
         bundle.put("name", name);
@@ -194,21 +250,30 @@ public class Mod {
         bundle.put("enabled", enabled);
         bundle.put("installDate", installDate);
         bundle.put("installPath", installPath);
-        // Note: metadata, hooks, assets, permissions loaded from ZIP on demand
     }
 
-    /**
-     * Deserialize mod state from persistent storage
-     */
     public void restoreFromBundle(Bundle bundle) {
-        id = bundle.getString("id");
-        name = bundle.getString("name");
-        author = bundle.getString("author");
-        version = bundle.getString("version");
-        description = bundle.getString("description");
+        String bId = bundle.getString("id");
+        if (bId != null && !bId.isEmpty()) id = bId;
+        String bName = bundle.getString("name");
+        if (bName != null && !bName.isEmpty()) name = bName;
+        String bAuthor = bundle.getString("author");
+        if (bAuthor != null && !bAuthor.isEmpty()) author = bAuthor;
+        String bVersion = bundle.getString("version");
+        if (bVersion != null && !bVersion.isEmpty()) version = bVersion;
+        String bDesc = bundle.getString("description");
+        if (bDesc != null && !bDesc.isEmpty()) description = bDesc;
         enabled = bundle.getBoolean("enabled");
-        installDate = bundle.getLong("installDate");
-        installPath = bundle.getString("installPath");
+        long bDate = bundle.getLong("installDate");
+        if (bDate > 0) installDate = bDate;
+        // Preserve a valid on-disk installPath discovered from the package scan,
+        // otherwise restore the serialized path from the bundle.
+        String bPath = bundle.getString("installPath");
+        if (bPath != null && !bPath.isEmpty()) {
+            if (installPath == null || installPath.isEmpty() || (!new File(installPath).exists() && new File(bPath).exists())) {
+                installPath = bPath;
+            }
+        }
     }
 
     @Override
@@ -216,9 +281,6 @@ public class Mod {
         return String.format("%s v%s by %s [%s]", name, version, author, enabled ? "ENABLED" : "DISABLED");
     }
 
-    /**
-     * Exception thrown when mod validation fails
-     */
     public static class ModValidationException extends Exception {
         public ModValidationException(String message) {
             super(message);
@@ -229,26 +291,20 @@ public class Mod {
         }
     }
 
-    /**
-     * Represents a dependency on another mod
-     */
     public static class ModDependency {
         public String modId;
-        public String versionConstraint; // e.g., "1.0.0", "1.0.*", "*"
+        public String versionConstraint;
 
         public ModDependency(String modId, String versionConstraint) {
             this.modId = modId;
-            this.versionConstraint = versionConstraint;
+            this.versionConstraint = versionConstraint != null ? versionConstraint : "*";
         }
     }
 
-    /**
-     * Represents a game logic hook modification point
-     */
     public static class ModHook {
-        public String hookId; // e.g., "hero.onLevelUp", "enemy.onDeath"
-        public String luaFunction; // Lua function name in mod code
-        public int priority; // Higher = runs first (0-100)
+        public String hookId;
+        public String luaFunction;
+        public int priority;
 
         public ModHook(String hookId, String luaFunction, int priority) {
             this.hookId = hookId;
@@ -257,22 +313,22 @@ public class Mod {
         }
     }
 
-    /**
-     * Represents asset replacement
-     */
     public static class AssetReplacement {
-        public String originalAsset; // Path in game assets (e.g., "sprites/hero/warrior.png")
-        public String replacementPath; // Path in mod ZIP (e.g., "assets/warrior.png")
+        public String originalAsset;
+        public String replacementPath;
+        public String type;
 
         public AssetReplacement(String originalAsset, String replacementPath) {
+            this(originalAsset, replacementPath, null);
+        }
+
+        public AssetReplacement(String originalAsset, String replacementPath, String type) {
             this.originalAsset = originalAsset;
             this.replacementPath = replacementPath;
+            this.type = type;
         }
     }
 
-    /**
-     * Mod permissions - what actions a mod is allowed to perform
-     */
     public enum ModPermission {
         MODIFY_HERO("Can modify hero stats and abilities"),
         MODIFY_ENEMIES("Can modify enemy behavior and stats"),

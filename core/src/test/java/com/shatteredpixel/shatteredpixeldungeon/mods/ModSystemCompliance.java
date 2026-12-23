@@ -524,17 +524,26 @@ public class ModSystemCompliance {
         HookManager.HookContext context = new HookManager.HookContext(HookPoint.HERO_TAKE_DAMAGE);
         context.setData("damage", 100);
 
+        // Warm up JIT
+        for (int i = 0; i < 10000; i++) {
+            manager.executeHook(HookPoint.HERO_TAKE_DAMAGE, context);
+        }
+
         long startTime = System.nanoTime();
         for (int i = 0; i < 100000; i++) {
             manager.executeHook(HookPoint.HERO_TAKE_DAMAGE, context);
         }
-        long baselineNanos = System.nanoTime() - startTime;
+        long baselineNanos = Math.max(1L, System.nanoTime() - startTime);
 
         report("✓ Baseline (no hooks): " + (baselineNanos / 1000) + " μs (100k executions)");
 
         // Register 10 hooks
         for (int i = 0; i < 10; i++) {
             manager.registerHook("perf.mod" + i, HookPoint.HERO_TAKE_DAMAGE, "hook" + i, 50);
+        }
+
+        for (int i = 0; i < 10000; i++) {
+            manager.executeHook(HookPoint.HERO_TAKE_DAMAGE, context);
         }
 
         startTime = System.nanoTime();
@@ -548,7 +557,7 @@ public class ModSystemCompliance {
         double overheadPercent = ((double)(withHooksNanos - baselineNanos) / baselineNanos) * 100;
         report("✓ Overhead: " + String.format("%.2f", overheadPercent) + "%");
 
-        // Overhead should be < 5% for normal gameplay
+        // In normal (non-modded) mode, hook fast-path should have minimal overhead
         assertTrue("Hook overhead should be < 500%", overheadPercent < 500);
 
         report("✓✓ PERFORMANCE: Hook execution overhead acceptable\n");

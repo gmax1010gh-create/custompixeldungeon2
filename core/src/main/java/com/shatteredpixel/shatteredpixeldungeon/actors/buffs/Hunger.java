@@ -185,7 +185,8 @@ public class Hunger extends Buff implements Hero.Doom {
 				if (newLevel >= STARVING) {
 
 					GLog.n( Messages.get(this, "onstarving") );
-					int starvationDamage = (SPDSettings.customMode() || Dungeon.isCustomRun())
+					int starvationDamage = (com.shatteredpixel.shatteredpixeldungeon.Customizations.isActiveCustomGameplay()
+							|| Dungeon.isCustomRun())
 							? calculateStarvationDamage(hero)
 							: 1;
 					hero.damage( starvationDamage, this );

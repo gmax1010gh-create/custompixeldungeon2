@@ -169,15 +169,16 @@ public class InterlevelScene extends PixelScene {
 		// Apply Custom Mode FPS cap / VSync on level transition
 		com.shatteredpixel.shatteredpixeldungeon.windows.WndPerformance.applyRuntimePerformanceSettings();
 
-		// flush the texture cache whenever moving between regions (or every floor when configured)
+		// flush the texture cache whenever moving between regions (or every floor when configured in Custom Mode)
 		int region = (int) Math.ceil(loadingDepth / 5f);
-		boolean clearEveryFloor = SPDSettings.customMode()
+		boolean inPureCustom = SPDSettings.customMode() && !SPDSettings.moddedMode();
+		boolean clearEveryFloor = inPureCustom
 				&& com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.shouldClearCacheOnFloorChange();
 		if (region != lastRegion || clearEveryFloor) {
 			TextureCache.clear();
 			TitleBackground.reset();
 			lastRegion = region;
-			if (SPDSettings.customMode()
+			if (inPureCustom
 					&& com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.isPerfLoggingEnabled()) {
 				Runtime rt = Runtime.getRuntime();
 				long usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024L * 1024L);
@@ -185,7 +186,7 @@ public class InterlevelScene extends PixelScene {
 				com.shatteredpixel.shatteredpixeldungeon.utils.GLog.i(
 						"[Perf] Floor " + loadingDepth + " cache cleared | Heap " + usedMb + "/" + maxMb + "MB");
 			}
-		} else if (SPDSettings.customMode()
+		} else if (inPureCustom
 				&& com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.isPerfLoggingEnabled()) {
 			Runtime rt = Runtime.getRuntime();
 			long usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024L * 1024L);

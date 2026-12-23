@@ -2,13 +2,19 @@
   "id": "damagemod",
   "name": "Damage Modifier",
   "version": "1.0.0",
-  "author": "Test",
-  "description": "Demonstrates damage modification hooks and combat interactions",
+  "author": "CustomPD2",
+  "category": "Combat",
+  "tags": ["combat", "balance", "starter"],
+  "description": "Reduces incoming hero damage by 20% using a real HERO_TAKE_DAMAGE Lua hook.",
   "website": "",
-  "minGameVersion": "2.1.0",
-  "maxGameVersion": "",
+  "minGameVersion": "2.3.0",
+  "maxGameVersion": "4.9.9",
   "gameVersions": [],
   "incompatibleVersions": [],
   "conflicts": [],
-  "permissions": ["GAME_STATE_READ", "GAME_STATE_MODIFY"]
+  "permissions": ["MODIFY_HERO"],
+  "hooks": [
+    {"hookId": "HERO_TAKE_DAMAGE", "luaFunction": "onHeroTakeDamage", "priority": 50}
+  ],
+  "assets": []
 }

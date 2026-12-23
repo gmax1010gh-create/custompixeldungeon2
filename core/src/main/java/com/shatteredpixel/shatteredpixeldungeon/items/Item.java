@@ -231,6 +231,17 @@ public class Item implements Bundlable {
 	
 	public void execute( Hero hero, String action ) {
 
+		if (HookManager.getInstance().hasHooksForPoint(HookPoint.HERO_USE_ITEM)) {
+			try {
+				HookManager.HookContext context = HookManager.createHeroUseItemContext(hero, this);
+				context.setData("action", action);
+				context = HookManager.getInstance().executeHook(HookPoint.HERO_USE_ITEM, context);
+				if (context.isCancelled()) {
+					return;
+				}
+			} catch (Exception ignored) {}
+		}
+
 		GameScene.cancel();
 		curUser = hero;
 		curItem = this;
@@ -353,8 +364,15 @@ public class Item implements Bundlable {
 		Collections.sort( items, itemComparator );
 		updateQuickslot();
 
-		// Note: ITEM_PICKUP hook point not yet defined in HookPoint enum
-		// Will be added in future phase if needed
+		if (HookManager.getInstance().hasHooksForPoint(HookPoint.ITEM_PICKUP)) {
+			try {
+				HookManager.HookContext context = new HookManager.HookContext(HookPoint.ITEM_PICKUP);
+				context.setData("item", this);
+				context.setData("itemClass", getClass().getSimpleName());
+				context.setData("depth", Dungeon.depth);
+				HookManager.getInstance().executeHook(HookPoint.ITEM_PICKUP, context);
+			} catch (Exception ignored) {}
+		}
 
 		return true;
 
@@ -516,6 +534,19 @@ public class Item implements Bundlable {
 		
 		this.level++;
 
+		if (HookManager.getInstance().hasHooksForPoint(HookPoint.ITEM_UPGRADE)) {
+			try {
+				HookManager.HookContext ctx = new HookManager.HookContext(HookPoint.ITEM_UPGRADE);
+				ctx.setData("item", this);
+				ctx.setData("itemClass", getClass().getSimpleName());
+				ctx.setData("level", this.level);
+				ctx = HookManager.getInstance().executeHook(HookPoint.ITEM_UPGRADE, ctx);
+				if (ctx.hasModification("level")) {
+					this.level = Math.max(0, ctx.getIntModification("level", this.level));
+				}
+			} catch (Exception ignored) {}
+		}
+
 		updateQuickslot();
 		
 		return this;
@@ -577,6 +608,14 @@ public class Item implements Bundlable {
 		if (byHero && Dungeon.hero != null && Dungeon.hero.isAlive()){
 			Catalog.setSeen(getClass());
 			Statistics.itemTypesDiscovered.add(getClass());
+			if (HookManager.getInstance().hasHooksForPoint(HookPoint.ITEM_IDENTIFY)) {
+				try {
+					HookManager.HookContext ctx = new HookManager.HookContext(HookPoint.ITEM_IDENTIFY);
+					ctx.setData("item", this);
+					ctx.setData("itemClass", getClass().getSimpleName());
+					HookManager.getInstance().executeHook(HookPoint.ITEM_IDENTIFY, ctx);
+				} catch (Exception ignored) {}
+			}
 		}
 
 		levelKnown = true;

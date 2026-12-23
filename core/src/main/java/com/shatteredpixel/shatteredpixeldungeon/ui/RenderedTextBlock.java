@@ -144,7 +144,8 @@ public class RenderedTextBlock extends Component {
 		words = new ArrayList<>();
 		boolean highlighting = false;
 		// detect global custom text color
-		boolean inCustom = com.shatteredpixel.shatteredpixeldungeon.SPDSettings.customMode();
+		boolean inCustom = com.shatteredpixel.shatteredpixeldungeon.SPDSettings.customMode()
+				&& !com.shatteredpixel.shatteredpixeldungeon.SPDSettings.moddedMode();
 		int globalCustom = inCustom ? com.shatteredpixel.shatteredpixeldungeon.SPDSettings.customTextColor() : 0xFFFFFFFF;
 		boolean isDefaultWhite = !inCustom || (globalCustom == 0xFFFFFFFF) || (globalCustom == 0x00FFFFFF);
 		boolean wantsBlack = inCustom && !isDefaultWhite && ((globalCustom & 0x00FFFFFF) == 0);
@@ -211,8 +212,9 @@ public class RenderedTextBlock extends Component {
 					height = word.height();
 			}
 		}
-		// capture the version applied in this build (or -1 if not in custom mode)
-		appliedCustomColorVersion = com.shatteredpixel.shatteredpixeldungeon.SPDSettings.customMode()
+		// capture the version applied in this build (or -1 if not in pure custom mode)
+		appliedCustomColorVersion = (com.shatteredpixel.shatteredpixeldungeon.SPDSettings.customMode()
+				&& !com.shatteredpixel.shatteredpixeldungeon.SPDSettings.moddedMode())
 				? com.shatteredpixel.shatteredpixeldungeon.SPDSettings.customTextColorVersion()
 				: -1;
 		layout();
@@ -225,7 +227,8 @@ public class RenderedTextBlock extends Component {
 		if (!obeyGlobalCustomColor)
 			return;
 		// live-update text color if custom color changed or if exiting custom mode
-		boolean inCustom = com.shatteredpixel.shatteredpixeldungeon.SPDSettings.customMode();
+		boolean inCustom = com.shatteredpixel.shatteredpixeldungeon.SPDSettings.customMode()
+				&& !com.shatteredpixel.shatteredpixeldungeon.SPDSettings.moddedMode();
 		int currentVer = inCustom ? com.shatteredpixel.shatteredpixeldungeon.SPDSettings.customTextColorVersion() : -1;
 		if (currentVer != appliedCustomColorVersion) {
 			build();

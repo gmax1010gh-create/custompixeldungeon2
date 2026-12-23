@@ -85,7 +85,7 @@ public class FPSIndicator extends Component {
 	public void update() {
 		super.update();
 
-		if (!SPDSettings.customMode()) {
+		if (!SPDSettings.customMode() || SPDSettings.moddedMode()) {
 			visible = false;
 			return;
 		}
@@ -120,7 +120,7 @@ public class FPSIndicator extends Component {
 	 * Immediately refreshes the HUD readout.
 	 */
 	public void updateFPS() {
-		if (!SPDSettings.customMode()) {
+		if (!SPDSettings.customMode() || SPDSettings.moddedMode()) {
 			visible = false;
 			return;
 		}

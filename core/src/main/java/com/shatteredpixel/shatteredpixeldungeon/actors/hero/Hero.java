@@ -964,6 +964,15 @@ public class Hero extends Char {
 			if (wholeTurns > 0) {
 				Dungeon.turnCount += wholeTurns;
 				turnAccumulator -= wholeTurns;
+				try {
+					if (HookManager.getInstance().hasHooksForPoint(HookPoint.HERO_SPEND_TURN)) {
+						HookManager.HookContext ctx = new HookManager.HookContext(HookPoint.HERO_SPEND_TURN);
+						ctx.setData("hero", this);
+						ctx.setData("turns", wholeTurns);
+						ctx.setData("totalTurns", Dungeon.turnCount);
+						HookManager.getInstance().executeHook(HookPoint.HERO_SPEND_TURN, ctx);
+					}
+				} catch (Exception ignored) {}
 			}
 		}
 	}
@@ -1847,9 +1856,11 @@ public class Hero extends Char {
 				context.setData("damage", dmg);
 				context.setData("source", src);
 				context = HookManager.getInstance().executeHook(HookPoint.HERO_TAKE_DAMAGE, context);
-				// Allow hook to modify damage
+				if (context.isCancelled()) {
+					return;
+				}
 				if (context.hasModification("damage")) {
-					dmg = (Integer) context.getModification("damage");
+					dmg = Math.max(0, context.getIntModification("damage", dmg));
 				}
 			}
 		} catch (Exception e) {
@@ -1924,6 +1935,16 @@ public class Hero extends Char {
 		// Phase 3 Tier 4 - Track damage for danger indicator
 		if (effectiveDamage > 0) {
 			lastDamageTakenTurn = com.shatteredpixel.shatteredpixeldungeon.Dungeon.turnCount;
+			try {
+				if (HookManager.getInstance().hasHooksForPoint(HookPoint.HERO_TAKE_DAMAGE_POST)) {
+					HookManager.HookContext postCtx = new HookManager.HookContext(HookPoint.HERO_TAKE_DAMAGE_POST);
+					postCtx.setData("hero", this);
+					postCtx.setData("damage", effectiveDamage);
+					postCtx.setData("hp", HP);
+					postCtx.setData("source", src);
+					HookManager.getInstance().executeHook(HookPoint.HERO_TAKE_DAMAGE_POST, postCtx);
+				}
+			} catch (Exception ignored) {}
 		}
 
 		if (buff(Challenge.DuelParticipant.class) != null) {
@@ -2496,7 +2517,11 @@ public class Hero extends Char {
 				HookManager.HookContext context = new HookManager.HookContext(HookPoint.HERO_DEATH);
 				context.setData("hero", this);
 				context.setData("cause", cause);
-				HookManager.getInstance().executeHook(HookPoint.HERO_DEATH, context);
+				context = HookManager.getInstance().executeHook(HookPoint.HERO_DEATH, context);
+				if (context.isCancelled()) {
+					if (HP <= 0) HP = 1;
+					return;
+				}
 			}
 		} catch (Exception e) {
 			// Mod error shouldn't crash the game

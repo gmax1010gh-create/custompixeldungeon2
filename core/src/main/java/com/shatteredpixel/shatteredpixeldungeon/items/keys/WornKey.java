@@ -51,7 +51,8 @@ public class WornKey extends Key {
 	public boolean doPickUp(Hero hero, int pos) {
 		// FIX: Skip support prompt during custom runs and customizer mode
 		// Support prompts are inappropriate during testing/experimental gameplay modes
-		boolean isCustomMode = Dungeon.isCustomRun() || SPDSettings.customMode() || Dungeon.customizerActive;
+		boolean isCustomMode = Dungeon.isCustomRun() || Dungeon.isModdedRun()
+				|| SPDSettings.customMode() || Dungeon.customizerActive;
 
 		if(!SPDSettings.supportNagged() && !isCustomMode){
 			try {

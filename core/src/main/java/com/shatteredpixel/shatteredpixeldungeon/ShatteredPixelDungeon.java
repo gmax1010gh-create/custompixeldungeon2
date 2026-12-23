@@ -65,10 +65,21 @@ public class ShatteredPixelDungeon extends Game {
 
 		super.create();
 
+		Game.assetFileResolver = new AssetFileResolver() {
+			@Override
+			public com.badlogic.gdx.files.FileHandle resolve(String path) {
+				if (!SPDSettings.moddedMode()) {
+					return null;
+				}
+				return com.shatteredpixel.shatteredpixeldungeon.mods.ModAssetManager.getInstance()
+						.resolveModAsset(path);
+			}
+		};
+
 		Game.assetRemapper = new AssetRemapper() {
 			@Override
 			public String remap(String path) {
-				if (!SPDSettings.customMode())
+				if (SPDSettings.moddedMode() || !SPDSettings.customMode())
 					return path;
 
 				String customPath = null;
@@ -101,6 +112,9 @@ public class ShatteredPixelDungeon extends Game {
 
 		// Initialize theme system
 		ThemeManager.init();
+
+		// Initialize mod system (discovers packages, restores enabled state & load order)
+		com.shatteredpixel.shatteredpixeldungeon.mods.ModInitializer.initializeModSystem();
 
 		Music.INSTANCE.enable(SPDSettings.music());
 		Music.INSTANCE.volume(SPDSettings.musicVol() * SPDSettings.musicVol() / 100f);

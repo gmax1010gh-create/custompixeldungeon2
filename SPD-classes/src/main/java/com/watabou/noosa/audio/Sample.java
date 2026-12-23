@@ -119,7 +119,18 @@ public enum Sample {
 	public synchronized void load( final String asset){
 		if (asset != null) {
 			try {
-				Sound newSound = Gdx.audio.newSound(Gdx.files.internal(asset));
+				com.badlogic.gdx.files.FileHandle handle = null;
+				if (Game.assetFileResolver != null) {
+					handle = Game.assetFileResolver.resolve(asset);
+				}
+				if (handle == null || !handle.exists()) {
+					String path = asset;
+					if (Game.assetRemapper != null) {
+						path = Game.assetRemapper.remap(path);
+					}
+					handle = Gdx.files.internal(path);
+				}
+				Sound newSound = Gdx.audio.newSound(handle);
 				ids.put(asset, newSound);
 			} catch (Exception e){
 				Game.reportException(e);

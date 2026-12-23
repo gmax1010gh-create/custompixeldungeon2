@@ -62,8 +62,8 @@ public class WelcomeScene extends PixelScene {
 
 	@Override
 	public void create() {
-		// Ensure Custom Mode is off for the welcome screen
-		SPDSettings.customMode(false);
+		// Ensure all special game modes are off for the welcome screen
+		SPDSettings.clearAllModes();
 		super.create();
 
 		final int previousVersion = SPDSettings.version();

@@ -52,7 +52,18 @@ public class BitmapCache {
 		} else {
 			
 			try {
-				Pixmap bmp = new Pixmap( Gdx.files.internal(assetName) );
+				com.badlogic.gdx.files.FileHandle handle = null;
+				if (Game.assetFileResolver != null) {
+					handle = Game.assetFileResolver.resolve(assetName);
+				}
+				if (handle == null || !handle.exists()) {
+					String path = assetName;
+					if (Game.assetRemapper != null) {
+						path = Game.assetRemapper.remap(path);
+					}
+					handle = Gdx.files.internal(path);
+				}
+				Pixmap bmp = new Pixmap( handle );
 				layer.put( assetName, bmp );
 				return bmp;
 			} catch (Exception e) {

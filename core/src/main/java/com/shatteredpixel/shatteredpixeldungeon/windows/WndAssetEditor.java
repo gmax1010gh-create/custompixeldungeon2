@@ -1,134 +1,273 @@
 package com.shatteredpixel.shatteredpixeldungeon.windows;
 
+import com.shatteredpixel.shatteredpixeldungeon.Chrome;
 import com.shatteredpixel.shatteredpixeldungeon.mods.Mod;
+import com.shatteredpixel.shatteredpixeldungeon.mods.ModMetadata;
+import com.shatteredpixel.shatteredpixeldungeon.mods.ModStorageManager;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
-import com.shatteredpixel.shatteredpixeldungeon.ui.*;
-import com.watabou.noosa.Camera;
-import com.watabou.noosa.Game;
+import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
+import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
+import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
+import com.shatteredpixel.shatteredpixeldungeon.ui.StyledButton;
+import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.ui.Component;
-import com.watabou.utils.PlatformSupport;
-import com.watabou.utils.RectF;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
- * Asset replacement editor window.
- * Allows users to view and modify which game assets are replaced by a mod.
- * Two-column layout: original asset | custom replacement
+ * Asset override manager built on WndCustomizationBase.
+ * Allows selecting vanilla asset target paths (sprites, interfaces, music, sounds)
+ * and attaching local replacement files (.png, .jpg, .ogg, .wav, .mp3, .json, .txt, .frag, .vert).
  */
-public class WndAssetEditor extends Window {
-    private Mod mod;
-    private int windowWidth;
-    private int windowHeight;
+public class WndAssetEditor extends WndCustomizationBase {
 
+    private static final String[] PRESET_TARGETS = new String[] {
+        "sprites/warrior.png",
+        "sprites/mage.png",
+        "sprites/rogue.png",
+        "sprites/huntress.png",
+        "sprites/duelist.png",
+        "sprites/cleric.png",
+        "sprites/rat.png",
+        "sprites/gnoll.png",
+        "sprites/goo.png",
+        "interfaces/banners.png",
+        "interfaces/toolbar.png",
+        "music/sewers_1.ogg",
+        "music/theme_1.ogg",
+        "sounds/hit.mp3",
+        "sounds/click.mp3",
+        "Custom path..."
+    };
+
+    private static final String[] ASSET_EXTENSIONS = new String[] {
+        ".png", ".jpg", ".ogg", ".wav", ".mp3", ".json", ".txt", ".frag", ".vert"
+    };
+
+    private final Mod viewOnlyMod;
+    private final Map<String, File> attachedAssets;
+    private final List<Mod.AssetReplacement> assetEntries;
+    private final Runnable onChanged;
+    private final boolean readOnly;
+
+    /**
+     * Read-only inspector mode for an already-installed mod.
+     */
     public WndAssetEditor(Mod mod) {
-        super();
-        this.mod = mod;
-
-        // CRITICAL FIX: Camera.main null check with PixelScene.uiCamera fallback
-        Camera cam = Camera.main != null ? Camera.main : PixelScene.uiCamera;
-
-        // Calculate responsive window size
-        RectF all = Game.platform.getSafeInsets(PlatformSupport.INSET_ALL);
-        RectF blk = Game.platform.getSafeInsets(PlatformSupport.INSET_BLK);
-        all.left = blk.left;
-        all.right = blk.right;
-        RectF scaled = all.scale(1f / PixelScene.defaultZoom);
-        int availW = (int) (cam.width - scaled.left - scaled.right);
-        int availH = (int) (cam.height - scaled.top - scaled.bottom);
-        windowWidth = (int) (availW * 0.95f);
-        windowHeight = (int) (availH * 0.88f);
-        resize(windowWidth, windowHeight);
-
-        // Build content
-        Component content = new Component();
-        int contentHeight = buildContent(content, windowWidth);
-        content.setSize(windowWidth, contentHeight);
-
-        // Add scrollable content
-        ScrollPane sp = new ScrollPane(content);
-        add(sp);
-        sp.setRect(0, 0, windowWidth, windowHeight);
-
-        // Exit button
-        ExitButton btnExit = new ExitButton() {
-            @Override
-            protected void onClick() {
-                hide();
-            }
-        };
-        btnExit.setPos(windowWidth - btnExit.width() - 5, 5);
-        add(btnExit);
+        super("Assets: " + (mod != null ? mod.name : "Mod"), Icons.DISPLAY);
+        this.viewOnlyMod = mod;
+        this.attachedAssets = new LinkedHashMap<>();
+        this.assetEntries = mod != null && mod.assets != null ? mod.assets : new ArrayList<>();
+        this.onChanged = null;
+        this.readOnly = true;
+        initUI();
     }
 
     /**
-     * Build asset editor content
+     * Editable mode used by WndModCreator to attach, replace, or remove override files.
      */
-    private int buildContent(Component parent, int w) {
-        int y = 12;
+    public WndAssetEditor(Map<String, File> attachedAssets,
+                          List<Mod.AssetReplacement> assetEntries,
+                          Runnable onChanged) {
+        super("Asset Overrides", Icons.DISPLAY);
+        this.viewOnlyMod = null;
+        this.attachedAssets = attachedAssets != null ? attachedAssets : new LinkedHashMap<>();
+        this.assetEntries = assetEntries != null ? assetEntries : new ArrayList<>();
+        this.onChanged = onChanged;
+        this.readOnly = false;
+        initUI();
+    }
 
-        // Title
-        RenderedTextBlock title = PixelScene.renderTextBlock("Asset Replacements", 12);
-        title.hardlight(TITLE_COLOR);
-        title.setPos((w - title.width()) / 2, y);
-        parent.add(title);
-        y += title.height() + 12;
+    @Override
+    protected boolean requiresCustomMode() {
+        return false;
+    }
 
-        // Instructions
-        RenderedTextBlock instructions = PixelScene.renderTextBlock(
-            "This mod replaces " + mod.assets.size() + " game asset(s)", 8);
-        instructions.hardlight(0xCCCCCC);
-        instructions.setPos(12, y);
-        parent.add(instructions);
-        y += instructions.height() + 12;
+    @Override
+    protected boolean showResetButton() {
+        return false;
+    }
 
-        // Asset list
-        if (mod.assets.isEmpty()) {
-            RenderedTextBlock empty = PixelScene.renderTextBlock("No asset replacements", 8);
-            empty.hardlight(0x999999);
-            empty.setPos(12, y);
-            parent.add(empty);
-            y += 30;
-        } else {
-            for (Mod.AssetReplacement asset : mod.assets) {
-                y = buildAssetItem(parent, w, y, asset);
-            }
+    @Override
+    protected int getPreferredMaxWidth() {
+        return 320;
+    }
+
+    @Override
+    protected int getPreferredMaxHeight() {
+        return 260;
+    }
+
+    @Override
+    public void updateModifiedBadge() {
+        // Clean header
+    }
+
+    @Override
+    protected float buildSingleContent(Component parent, float cw) {
+        float x = padX();
+        float y = 6;
+        boolean compact = isCompact();
+        int btnH = compact ? 16 : 18;
+
+        RenderedTextBlock info = PixelScene.renderTextBlock(
+            readOnly
+                ? "Declared asset replacements (" + assetEntries.size() + ")."
+                : "Attach PNG/JPG/OGG/WAV/MP3 files to override vanilla game assets in Modded runs.",
+            6);
+        info.hardlight(COLOR_DEFAULT);
+        info.maxWidth((int) cw);
+        info.setPos(x, y);
+        parent.add(info);
+        y = info.bottom() + 6;
+
+        if (!readOnly) {
+            RedButton btnAdd = new RedButton("+ Add Asset Override", compact ? 6 : 7) {
+                @Override
+                protected void onClick() {
+                    pickTargetAsset();
+                }
+            };
+            btnAdd.setRect(x, y, cw, btnH);
+            parent.add(btnAdd);
+            y += btnH + 8;
         }
 
-        y += 12;
-        return y;
+        if (assetEntries.isEmpty()) {
+            RenderedTextBlock empty = PixelScene.renderTextBlock(
+                "No asset overrides attached yet.", 7);
+            empty.hardlight(COLOR_MUTED);
+            empty.setPos(x + (cw - empty.width()) / 2f, y + 10);
+            parent.add(empty);
+            return empty.bottom() + 20;
+        }
+
+        for (int i = 0; i < assetEntries.size(); i++) {
+            Mod.AssetReplacement entry = assetEntries.get(i);
+            y = addAssetCard(parent, x, y, cw, entry, compact, btnH);
+        }
+
+        return y + 4;
     }
 
-    /**
-     * Build a single asset item
-     */
-    private int buildAssetItem(Component parent, int w, int y, Mod.AssetReplacement asset) {
-        // Original asset path
-        RenderedTextBlock originalLabel = PixelScene.renderTextBlock("Original:", 7);
-        originalLabel.hardlight(TITLE_COLOR);
-        originalLabel.setPos(12, y);
-        parent.add(originalLabel);
+    private float addAssetCard(Component parent, float x, float y, float cw,
+                               Mod.AssetReplacement entry, boolean compact, int btnH) {
+        File localFile = attachedAssets.get(entry.replacementPath);
+        if (localFile == null && viewOnlyMod != null) {
+            File cacheDir = ModStorageManager.getInstance().getExtractedCacheDir(viewOnlyMod.id);
+            File candidate = new File(cacheDir, entry.replacementPath);
+            if (candidate.exists()) localFile = candidate;
+        }
 
-        RenderedTextBlock originalPath = PixelScene.renderTextBlock(asset.originalAsset, 6);
-        originalPath.hardlight(0xCCCCCC);
-        originalPath.maxWidth(w - 24);
-        originalPath.setPos(12, y + 8);
-        parent.add(originalPath);
+        RenderedTextBlock origLbl = PixelScene.renderTextBlock("Target: " + entry.originalAsset, 6);
+        origLbl.hardlight(COLOR_ACCENT);
+        origLbl.maxWidth((int) (cw - 8));
 
-        y += originalPath.height() + 4;
+        String replDetail = entry.replacementPath;
+        if (localFile != null && localFile.exists()) {
+            replDetail += "  (" + ModMetadata.formatFileSize(localFile.length()) + ")";
+        }
+        RenderedTextBlock replLbl = PixelScene.renderTextBlock("File: " + replDetail, 6);
+        replLbl.hardlight(localFile != null && localFile.exists() ? 0x66FF88 : COLOR_WARNING);
+        replLbl.maxWidth((int) (cw - 8));
 
-        // Replacement asset path
-        RenderedTextBlock replacementLabel = PixelScene.renderTextBlock("Replacement:", 7);
-        replacementLabel.hardlight(TITLE_COLOR);
-        replacementLabel.setPos(12, y);
-        parent.add(replacementLabel);
+        float cardH = origLbl.height() + replLbl.height() + 10 + (readOnly ? 0 : btnH + 4);
+        ColorBlock bg = new ColorBlock(cw, cardH, 0x55222233);
+        bg.x = x;
+        bg.y = y;
+        parent.add(bg);
 
-        RenderedTextBlock replacementPath = PixelScene.renderTextBlock(asset.replacementPath, 6);
-        replacementPath.hardlight(0x44FF44);
-        replacementPath.maxWidth(w - 24);
-        replacementPath.setPos(12, y + 8);
-        parent.add(replacementPath);
+        origLbl.setPos(x + 4, y + 4);
+        parent.add(origLbl);
+        replLbl.setPos(x + 4, origLbl.bottom() + 2);
+        parent.add(replLbl);
 
-        y += replacementPath.height() + 12;
+        if (!readOnly) {
+            float by = replLbl.bottom() + 4;
+            float gap = 4f;
+            float halfW = (cw - 8 - gap) / 2f;
 
-        return y;
+            StyledButton btnReplace = new StyledButton(Chrome.Type.GREY_BUTTON, "Replace", 6) {
+                @Override
+                protected void onClick() {
+                    pickFileForTarget(entry.originalAsset);
+                }
+            };
+            btnReplace.setRect(x + 4, by, halfW, btnH);
+            parent.add(btnReplace);
+
+            RedButton btnRemove = new RedButton("Remove", 6) {
+                @Override
+                protected void onClick() {
+                    attachedAssets.remove(entry.replacementPath);
+                    assetEntries.remove(entry);
+                    if (onChanged != null) onChanged.run();
+                    rebuildContent();
+                }
+            };
+            btnRemove.setRect(x + 4 + halfW + gap, by, cw - 8 - halfW - gap, btnH);
+            parent.add(btnRemove);
+        }
+
+        return y + cardH + 4;
+    }
+
+    private void pickTargetAsset() {
+        showModal(new WndOptions(
+            Icons.get(Icons.DISPLAY),
+            "Select Vanilla Asset Target",
+            "Choose which game asset to replace:",
+            PRESET_TARGETS
+        ) {
+            @Override
+            protected void onSelect(int index) {
+                if (index < 0 || index >= PRESET_TARGETS.length) return;
+                String chosen = PRESET_TARGETS[index];
+                if ("Custom path...".equals(chosen)) {
+                    showModal(new WndTextInput(
+                        "Custom Target Path",
+                        "Example: sprites/warrior.png or music/sewers_1.ogg",
+                        "sprites/",
+                        120,
+                        false,
+                        "Next",
+                        "Cancel"
+                    ) {
+                        @Override
+                        public void onSelect(boolean positive, String text) {
+                            if (positive && text != null && !text.trim().isEmpty()) {
+                                pickFileForTarget(text.trim().replace('\\', '/'));
+                            }
+                        }
+                    });
+                } else {
+                    pickFileForTarget(chosen);
+                }
+            }
+        });
+    }
+
+    private void pickFileForTarget(String targetPath) {
+        showModal(new WndFilePicker(
+            "Pick Replacement for " + new File(targetPath).getName(),
+            ASSET_EXTENSIONS,
+            (file) -> {
+                if (file == null || !file.exists()) return;
+                final String normalizedTarget = targetPath.replace('\\', '/').replaceFirst("^/+", "");
+                String zipEntryPath = "assets/" + normalizedTarget;
+
+                // Remove existing entry for same target
+                assetEntries.removeIf(a -> a.originalAsset.equalsIgnoreCase(normalizedTarget));
+                attachedAssets.put(zipEntryPath, file);
+                assetEntries.add(new Mod.AssetReplacement(normalizedTarget, zipEntryPath));
+
+                if (onChanged != null) onChanged.run();
+                rebuildContent();
+            }
+        ));
     }
 }

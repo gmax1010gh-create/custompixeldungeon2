@@ -535,7 +535,9 @@ public abstract class WndCustomizationBase extends Window {
 		float cw = contentWidth();
 		float contentH;
 
-		if (requiresCustomMode() && !SPDSettings.customMode()) {
+		if (requiresCustomMode() && com.shatteredpixel.shatteredpixeldungeon.Customizations.hasActiveEnabledMods()) {
+			contentH = buildModsActiveGate(scrollContent, cw);
+		} else if (requiresCustomMode() && !SPDSettings.customMode()) {
 			contentH = buildCustomModeGate(scrollContent, cw);
 		} else if (!tabEntries.isEmpty()) {
 			contentH = tabEntries.get(activeTabIndex).builder.build(scrollContent, cw);
@@ -550,6 +552,48 @@ public abstract class WndCustomizationBase extends Window {
 
 		updateModifiedBadge();
 		onAfterRefresh();
+	}
+
+	private float buildModsActiveGate(Component parent, float cw) {
+		float y = 14;
+		Image warnIcon = Icons.get(Icons.WARNING);
+		warnIcon.hardlight(0xFFFF8844);
+		warnIcon.x = padX() + (cw - warnIcon.width()) / 2f;
+		warnIcon.y = y;
+		parent.add(warnIcon);
+		y = warnIcon.y + warnIcon.height() + 6;
+
+		RenderedTextBlock heading = PixelScene.renderTextBlock("Customizations Disabled", compact ? 8 : 9);
+		heading.hardlight(Window.TITLE_COLOR);
+		heading.maxWidth((int) cw);
+		heading.align(RenderedTextBlock.CENTER_ALIGN);
+		heading.setPos(padX() + (cw - heading.width()) / 2f, y);
+		parent.add(heading);
+		y = heading.bottom() + 6;
+
+		RenderedTextBlock msg = PixelScene.renderTextBlock(
+				"Active mods are currently enabled.\n\nDisable all mods in Modifications to edit or play " + windowTitle + " customizations.",
+				compact ? 7 : 8);
+		msg.maxWidth((int) cw);
+		msg.align(RenderedTextBlock.CENTER_ALIGN);
+		msg.setPos(padX() + (cw - msg.width()) / 2f, y);
+		parent.add(msg);
+		y = msg.bottom() + 10;
+
+		int btnH = AccessibilityConstants.getButtonHeight();
+		RedButton btnMods = new RedButton("Open Modifications", compact ? 7 : 8) {
+			@Override
+			protected void onClick() {
+				super.onClick();
+				hide();
+				ShatteredPixelDungeon.switchNoFade(
+						com.shatteredpixel.shatteredpixeldungeon.scenes.ModificationsScene.class);
+			}
+		};
+		btnMods.icon(Icons.get(Icons.CHANGES));
+		btnMods.setRect(padX(), y, cw, btnH);
+		parent.add(btnMods);
+		return btnMods.bottom() + 12;
 	}
 
 	private float buildCustomModeGate(Component parent, float cw) {
@@ -574,6 +618,10 @@ public abstract class WndCustomizationBase extends Window {
 			@Override
 			protected void onClick() {
 				super.onClick();
+				if (com.shatteredpixel.shatteredpixeldungeon.Customizations.hasActiveEnabledMods()) {
+					rebuildContent();
+					return;
+				}
 				SPDSettings.customMode(true);
 				rebuildContent();
 			}

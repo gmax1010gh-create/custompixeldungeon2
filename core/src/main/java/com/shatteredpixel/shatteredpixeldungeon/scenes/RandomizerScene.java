@@ -695,12 +695,11 @@ public class RandomizerScene extends PixelScene {
     }
 
     private void startRandomizedGame() {
-        // Mark as randomizer mode for separate save files
+        // Isolate randomizer mode from custom and modded modes
         SPDSettings.randomizerMode(true);
-        // Also enable custom mode as randomizer is a type of custom run
-        SPDSettings.customMode(true);
+        GamesInProgress.clearCache();
 
-        // Mark as a custom run so Dungeon.isCustomRun() returns true
+        // Mark as a custom run so Dungeon.isCustomRun() returns true for randomization logic
         config.isCustomRun = true;
 
         // Store config in Dungeon
@@ -710,19 +709,15 @@ public class RandomizerScene extends PixelScene {
         RandomizationCoordinator.get().initialize(config);
 
         // Check for existing randomizer saves (slots 201-205)
-        java.util.ArrayList<GamesInProgress.Info> randomizerGames = new java.util.ArrayList<>();
-        for (int i = 201; i <= 205; i++) {
-            GamesInProgress.Info info = GamesInProgress.check(i);
-            if (info != null)
-                randomizerGames.add(info);
-        }
+        java.util.ArrayList<GamesInProgress.Info> randomizerGames = GamesInProgress.checkRange(
+                GamesInProgress.RANDOMIZER_SLOT_START, GamesInProgress.RANDOMIZER_SLOT_END);
 
         if (randomizerGames.size() > 0) {
             // Existing saves found - go to game selection
             ShatteredPixelDungeon.switchNoFade(StartScene.class);
         } else {
             // No saves - start new game
-            GamesInProgress.curSlot = 201; // First randomizer slot
+            GamesInProgress.curSlot = GamesInProgress.RANDOMIZER_SLOT_START; // First randomizer slot
 
             // If random hero class is enabled, pre-select a random hero
             if (config.randomization.randomHeroClass) {

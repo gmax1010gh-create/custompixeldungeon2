@@ -1,50 +1,34 @@
 -- Damage Modifier Mod
--- Demonstrates damage modification and combat hooks
+-- Reduces incoming hero damage by 20% using the HERO_TAKE_DAMAGE hook.
 
--- Configuration
-local DAMAGE_REDUCTION = 0.20  -- 20% damage reduction
+local DAMAGE_REDUCTION = 0.20
 
--- Called when the mod is loaded
 function onLoad()
-    print("Damage Modifier mod loaded!")
-    spd.log("INFO", "Damage reduction set to " .. (DAMAGE_REDUCTION * 100) .. "%")
+    spd.log("INFO", "Damage Modifier loaded (-20% incoming hero damage)")
     return true
 end
 
--- Called when the hero takes damage
-function onHeroTakeDamage(damage, source)
-    -- Calculate reduced damage
-    local originalDamage = damage
-    local reducedDamage = math.floor(damage * (1.0 - DAMAGE_REDUCTION))
-
-    -- Ensure minimum damage of 1
-    if reducedDamage < 1 and damage > 0 then
-        reducedDamage = 1
+function onHeroTakeDamage(ctx)
+    local damage = (ctx and ctx.damage) or 0
+    if damage <= 0 then
+        return { damage = damage }
     end
 
-    -- Log the reduction
-    local reduction = originalDamage - reducedDamage
-    if reduction > 0 then
-        print("Damage reduced: " .. originalDamage .. " -> " .. reducedDamage .. " (-" .. reduction .. ")")
-        spd.log("DEBUG", "Reduced " .. reduction .. " damage from " .. tostring(source))
+    local reduced = math.floor(damage * (1.0 - DAMAGE_REDUCTION))
+    if reduced < 1 then
+        reduced = 1
     end
 
-    -- Return the modified damage value
-    return reducedDamage
+    local saved = damage - reduced
+    if saved > 0 then
+        spd.log("DEBUG", "Reduced damage: " .. damage .. " -> " .. reduced .. " (-" .. saved .. ")")
+    end
+
+    return {
+        modifications = {
+            damage = reduced
+        }
+    }
 end
 
--- Called when the hero deals damage
-function onHeroDealDamage(damage, target)
-    print("Hero dealt " .. damage .. " damage to " .. tostring(target))
-    -- Return unmodified damage (could be modified here)
-    return damage
-end
-
--- Called on combat start
-function onCombatStart(enemy)
-    print("Combat started with " .. tostring(enemy))
-    return true
-end
-
--- Return success
 return true

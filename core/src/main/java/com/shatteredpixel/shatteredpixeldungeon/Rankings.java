@@ -65,8 +65,29 @@ public enum Rankings {
 	
 	public static final int TABLE_SIZE	= 11;
 	
-	public static final String RANKINGS_FILE = "rankings.dat";
-	
+	public static final String RANKINGS_FILE            = "rankings.dat";
+	public static final String CUSTOM_RANKINGS_FILE     = "custom_rankings.dat";
+	public static final String RANDOMIZER_RANKINGS_FILE = "randomizer_rankings.dat";
+	public static final String MODDED_RANKINGS_FILE     = "modded_rankings.dat";
+
+	private String loadedFile = null;
+
+	public static String getRankingsFile() {
+		if (Dungeon.isModdedRun()) {
+			return MODDED_RANKINGS_FILE;
+		} else if (SPDSettings.randomizerMode() || Dungeon.isCustomRun()) {
+			return RANDOMIZER_RANKINGS_FILE;
+		} else if (SPDSettings.customMode() || Customizations.isActiveCustomGameplay()) {
+			return CUSTOM_RANKINGS_FILE;
+		}
+		return RANKINGS_FILE;
+	}
+
+	private static boolean isSpecialRun() {
+		return Dungeon.isModdedRun() || Dungeon.isCustomRun()
+				|| SPDSettings.moddedMode() || SPDSettings.randomizerMode() || SPDSettings.customMode();
+	}
+
 	public ArrayList<Record> records;
 	public int lastRecord;
 	public int totalNumber;
@@ -123,9 +144,8 @@ public enum Rankings {
 		rec.customSeed  = Dungeon.customSeedText;
 		rec.daily       = Dungeon.daily;
 
-		// Only validate high score achievement if NOT in custom run
-		// Custom run scoring is handled separately
-		if (!Dungeon.isCustomRun()) {
+		// Only validate high score achievement on vanilla Normal runs
+		if (!isSpecialRun()) {
 			Badges.validateHighScore( rec.score );
 		}
 		
@@ -174,8 +194,8 @@ public enum Rankings {
 			}
 		}
 
-		// Only validate games played achievement if NOT in custom run
-		if (!Dungeon.isCustomRun()) {
+		// Only validate games played achievement on vanilla Normal runs
+		if (!isSpecialRun()) {
 			Badges.validateGamesPlayed();
 		}
 		
@@ -417,7 +437,7 @@ public enum Rankings {
 		bundle.put(DAILY_HISTORY_SCORES, scores);
 
 		try {
-			FileUtils.bundleToFile( RANKINGS_FILE, bundle);
+			FileUtils.bundleToFile( getRankingsFile(), bundle);
 		} catch (IOException e) {
 			ShatteredPixelDungeon.reportException(e);
 		}
@@ -425,15 +445,19 @@ public enum Rankings {
 	}
 	
 	public void load() {
-		
-		if (records != null) {
+		String targetFile = getRankingsFile();
+		if (records != null && targetFile.equals(loadedFile)) {
 			return;
 		}
 		
+		loadedFile = targetFile;
 		records = new ArrayList<>();
+		lastRecord = totalNumber = wonNumber = 0;
+		latestDaily = null;
+		dailyScoreHistory.clear();
 		
 		try {
-			Bundle bundle = FileUtils.bundleFromFile( RANKINGS_FILE );
+			Bundle bundle = FileUtils.bundleFromFile( targetFile );
 			
 			for (Bundlable record : bundle.getCollection( RECORDS )) {
 				records.add( (Record)record );
@@ -477,6 +501,7 @@ public enum Rankings {
 
 	//clears all loaded data
 	public void unload(){
+		loadedFile = null;
 		records = null;
 		lastRecord = totalNumber = wonNumber = 0;
 		latestDaily = null;

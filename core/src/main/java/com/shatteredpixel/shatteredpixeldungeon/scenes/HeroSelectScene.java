@@ -556,7 +556,9 @@ public class HeroSelectScene extends PixelScene {
 	@Override
 	protected void onBackPressed() {
 		if (btnExit.active){
-			if (SPDSettings.randomizerMode()) {
+			if (SPDSettings.moddedMode()) {
+				ShatteredPixelDungeon.switchScene(ModificationsScene.class);
+			} else if (SPDSettings.randomizerMode()) {
 				ShatteredPixelDungeon.switchScene(RandomizerScene.class);
 			} else if (SPDSettings.customMode()) {
 				ShatteredPixelDungeon.switchScene(CustomizerScene.class);
@@ -669,7 +671,7 @@ public class HeroSelectScene extends PixelScene {
 
 							if (positive && seed != -1){
 
-								for (GamesInProgress.Info info : GamesInProgress.checkAll()){
+								for (GamesInProgress.Info info : GamesInProgress.checkAllForMode()){
 									if (info.customSeed.isEmpty() && info.seed == seed){
 										SPDSettings.customSeed("");
 										icon.resetColor();
@@ -721,7 +723,7 @@ public class HeroSelectScene extends PixelScene {
 						return;
 					}
 
-					for (GamesInProgress.Info game : GamesInProgress.checkAll()){
+					for (GamesInProgress.Info game : GamesInProgress.checkAllForMode()){
 						if (game.daily){
 							ShatteredPixelDungeon.scene().addToFront(new WndMessage(Messages.get(HeroSelectScene.class, "daily_existing")));
 							return;

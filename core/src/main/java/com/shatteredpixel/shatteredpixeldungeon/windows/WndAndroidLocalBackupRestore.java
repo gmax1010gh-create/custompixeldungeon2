@@ -194,7 +194,7 @@ public class WndAndroidLocalBackupRestore extends Window {
 							public void buttonPressed() {
 								String failures = "";
 
-								for (int i = 0; i < GamesInProgress.MAX_SLOTS; i++){
+								for (int i = GamesInProgress.NORMAL_SLOT_START; i <= GamesInProgress.NORMAL_SLOT_END; i++){
 									if (GamesInProgress.gameExists(i)){
 										Dungeon.deleteGame(i, true);
 									}

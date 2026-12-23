@@ -26,6 +26,7 @@ public enum HookPoint {
 
     // Item events
     ITEM_DROP("When item is generated as drop"),
+    ITEM_PICKUP("When item is picked up"),
     ITEM_IDENTIFY("When item is identified"),
     ITEM_UPGRADE("When item is upgraded"),
     ITEM_DEGRADE("When item degrades"),

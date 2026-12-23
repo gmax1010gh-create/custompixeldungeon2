@@ -117,32 +117,8 @@ dependencies {
     natives "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-x86_64"
     implementation "com.badlogicgames.gdx-controllers:gdx-controllers-android:$gdxControllersVersion"
 
-    // === Firebase Marketplace Integration ===
-    implementation platform('com.google.firebase:firebase-bom:33.1.0')
-    implementation 'com.google.firebase:firebase-firestore'
-    implementation 'com.google.firebase:firebase-storage'
-    implementation 'com.google.firebase:firebase-auth'
-    implementation 'com.google.firebase:firebase-analytics'
-    // =========================================================
-
-    // Google Play Billing Library for in-app purchases
-    implementation 'com.android.billingclient:billing:6.0.1'
-
-    // Google Sign-In for authentication
-    implementation 'com.google.android.gms:play-services-auth:20.7.0'
-
     // AndroidX dependencies for compatibility
     implementation 'androidx.annotation:annotation:1.7.0'
-}
-
-// Fix duplicate class conflicts between Firebase and other Google libraries
-configurations.all {
-    // Exclude conflicting proto libraries - Firebase uses its own bundled versions
-    exclude group: 'com.google.api.grpc', module: 'proto-google-cloud-firestore-v1'
-    exclude group: 'com.google.api.grpc', module: 'proto-google-cloud-firestore-bundle-v1'
-    exclude group: 'com.google.api.grpc', module: 'proto-google-common-protos'
-    // Exclude protobuf-java in favor of protobuf-javalite for Android
-    exclude group: 'com.google.protobuf', module: 'protobuf-java'
 }
 
 // called every time gradle gets executed, takes the native dependencies of

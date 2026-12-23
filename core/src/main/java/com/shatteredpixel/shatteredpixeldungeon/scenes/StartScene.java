@@ -78,7 +78,9 @@ public class StartScene extends PixelScene {
 		add(btnExit);
 
 		String titleStr = Messages.get(this, "title");
-		if (SPDSettings.randomizerMode()) {
+		if (SPDSettings.moddedMode()) {
+			titleStr = "Modded Saves";
+		} else if (SPDSettings.randomizerMode()) {
 			titleStr = "Randomizer Saves";
 		} else if (SPDSettings.customMode()) {
 			titleStr = "Custom Mode Saves";
@@ -96,33 +98,26 @@ public class StartScene extends PixelScene {
 		int maxSlots;
 		int firstSlot;
 
-		if (SPDSettings.randomizerMode()) {
+		if (SPDSettings.moddedMode()) {
+			// Modded mode: check slots 301-305
+			games = GamesInProgress.checkRange(GamesInProgress.MODDED_SLOT_START, GamesInProgress.MODDED_SLOT_END);
+			maxSlots = GamesInProgress.MODDED_SLOT_END - GamesInProgress.MODDED_SLOT_START + 1;
+			firstSlot = GamesInProgress.MODDED_SLOT_START;
+		} else if (SPDSettings.randomizerMode()) {
 			// Randomizer mode: check slots 201-205
-			games = new ArrayList<>();
-			for (int i = 201; i <= 205; i++) {
-				GamesInProgress.Info info = GamesInProgress.check(i);
-				if (info != null)
-					games.add(info);
-			}
-			sortGames(games);
-			maxSlots = 5;
-			firstSlot = 201;
+			games = GamesInProgress.checkRange(GamesInProgress.RANDOMIZER_SLOT_START, GamesInProgress.RANDOMIZER_SLOT_END);
+			maxSlots = GamesInProgress.RANDOMIZER_SLOT_END - GamesInProgress.RANDOMIZER_SLOT_START + 1;
+			firstSlot = GamesInProgress.RANDOMIZER_SLOT_START;
 		} else if (SPDSettings.customMode()) {
 			// Custom mode: check slots 101-105
-			games = new ArrayList<>();
-			for (int i = 101; i <= 105; i++) {
-				GamesInProgress.Info info = GamesInProgress.check(i);
-				if (info != null)
-					games.add(info);
-			}
-			sortGames(games);
-			maxSlots = 5;
-			firstSlot = 101;
+			games = GamesInProgress.checkRange(GamesInProgress.CUSTOM_SLOT_START, GamesInProgress.CUSTOM_SLOT_END);
+			maxSlots = GamesInProgress.CUSTOM_SLOT_END - GamesInProgress.CUSTOM_SLOT_START + 1;
+			firstSlot = GamesInProgress.CUSTOM_SLOT_START;
 		} else {
-			// Regular mode: check slots 1-4
+			// Regular mode: check slots 1..MAX_SLOTS
 			games = GamesInProgress.checkAll();
 			maxSlots = GamesInProgress.MAX_SLOTS;
-			firstSlot = 1;
+			firstSlot = GamesInProgress.NORMAL_SLOT_START;
 		}
 
 		int slotCount = Math.min(maxSlots, games.size() + 1);
@@ -208,7 +203,9 @@ public class StartScene extends PixelScene {
 
 	@Override
 	protected void onBackPressed() {
-		if (SPDSettings.randomizerMode()) {
+		if (SPDSettings.moddedMode()) {
+			ShatteredPixelDungeon.switchNoFade(ModificationsScene.class);
+		} else if (SPDSettings.randomizerMode()) {
 			ShatteredPixelDungeon.switchNoFade(RandomizerScene.class);
 		} else if (SPDSettings.customMode()) {
 			ShatteredPixelDungeon.switchNoFade(CustomizerScene.class);
@@ -329,18 +326,26 @@ public class StartScene extends PixelScene {
 				}
 
 				long diff = Game.realTime - info.lastPlayed;
+				String playedText;
 				if (diff > 99L * 30 * 24 * 60 * 60_000) {
-					lastPlayed.text(" "); // show no text for >99 months ago
+					playedText = " "; // show no text for >99 months ago
 				} else if (diff < 60_000) {
-					lastPlayed.text(Messages.get(StartScene.class, "one_minute_ago"));
+					playedText = Messages.get(StartScene.class, "one_minute_ago");
 				} else if (diff < 2 * 60 * 60_000) {
-					lastPlayed.text(Messages.get(StartScene.class, "minutes_ago", diff / 60_000));
+					playedText = Messages.get(StartScene.class, "minutes_ago", diff / 60_000);
 				} else if (diff < 2 * 24 * 60 * 60_000) {
-					lastPlayed.text(Messages.get(StartScene.class, "hours_ago", diff / (60 * 60_000)));
+					playedText = Messages.get(StartScene.class, "hours_ago", diff / (60 * 60_000));
 				} else if (diff < 2L * 30 * 24 * 60 * 60_000) {
-					lastPlayed.text(Messages.get(StartScene.class, "days_ago", diff / (24 * 60 * 60_000)));
+					playedText = Messages.get(StartScene.class, "days_ago", diff / (24 * 60 * 60_000));
 				} else {
-					lastPlayed.text(Messages.get(StartScene.class, "months_ago", diff / (30L * 24 * 60 * 60_000)));
+					playedText = Messages.get(StartScene.class, "months_ago", diff / (30L * 24 * 60 * 60_000));
+				}
+				if (GamesInProgress.isModdedSlot(slot)) {
+					int mc = info.activeMods != null ? info.activeMods.size() : 0;
+					String modTag = mc == 1 ? "1 mod" : (mc + " mods");
+					lastPlayed.text(playedText.trim().isEmpty() ? modTag : (modTag + " | " + playedText));
+				} else {
+					lastPlayed.text(playedText);
 				}
 
 				depth.text(Integer.toString(info.depth));
@@ -354,6 +359,11 @@ public class StartScene extends PixelScene {
 					lastPlayed.hardlight(Window.TITLE_COLOR);
 					depth.hardlight(Window.TITLE_COLOR);
 					level.hardlight(Window.TITLE_COLOR);
+				} else if (GamesInProgress.isModdedSlot(slot)) {
+					name.hardlight(0x66DDFF);
+					lastPlayed.hardlight(0x99EEFF);
+					depth.resetColor();
+					level.resetColor();
 				} else {
 					name.resetColor();
 					lastPlayed.resetColor();
@@ -369,6 +379,8 @@ public class StartScene extends PixelScene {
 					}
 				} else if (!info.customSeed.isEmpty()) {
 					steps.hardlight(1f, 1.5f, 0.67f);
+				} else if (GamesInProgress.isModdedSlot(slot)) {
+					steps.hardlight(0.4f, 0.85f, 1f);
 				}
 
 			}

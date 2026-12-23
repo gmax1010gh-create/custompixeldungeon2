@@ -80,7 +80,8 @@ public class WndGame extends Window {
 				@Override
 				protected void onClick() {
 					GamesInProgress.selectedClass = Dungeon.hero.heroClass;
-					GamesInProgress.curSlot = GamesInProgress.firstEmpty();
+					int nextSlot = GamesInProgress.firstEmptyForMode();
+					GamesInProgress.curSlot = nextSlot != -1 ? nextSlot : GamesInProgress.activeModeSlotRange()[0];
 					ShatteredPixelDungeon.switchScene(HeroSelectScene.class);
 				}
 			} );
@@ -106,7 +107,11 @@ public class WndGame extends Window {
 				} catch (IOException e) {
 					ShatteredPixelDungeon.reportException(e);
 				}
-				if (SPDSettings.customMode()) {
+				if (SPDSettings.moddedMode()) {
+					Game.switchScene(com.shatteredpixel.shatteredpixeldungeon.scenes.ModificationsScene.class);
+				} else if (SPDSettings.randomizerMode()) {
+					Game.switchScene(com.shatteredpixel.shatteredpixeldungeon.scenes.RandomizerScene.class);
+				} else if (SPDSettings.customMode()) {
 					Game.switchScene(com.shatteredpixel.shatteredpixeldungeon.scenes.CustomizerScene.class);
 				} else {
 					Game.switchScene(TitleScene.class);

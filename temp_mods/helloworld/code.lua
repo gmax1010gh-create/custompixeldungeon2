@@ -1,25 +1,21 @@
 -- Hello World Mod
--- Demonstrates basic mod initialization and event hooks
+-- Demonstrates basic mod lifecycle hooks and HUD notifications.
 
--- Called when the mod is loaded
 function onLoad()
-    print("Hello World mod loaded!")
-    spd.log("INFO", "Hello World mod initialized successfully")
+    spd.log("INFO", "Hello World mod initialized!")
     return true
 end
 
--- Called when the hero levels up
-function onHeroLevelUp(level)
-    print("Hero leveled up to level " .. tostring(level) .. "!")
-    spd.log("INFO", "Hero reached level " .. tostring(level))
+function onGameStart(ctx)
+    spd.glogPositive("Hello World mod is active!")
     return true
 end
 
--- Called on game start
-function onGameStart()
-    print("Game started with Hello World mod active!")
+function onHeroLevelUp(ctx)
+    local level = (ctx and ctx.level) or spd.getHeroLevel()
+    spd.glogPositive("Hello World: Reached level " .. tostring(level) .. "!")
+    spd.healHero(2)
     return true
 end
 
--- Return success
 return true

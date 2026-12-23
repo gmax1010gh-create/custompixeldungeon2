@@ -336,6 +336,11 @@ public class Game implements ApplicationListener {
 		String remap(String path);
 	}
 
+	public interface AssetFileResolver {
+		com.badlogic.gdx.files.FileHandle resolve(String path);
+	}
+
 	public static AssetRemapper assetRemapper;
+	public static AssetFileResolver assetFileResolver;
 
 }

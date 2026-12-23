@@ -2,13 +2,20 @@
   "id": "helloworld",
   "name": "Hello World",
   "version": "1.0.0",
-  "author": "Test",
-  "description": "A simple test mod that demonstrates basic Lua scripting",
+  "author": "CustomPD2",
+  "category": "Utility",
+  "tags": ["example", "starter"],
+  "description": "Simple starter mod demonstrating onLoad, GAME_START, and HERO_LEVEL_UP hooks.",
   "website": "",
-  "minGameVersion": "2.1.0",
-  "maxGameVersion": "",
+  "minGameVersion": "2.3.0",
+  "maxGameVersion": "4.9.9",
   "gameVersions": [],
   "incompatibleVersions": [],
   "conflicts": [],
-  "permissions": ["GAME_STATE_READ"]
+  "permissions": ["MODIFY_HERO"],
+  "hooks": [
+    {"hookId": "GAME_START", "luaFunction": "onGameStart", "priority": 50},
+    {"hookId": "HERO_LEVEL_UP_POST", "luaFunction": "onHeroLevelUp", "priority": 50}
+  ],
+  "assets": []
 }

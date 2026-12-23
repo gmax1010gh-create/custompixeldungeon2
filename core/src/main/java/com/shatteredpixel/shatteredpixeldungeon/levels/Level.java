@@ -653,11 +653,12 @@ public abstract class Level implements Bundlable {
 				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.CHAMPION_FREQUENCY_MULTIPLIER, 1.0f);
 
 		// 0.0x disables champion spawning completely
-		if (SPDSettings.customMode() && champFreq <= 0f) {
+		if (com.shatteredpixel.shatteredpixeldungeon.Customizations.isActiveCustomGameplay() && champFreq <= 0f) {
 			return;
 		}
 
-		if (SPDSettings.customMode() && Dungeon.isChallenged(Challenges.CHAMPION_ENEMIES)
+		if (com.shatteredpixel.shatteredpixeldungeon.Customizations.isActiveCustomGameplay()
+				&& Dungeon.isChallenged(Challenges.CHAMPION_ENEMIES)
 				&& Math.abs(champFreq - 1.0f) > 0.01f) {
 			// Adjust mobsToChampion countdown proportionally to frequency multiplier
 			Dungeon.mobsToChampion -= (champFreq - 1.0f);
@@ -666,7 +667,8 @@ public abstract class Level implements Bundlable {
 		ChampionEnemy.rollForChampion(m);
 
 		// In custom mode without Hostile Champions challenge, >1.0x still spawns champions at scaled chance
-		if (SPDSettings.customMode() && !Dungeon.isChallenged(Challenges.CHAMPION_ENEMIES)
+		if (com.shatteredpixel.shatteredpixeldungeon.Customizations.isActiveCustomGameplay()
+				&& !Dungeon.isChallenged(Challenges.CHAMPION_ENEMIES)
 				&& champFreq > 1.01f
 				&& m.alignment == Char.Alignment.ENEMY
 				&& !m.properties().contains(Char.Property.BOSS)

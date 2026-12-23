@@ -160,20 +160,17 @@ public class TitleScene extends PixelScene {
 		btnPlay = new StyledButton(GREY_TR, Messages.get(this, "enter")){
 			@Override
 			protected void onClick() {
-				// Ensure custom mode is disabled for regular play
-				SPDSettings.customMode(false);
+				// Ensure all special modes are disabled for regular play
+				SPDSettings.clearAllModes();
+				GamesInProgress.clearCache();
 
-				// Check only regular game slots (1-4)
-				ArrayList<GamesInProgress.Info> regularGames = new ArrayList<>();
-				for (int i = 1; i <= GamesInProgress.MAX_SLOTS; i++) {
-					GamesInProgress.Info info = GamesInProgress.check(i);
-					if (info != null)
-						regularGames.add(info);
-				}
+				// Check only regular game slots (1..MAX_SLOTS)
+				ArrayList<GamesInProgress.Info> regularGames = GamesInProgress.checkRange(
+						GamesInProgress.NORMAL_SLOT_START, GamesInProgress.NORMAL_SLOT_END);
 
 				if (regularGames.size() == 0) {
 					GamesInProgress.selectedClass = null;
-					GamesInProgress.curSlot = 1;
+					GamesInProgress.curSlot = GamesInProgress.NORMAL_SLOT_START;
 					ShatteredPixelDungeon.switchScene(HeroSelectScene.class);
 				} else {
 					ShatteredPixelDungeon.switchNoFade(StartScene.class);
@@ -464,8 +461,11 @@ public class TitleScene extends PixelScene {
 
 		@Override
 		protected void onClick() {
-			SPDSettings.customMode(true);
-			System.out.println("Custom mode set to: " + SPDSettings.customMode());
+			if (com.shatteredpixel.shatteredpixeldungeon.Customizations.hasActiveEnabledMods()) {
+				SPDSettings.moddedMode(true);
+			} else {
+				SPDSettings.customMode(true);
+			}
 			ShatteredPixelDungeon.switchNoFade(CustomizerScene.class);
 		}
 	}

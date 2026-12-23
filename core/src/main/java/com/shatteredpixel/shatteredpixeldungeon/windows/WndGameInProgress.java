@@ -117,19 +117,78 @@ public class WndGameInProgress extends Window {
 		}
 		
 		pos += GAP;
-		
+
+		final java.util.ArrayList<String> modWarnings = new java.util.ArrayList<>();
+		if (GamesInProgress.isModdedSlot(slot)) {
+			int modCount = info.activeMods != null ? info.activeMods.size() : 0;
+			statSlot("Active Mods", modCount == 0 ? "None" : Integer.toString(modCount));
+			if (modCount > 0) {
+				StringBuilder modSummary = new StringBuilder();
+				com.shatteredpixel.shatteredpixeldungeon.mods.ModRegistry reg =
+						com.shatteredpixel.shatteredpixeldungeon.mods.ModRegistry.getInstance();
+				for (String entry : info.activeMods) {
+					int sep = entry.indexOf('@');
+					String id = sep >= 0 ? entry.substring(0, sep) : entry;
+					String savedVer = sep >= 0 ? entry.substring(sep + 1) : "";
+					com.shatteredpixel.shatteredpixeldungeon.mods.Mod installed = reg.getModById(id);
+					String status = "";
+					if (installed == null) {
+						status = " [MISSING]";
+						modWarnings.add(entry + " is not installed");
+					} else if (!installed.enabled) {
+						status = " [DISABLED]";
+						modWarnings.add(installed.name + " is disabled");
+					} else if (!savedVer.isEmpty() && !savedVer.equals(installed.version)) {
+						status = " [v" + savedVer + " -> v" + installed.version + "]";
+						modWarnings.add(installed.name + " version changed (" + savedVer + " -> " + installed.version + ")");
+					}
+					if (modSummary.length() > 0) modSummary.append("\n");
+					modSummary.append("- ").append(installed != null ? installed.name : id);
+					if (!savedVer.isEmpty()) modSummary.append(" v").append(savedVer);
+					modSummary.append(status);
+				}
+				RenderedTextBlock modList = PixelScene.renderTextBlock(modSummary.toString(), 6);
+				modList.maxWidth(WIDTH);
+				modList.hardlight(modWarnings.isEmpty() ? 0x99EEFF : 0xFFFF8844);
+				modList.setPos(0, pos);
+				PixelScene.align(modList);
+				add(modList);
+				pos = modList.bottom() + GAP;
+			}
+		}
+
 		RedButton cont = new RedButton(Messages.get(this, "continue")){
 			@Override
 			protected void onClick() {
 				super.onClick();
-				
-				GamesInProgress.curSlot = slot;
-				
-				Dungeon.hero = null;
-				Dungeon.daily = Dungeon.dailyReplay = false;
-				ActionIndicator.clearAction();
-				InterlevelScene.mode = InterlevelScene.Mode.CONTINUE;
-				ShatteredPixelDungeon.switchScene(InterlevelScene.class);
+
+				if (GamesInProgress.isModdedSlot(slot) && !modWarnings.isEmpty()) {
+					StringBuilder warnBody = new StringBuilder("Mod mismatch detected for this save:\n");
+					for (String w : modWarnings) {
+						warnBody.append("\n- ").append(w);
+					}
+					warnBody.append("\n\nResuming without matching mods may alter gameplay.");
+					ShatteredPixelDungeon.scene().addToFront(new WndOptions(
+							Icons.get(Icons.WARNING),
+							"Mod Mismatch Warning",
+							warnBody.toString(),
+							"Continue Anyway",
+							"Open Modifications",
+							"Cancel") {
+						@Override
+						protected void onSelect(int index) {
+							if (index == 0) {
+								launchSlot(slot);
+							} else if (index == 1) {
+								ShatteredPixelDungeon.switchNoFade(
+										com.shatteredpixel.shatteredpixeldungeon.scenes.ModificationsScene.class);
+							}
+						}
+					});
+					return;
+				}
+
+				launchSlot(slot);
 			}
 		};
 		
@@ -147,7 +206,13 @@ public class WndGameInProgress extends Window {
 					protected void onSelect( int index ) {
 						if (index == 0) {
 							Dungeon.deleteGame(slot, true);
-							if (SPDSettings.customMode()) {
+							if (SPDSettings.moddedMode() || GamesInProgress.isModdedSlot(slot)) {
+								ShatteredPixelDungeon.switchNoFade(
+										com.shatteredpixel.shatteredpixeldungeon.scenes.ModificationsScene.class);
+							} else if (SPDSettings.randomizerMode() || GamesInProgress.isRandomizerSlot(slot)) {
+								ShatteredPixelDungeon.switchNoFade(
+										com.shatteredpixel.shatteredpixeldungeon.scenes.RandomizerScene.class);
+							} else if (SPDSettings.customMode() || GamesInProgress.isCustomSlot(slot)) {
 								ShatteredPixelDungeon.switchNoFade(CustomizerScene.class);
 							} else {
 								ShatteredPixelDungeon.switchNoFade(StartScene.class);
@@ -168,6 +233,25 @@ public class WndGameInProgress extends Window {
 		add(erase);
 		
 		resize(WIDTH, (int)cont.bottom()+1);
+	}
+
+	private void launchSlot(int slot) {
+		if (GamesInProgress.isModdedSlot(slot)) {
+			SPDSettings.moddedMode(true);
+		} else if (GamesInProgress.isRandomizerSlot(slot)) {
+			SPDSettings.randomizerMode(true);
+		} else if (GamesInProgress.isCustomSlot(slot)) {
+			SPDSettings.customMode(true);
+		} else {
+			SPDSettings.clearAllModes();
+		}
+
+		GamesInProgress.curSlot = slot;
+		Dungeon.hero = null;
+		Dungeon.daily = Dungeon.dailyReplay = false;
+		ActionIndicator.clearAction();
+		InterlevelScene.mode = InterlevelScene.Mode.CONTINUE;
+		ShatteredPixelDungeon.switchScene(InterlevelScene.class);
 	}
 	
 	private void statSlot( String label, String value ) {

@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,601 +21,889 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.windows;
 
-import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
+import com.badlogic.gdx.Gdx;
+import com.shatteredpixel.shatteredpixeldungeon.Chrome;
 import com.shatteredpixel.shatteredpixeldungeon.mods.MarketplaceClient;
+import com.shatteredpixel.shatteredpixeldungeon.mods.MarketplaceClient.CommunityMod;
+import com.shatteredpixel.shatteredpixeldungeon.mods.MarketplaceClient.SortMode;
 import com.shatteredpixel.shatteredpixeldungeon.mods.Mod;
+import com.shatteredpixel.shatteredpixeldungeon.mods.ModDownloadManager;
 import com.shatteredpixel.shatteredpixeldungeon.mods.ModMetadata;
 import com.shatteredpixel.shatteredpixeldungeon.mods.ModRegistry;
+import com.shatteredpixel.shatteredpixeldungeon.mods.ModStorageManager;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.ui.AccessibilityConstants;
-import com.shatteredpixel.shatteredpixeldungeon.ui.CheckBox;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
-import com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane;
-import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
-import com.watabou.noosa.Camera;
+import com.shatteredpixel.shatteredpixeldungeon.ui.StyledButton;
 import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.Game;
-import com.watabou.noosa.Image;
 import com.watabou.noosa.ui.Component;
-import com.watabou.utils.GameMath;
-import com.watabou.utils.PlatformSupport;
-import com.watabou.utils.RectF;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Professional mod manager window with marketplace browsing and installed mods
- * management.
- * Features two tabs: MARKETPLACE and MY MODS
+ * 100% Free Community Mod Hub built on {@link WndCustomizationBase}.
+ * Tabs:
+ * - Browse: GitHub-hosted community catalog (free 1-click download & install)
+ * - Direct URL: install any direct HTTPS `.zip` / `.c2mod` link
+ * - Share: export `.zip`, copy SHA-256, and open a pre-filled free GitHub submission
  */
-public class WndModMarketplace extends WndTabbed {
+public class WndModMarketplace extends WndCustomizationBase {
 
-	// Dynamic window sizing
-	private int windowWidth;
-	private int windowHeight;
+	private static final int COLOR_FREE = 0x55EE77;
+	private static final int COLOR_INSTALLED = 0x88CCFF;
+	private static final int COLOR_CARD_BG = 0x44000000;
+	private static final int COLOR_CARD_BORDER = 0x66FFFFFF;
 
-	// Marketplace tab UI
-	private Component marketplaceContent;
-	private ScrollPane marketplaceScrollPane;
-	private MarketplaceClient.SearchParams searchParams;
-	private List<ModMetadata> currentSearchResults;
-	private int currentTotalPages = 1;
-	private Map<String, String> activeDownloads; // modId -> downloadId
+	// Catalog state
+	private List<CommunityMod> allMods = new ArrayList<>();
+	private boolean catalogLoading = false;
+	private boolean catalogLoadedOnce = false;
+	private boolean catalogFromCache = false;
+	private String catalogSourceLabel = "Loading catalog...";
+	private String searchQuery = "";
+	private String selectedCategory = "All";
+	private SortMode sortMode = SortMode.NAME;
 
-	// My Mods tab UI
-	private Component installedModsContent;
-	private ScrollPane installedModsScrollPane;
-	private List<Mod> installedMods;
+	// Active downloads: modId -> status text
+	private final Map<String, String> downloadStatus = new ConcurrentHashMap<>();
+	private final Map<String, String> downloadIds = new ConcurrentHashMap<>();
 
-	// Tab references
-	private TabMode currentTab = TabMode.MARKETPLACE;
+	// Direct URL tab state
+	private String directUrlInput = "";
+	private String directHashInput = "";
+	private String directDownloadId = null;
+	private String directStatusText = "";
+	private boolean directDownloading = false;
 
-	private enum TabMode {
-		MARKETPLACE, MY_MODS
-	}
+	// Share tab state: modId -> last exported SHA-256
+	private final Map<String, String> lastExportedHashes = new HashMap<>();
 
-	// Marketplace category filter
-	private String currentCategory = "";
+	private volatile boolean destroyed = false;
 
 	public WndModMarketplace() {
-		super();
-
-		// CRITICAL FIX: Camera.main null check with PixelScene.uiCamera fallback
-		Camera cam = Camera.main != null ? Camera.main : PixelScene.uiCamera;
-
-		// Calculate responsive window size with safe insets
-		RectF all = com.watabou.noosa.Game.platform.getSafeInsets(PlatformSupport.INSET_ALL);
-		RectF blk = com.watabou.noosa.Game.platform.getSafeInsets(PlatformSupport.INSET_BLK);
-		all.left = blk.left;
-		all.right = blk.right;
-		RectF scaled = all.scale(1f / PixelScene.defaultZoom);
-		int availW = (int) (cam.width - scaled.left - scaled.right);
-		int availH = (int) (cam.height - scaled.top - scaled.bottom);
-		windowWidth = Math.min(280, (int) (availW * 0.95f)); // Max 280 for tablets
-		windowHeight = (int) (availH * 0.88f);
-
-		resize(windowWidth, windowHeight);
-
-		searchParams = new MarketplaceClient.SearchParams();
-		searchParams.page = 1;
-		searchParams.limit = 10;
-		currentSearchResults = new ArrayList<>();
-		activeDownloads = new HashMap<>();
-		installedMods = new ArrayList<>();
-
-		float pos = 0;
-
-		// === TITLE ===
-		RenderedTextBlock title = PixelScene.renderTextBlock("MOD MANAGER", 10);
-		title.hardlight(TITLE_COLOR);
-		title.setPos((windowWidth - title.width()) / 2, pos);
-		PixelScene.align(title);
-		add(title);
-		pos = title.bottom() + 4;
-
-		// === TABS ===
-		add(new ModTab("MARKETPLACE", TabMode.MARKETPLACE));
-		add(new ModTab("MY MODS", TabMode.MY_MODS));
-		layoutTabs();
-
-		// === TAB CONTENT AREA ===
-		float contentY = pos;
-		float contentHeight = windowHeight - contentY - tabHeight();
-
-		// Marketplace content
-		marketplaceContent = new Component();
-		buildMarketplaceContent();
-		marketplaceScrollPane = new ScrollPane(marketplaceContent);
-		add(marketplaceScrollPane);
-		marketplaceScrollPane.setRect(0, contentY, windowWidth, contentHeight);
-
-		// Installed mods content
-		installedModsContent = new Component();
-		buildInstalledModsContent();
-		installedModsScrollPane = new ScrollPane(installedModsContent);
-		add(installedModsScrollPane);
-		installedModsScrollPane.setRect(0, contentY, windowWidth, contentHeight);
-
-		// Start with marketplace tab selected
-		select(0);
+		super("Free Community Mods", Icons.NEWS);
+		addTab("Browse", this::buildBrowseTab);
+		addTab("Direct URL", this::buildDirectUrlTab);
+		addTab("Share Mod", this::buildShareTab);
+		initUI();
+		triggerCatalogFetch(false);
 	}
 
-	// Custom tab implementation
-	private class ModTab extends LabeledTab {
-		private TabMode mode;
+	@Override
+	protected boolean requiresCustomMode() {
+		return false;
+	}
 
-		public ModTab(String label, TabMode mode) {
-			super(label);
-			this.mode = mode;
-		}
+	@Override
+	protected boolean showResetButton() {
+		return false;
+	}
 
-		@Override
-		protected void select(boolean value) {
-			super.select(value);
-			if (value) {
-				currentTab = mode;
-				updateTabVisibility();
+	@Override
+	protected int getPreferredMaxWidth() {
+		return 360;
+	}
+
+	@Override
+	protected int getPreferredMaxHeight() {
+		return 280;
+	}
+
+	@Override
+	public void updateModifiedBadge() {
+		// Reuse the header pill to show that all community mods are free
+		super.updateModifiedBadge();
+		try {
+			java.lang.reflect.Field f = WndCustomizationBase.class.getDeclaredField("modifiedBadge");
+			java.lang.reflect.Field exitF = WndCustomizationBase.class.getDeclaredField("btnExit");
+			f.setAccessible(true);
+			exitF.setAccessible(true);
+			RenderedTextBlock badge = (RenderedTextBlock) f.get(this);
+			Component exitBtn = (Component) exitF.get(this);
+			if (badge != null && exitBtn != null) {
+				badge.text("100% FREE");
+				badge.hardlight(COLOR_FREE);
+				badge.setPos(exitBtn.left() - badge.width() - 4, (HEADER_H - badge.height()) / 2f);
+				PixelScene.align(badge);
 			}
+		} catch (Exception ignored) {
 		}
 	}
 
-	private void updateTabVisibility() {
-		marketplaceScrollPane.visible = (currentTab == TabMode.MARKETPLACE);
-		marketplaceScrollPane.active = (currentTab == TabMode.MARKETPLACE);
-
-		installedModsScrollPane.visible = (currentTab == TabMode.MY_MODS);
-		installedModsScrollPane.active = (currentTab == TabMode.MY_MODS);
+	@Override
+	public void destroy() {
+		destroyed = true;
+		super.destroy();
 	}
 
-	// ==================== MARKETPLACE TAB ====================
+	// =========================================================================
+	// TAB 1: BROWSE FREE MODS
+	// =========================================================================
 
-	private void buildMarketplaceContent() {
-		marketplaceContent.clear();
+	private float buildBrowseTab(Component parent, float cw) {
+		float y = 4;
+		int btnH = AccessibilityConstants.getButtonHeight();
+		float gap = 3;
 
-		float pos = 4;
+		// Source / offline status banner
+		int bannerColor = catalogFromCache ? COLOR_WARNING : COLOR_MUTED;
+		String bannerText = catalogSourceLabel;
+		if (MarketplaceClient.getInstance().isUsingCustomRegistry()) {
+			bannerText = "Custom Registry: " + bannerText;
+		}
+		if (catalogFromCache) {
+			bannerText += "\nShowing cached/starter free mods. Tap Refresh when online.";
+		}
+		y = addInfoBanner(parent, y, bannerText, bannerColor);
 
-		// Search bar
-		RenderedTextBlock searchLabel = PixelScene.renderTextBlock("Search mods...", 7);
-		searchLabel.hardlight(0xAAAAAA);
-		searchLabel.setPos(4, pos);
-		marketplaceContent.add(searchLabel);
-		pos = searchLabel.bottom() + 4;
-
-		// Category filter
-		int categoryBtnHeight = AccessibilityConstants.getButtonHeight();
-		RedButton categoryBtn = new RedButton(getCategoryLabel()) {
+		// Row 1: Search + Refresh
+		float refreshW = isCompact() ? 48 : 56;
+		float searchW = cw - refreshW - gap;
+		String searchLabel = searchQuery.isEmpty() ? "Search mods..." : "Search: " + searchQuery;
+		StyledButton btnSearch = new StyledButton(Chrome.Type.GREY_BUTTON_TR, searchLabel, 6) {
 			@Override
 			protected void onClick() {
-				cycleCategory();
+				promptSearchQuery();
 			}
 		};
-		categoryBtn.setRect(4, pos, windowWidth - 8, categoryBtnHeight);
-		marketplaceContent.add(categoryBtn);
-		pos = categoryBtn.bottom() + 4;
+		btnSearch.setRect(padX(), y, searchW, btnH);
+		parent.add(btnSearch);
 
-		// Separator
-		ColorBlock separator = new ColorBlock(windowWidth - 8, 1, 0x444444);
-		separator.x = 4;
-		separator.y = pos;
-		marketplaceContent.add(separator);
-		pos += 3;
-
-		// Mod cards
-		if (currentSearchResults.isEmpty()) {
-			// Loading state / No results
-			RenderedTextBlock msgText = PixelScene
-					.renderTextBlock(searchParams.page == 1 ? "Loading marketplace..." : "No mods found.", 7);
-			msgText.hardlight(0x888888);
-			msgText.setPos((windowWidth - msgText.width()) / 2, pos + 20);
-			marketplaceContent.add(msgText);
-			pos = msgText.bottom() + 40;
-
-			// Trigger initial load if this is the first page and we haven't loaded anything
-			// yet
-			if (searchParams.page == 1) {
-				loadMarketplaceMods();
-			}
-		} else {
-			// Display mod cards
-			for (ModMetadata mod : currentSearchResults) {
-				pos = addModCard(mod, pos);
-			}
-		}
-
-		// Load More button
-		if (searchParams.page < currentTotalPages) {
-			RedButton loadMoreBtn = new RedButton("LOAD MORE") {
-				@Override
-				protected void onClick() {
-					searchParams.page++;
-					loadMarketplaceMods();
+		StyledButton btnRefresh = new StyledButton(Chrome.Type.GREY_BUTTON_TR,
+				catalogLoading ? "..." : "Refresh", 6) {
+			@Override
+			protected void onClick() {
+				if (!catalogLoading) {
+					triggerCatalogFetch(true);
 				}
-			};
-			int loadMoreBtnHeight = AccessibilityConstants.getButtonHeight();
-			loadMoreBtn.setRect(4, pos, windowWidth - 8, loadMoreBtnHeight);
-			marketplaceContent.add(loadMoreBtn);
-			pos = loadMoreBtn.bottom() + 4;
-		}
-
-		marketplaceContent.setSize(windowWidth, pos);
-	}
-
-	private String getCategoryLabel() {
-		if (currentCategory.isEmpty()) {
-			return "Filter: All Categories";
-		} else {
-			return "Filter: " + currentCategory;
-		}
-	}
-
-	private void cycleCategory() {
-		switch (currentCategory) {
-			case "":
-				currentCategory = "Combat";
-				break;
-			case "Combat":
-				currentCategory = "Art";
-				break;
-			case "Art":
-				currentCategory = "Utility";
-				break;
-			default:
-				currentCategory = "";
-				break;
-		}
-
-		searchParams.category = currentCategory;
-		searchParams.page = 1;
-		currentSearchResults.clear();
-		buildMarketplaceContent();
-		loadMarketplaceMods();
-	}
-
-	private void loadMarketplaceMods() {
-		MarketplaceClient.getInstance().searchMods(searchParams, new MarketplaceClient.SearchCallback() {
-			@Override
-			public void onSuccess(List<ModMetadata> mods, int totalPages) {
-				// Run on main thread
-				Game.runOnRenderThread(() -> {
-					if (searchParams.page == 1) {
-						currentSearchResults.clear();
-					}
-					currentSearchResults.addAll(mods);
-					currentTotalPages = totalPages;
-					buildMarketplaceContent();
-				});
 			}
+		};
+		btnRefresh.enable(!catalogLoading);
+		btnRefresh.setRect(padX() + searchW + gap, y, refreshW, btnH);
+		parent.add(btnRefresh);
+		y += btnH + gap;
 
+		// Row 2: Category + Sort + Registry URL
+		List<String> categories = MarketplaceClient.getAvailableCategories(allMods);
+		float regW = isCompact() ? 44 : 52;
+		float splitW = (cw - regW - gap * 2) / 2f;
+
+		StyledButton btnCat = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Cat: " + selectedCategory, 6) {
 			@Override
-			public void onError(MarketplaceClient.MarketplaceError error) {
-				// Run on main thread
-				Game.runOnRenderThread(() -> {
-					showErrorMessage(error);
+			protected void onClick() {
+				int idx = categories.indexOf(selectedCategory);
+				selectedCategory = categories.get((idx + 1) % categories.size());
+				rebuildContent();
+			}
+		};
+		btnCat.setRect(padX(), y, splitW, btnH);
+		parent.add(btnCat);
+
+		StyledButton btnSort = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Sort: " + sortMode.label, 6) {
+			@Override
+			protected void onClick() {
+				sortMode = sortMode.next();
+				rebuildContent();
+			}
+		};
+		btnSort.setRect(padX() + splitW + gap, y, splitW, btnH);
+		parent.add(btnSort);
+
+		StyledButton btnRegistry = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Source", 6) {
+			@Override
+			protected void onClick() {
+				promptCustomRegistryUrl();
+			}
+		};
+		btnRegistry.setRect(padX() + (splitW + gap) * 2, y, regW, btnH);
+		parent.add(btnRegistry);
+		y += btnH + 5;
+
+		// Filtered list
+		List<CommunityMod> filtered = MarketplaceClient.filterAndSort(
+				allMods, searchQuery, selectedCategory, sortMode);
+
+		if (catalogLoading && allMods.isEmpty()) {
+			y = addInfoBanner(parent, y, "Loading free community mods from GitHub...", 0xCCCCCC);
+			return y;
+		}
+
+		if (filtered.isEmpty()) {
+			String msg = catalogLoadedOnce
+					? "No mods match your current search or category filter."
+					: "No mods loaded yet. Tap Refresh to fetch the catalog.";
+			y = addInfoBanner(parent, y, msg, COLOR_MUTED);
+			return y;
+		}
+
+		for (CommunityMod mod : filtered) {
+			y = addCommunityModCard(parent, y, cw, mod);
+		}
+
+		return y + 4;
+	}
+
+	private float addCommunityModCard(Component parent, float y, float cw, CommunityMod mod) {
+		float pad = 5;
+		float innerW = cw - pad * 2;
+		int btnH = AccessibilityConstants.getButtonHeight();
+
+		// Measure text first so card height never clips or overlaps
+		RenderedTextBlock nameTxt = PixelScene.renderTextBlock(mod.name, isCompact() ? 7 : 8);
+		nameTxt.hardlight(TITLE_COLOR);
+		nameTxt.maxWidth((int) (innerW - 34));
+
+		RenderedTextBlock freePill = PixelScene.renderTextBlock("FREE", 6);
+		freePill.hardlight(COLOR_FREE);
+
+		String metaLine = "by " + mod.author + "  •  v" + mod.version + "  •  " + mod.category;
+		String size = mod.getFormattedSize();
+		if (!size.isEmpty()) metaLine += "  •  " + size;
+		RenderedTextBlock metaTxt = PixelScene.renderTextBlock(metaLine, 6);
+		metaTxt.hardlight(0xBBBBBB);
+		metaTxt.maxWidth((int) innerW);
+
+		String shortDesc = mod.description != null ? mod.description.trim() : "";
+		if (shortDesc.length() > 140) shortDesc = shortDesc.substring(0, 137) + "...";
+		RenderedTextBlock descTxt = PixelScene.renderTextBlock(shortDesc, 6);
+		descTxt.hardlight(0xE0E0E0);
+		descTxt.maxWidth((int) innerW);
+
+		boolean isDownloading = downloadStatus.containsKey(mod.id);
+		String activeStatus = downloadStatus.get(mod.id);
+		RenderedTextBlock statusTxt = null;
+		if (activeStatus != null && !activeStatus.isEmpty()) {
+			statusTxt = PixelScene.renderTextBlock(activeStatus, 6);
+			statusTxt.hardlight(COLOR_INSTALLED);
+			statusTxt.maxWidth((int) innerW);
+		}
+
+		float cardH = pad + nameTxt.height() + 2 + metaTxt.height() + 3
+				+ (shortDesc.isEmpty() ? 0 : descTxt.height() + 4)
+				+ (statusTxt != null ? statusTxt.height() + 3 : 0)
+				+ btnH + pad;
+
+		ColorBlock bg = new ColorBlock(cw, cardH, COLOR_CARD_BG);
+		bg.x = padX();
+		bg.y = y;
+		parent.add(bg);
+
+		ColorBlock border = new ColorBlock(2, cardH, COLOR_FREE);
+		border.x = padX();
+		border.y = y;
+		parent.add(border);
+
+		float cy = y + pad;
+		nameTxt.setPos(padX() + pad, cy);
+		PixelScene.align(nameTxt);
+		parent.add(nameTxt);
+
+		freePill.setPos(padX() + cw - pad - freePill.width(), cy + 1);
+		PixelScene.align(freePill);
+		parent.add(freePill);
+		cy = Math.max(nameTxt.bottom(), freePill.bottom()) + 2;
+
+		metaTxt.setPos(padX() + pad, cy);
+		PixelScene.align(metaTxt);
+		parent.add(metaTxt);
+		cy = metaTxt.bottom() + 3;
+
+		if (!shortDesc.isEmpty()) {
+			descTxt.setPos(padX() + pad, cy);
+			PixelScene.align(descTxt);
+			parent.add(descTxt);
+			cy = descTxt.bottom() + 4;
+		}
+
+		if (statusTxt != null) {
+			statusTxt.setPos(padX() + pad, cy);
+			PixelScene.align(statusTxt);
+			parent.add(statusTxt);
+			cy = statusTxt.bottom() + 3;
+		}
+
+		// Action buttons
+		boolean isInstalled = ModRegistry.getInstance().isInstalled(mod.id);
+		Mod installedMod = isInstalled ? ModRegistry.getInstance().getModById(mod.id) : null;
+		boolean hasUpdate = isInstalled && installedMod != null
+				&& installedMod.version != null && !installedMod.version.equals(mod.version);
+
+		String actionLabel;
+		boolean actionEnabled;
+		if (isDownloading) {
+			actionLabel = "Cancel";
+			actionEnabled = true;
+		} else if (hasUpdate) {
+			actionLabel = "Update Free";
+			actionEnabled = true;
+		} else if (isInstalled) {
+			actionLabel = "Installed";
+			actionEnabled = false;
+		} else {
+			actionLabel = "Download & Install";
+			actionEnabled = mod.downloadUrl != null && !mod.downloadUrl.trim().isEmpty();
+		}
+
+		float detailsW = isCompact() ? 48 : 54;
+		float actionW = innerW - detailsW - 3;
+
+		RedButton btnAction = new RedButton(actionLabel, 6) {
+			@Override
+			protected void onClick() {
+				if (isDownloading) {
+					String dlId = downloadIds.remove(mod.id);
+					downloadStatus.remove(mod.id);
+					ModDownloadManager.getInstance().cancelDownload(dlId);
+					rebuildContent();
+				} else if (actionEnabled) {
+					startCatalogDownload(mod);
+				}
+			}
+		};
+		btnAction.enable(actionEnabled);
+		btnAction.setRect(padX() + pad, cy, actionW, btnH);
+		parent.add(btnAction);
+
+		StyledButton btnDetails = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Details", 6) {
+			@Override
+			protected void onClick() {
+				showCommunityModDetails(mod);
+			}
+		};
+		btnDetails.setRect(padX() + pad + actionW + 3, cy, detailsW, btnH);
+		parent.add(btnDetails);
+
+		return y + cardH + 4;
+	}
+
+	private void showCommunityModDetails(CommunityMod mod) {
+		StringBuilder body = new StringBuilder();
+		body.append(mod.name).append(" v").append(mod.version).append(" (FREE)\n");
+		body.append("by ").append(mod.author).append(" • ").append(mod.category).append("\n");
+		if (mod.minGameVersion != null && !mod.minGameVersion.isEmpty()) {
+			body.append("Min Game Version: ").append(mod.minGameVersion).append("\n");
+		}
+		if (!mod.getFormattedSize().isEmpty()) {
+			body.append("Size: ").append(mod.getFormattedSize()).append("\n");
+		}
+		if (mod.tags != null && !mod.tags.isEmpty()) {
+			body.append("Tags: ").append(joinStrings(mod.tags)).append("\n");
+		}
+		body.append("\n").append(mod.description).append("\n");
+		if (mod.sha256 != null && !mod.sha256.isEmpty()) {
+			body.append("\nSHA-256: ").append(mod.sha256);
+		}
+		if (mod.sourceUrl != null && !mod.sourceUrl.isEmpty()) {
+			body.append("\nSource: ").append(mod.sourceUrl);
+		}
+
+		String openUrl = (mod.sourceUrl != null && !mod.sourceUrl.isEmpty())
+				? mod.sourceUrl : mod.homepage;
+		if (openUrl != null && !openUrl.isEmpty()) {
+			showModal(new WndOptions(mod.name, body.toString(), "Open Source / Page", "Close") {
+				@Override
+				protected void onSelect(int index) {
+					if (index == 0 && Game.platform != null) {
+						Game.platform.openURI(openUrl);
+					}
+				}
+			});
+		} else {
+			showModal(new WndTitledMessage(Icons.get(Icons.INFO), mod.name, body.toString()));
+		}
+	}
+
+	private void startCatalogDownload(CommunityMod mod) {
+		downloadStatus.put(mod.id, "Starting download...");
+		String dlId = MarketplaceClient.getInstance().downloadAndInstall(mod,
+				new MarketplaceClient.DownloadCallback() {
+					@Override
+					public void onProgress(long bytes, long total, float pct) {
+						if (destroyed) return;
+						String text = total > 0
+								? String.format(Locale.US, "Downloading... %.0f%% (%s / %s)",
+										pct, formatBytes(bytes), formatBytes(total))
+								: "Downloading... " + formatBytes(bytes);
+						downloadStatus.put(mod.id, text);
+					}
+
+					@Override
+					public void onSuccess(Mod installedMod, String actualSha256) {
+						Game.runOnRenderThread(() -> {
+							if (destroyed) return;
+							downloadStatus.remove(mod.id);
+							downloadIds.remove(mod.id);
+							rebuildContent();
+							String display = (installedMod != null && installedMod.name != null)
+									? installedMod.name + " v" + installedMod.version
+									: mod.name;
+							showModal(new WndMessage(
+									"Installed FREE mod!\n\n" + display
+											+ "\n\nEnable it in Manage Mods to play in Modded Mode (slots 301-305)."));
+						});
+					}
+
+					@Override
+					public void onError(String message) {
+						Game.runOnRenderThread(() -> {
+							if (destroyed) return;
+							downloadStatus.remove(mod.id);
+							downloadIds.remove(mod.id);
+							rebuildContent();
+							showModal(new WndMessage("Download failed:\n\n" + message));
+						});
+					}
 				});
+		if (dlId != null) {
+			downloadIds.put(mod.id, dlId);
+		} else {
+			downloadStatus.remove(mod.id);
+		}
+		rebuildContent();
+	}
+
+	private void triggerCatalogFetch(boolean forceRefresh) {
+		catalogLoading = true;
+		if (scrollContent != null) rebuildContent();
+
+		MarketplaceClient.getInstance().fetchCatalogAsync(forceRefresh,
+				new MarketplaceClient.CatalogCallback() {
+					@Override
+					public void onSuccess(List<CommunityMod> mods, String sourceLabel, boolean fromCache) {
+						Game.runOnRenderThread(() -> {
+							if (destroyed) return;
+							catalogLoading = false;
+							catalogLoadedOnce = true;
+							catalogFromCache = fromCache;
+							catalogSourceLabel = sourceLabel;
+							allMods = mods != null ? mods : new ArrayList<>();
+							rebuildContent();
+						});
+					}
+
+					@Override
+					public void onError(String message) {
+						Game.runOnRenderThread(() -> {
+							if (destroyed) return;
+							catalogLoading = false;
+							catalogLoadedOnce = true;
+							catalogFromCache = true;
+							catalogSourceLabel = "Offline: " + message;
+							rebuildContent();
+						});
+					}
+				});
+	}
+
+	private void promptSearchQuery() {
+		showModal(new WndTextInput(
+				"Search Free Mods",
+				"Filter by name, author, tag, or description (leave blank to show all):",
+				searchQuery,
+				80,
+				false,
+				"Apply",
+				"Clear") {
+			@Override
+			public void onSelect(boolean positive, String text) {
+				searchQuery = positive && text != null ? text.trim() : "";
+				rebuildContent();
 			}
 		});
 	}
 
-	private float addModCard(ModMetadata mod, float yPos) {
-		// Platform-aware card height (mobile needs larger touch targets)
-		final float CARD_HEIGHT = AccessibilityConstants.isTouchPlatform() ? 110 : 90;
-		final float CARD_WIDTH = windowWidth - 8;
-
-		// Card background
-		ColorBlock cardBg = new ColorBlock(CARD_WIDTH, CARD_HEIGHT, 0x333333);
-		cardBg.x = 4;
-		cardBg.y = yPos;
-		marketplaceContent.add(cardBg);
-
-		float innerPos = yPos + 4;
-
-		// Mod name (title)
-		RenderedTextBlock nameText = PixelScene.renderTextBlock(mod.name, 8);
-		nameText.hardlight(0xFFFFFF);
-		nameText.maxWidth((int) (CARD_WIDTH - 8));
-		nameText.setPos(8, innerPos);
-		marketplaceContent.add(nameText);
-		innerPos = nameText.bottom() + 2;
-
-		// Author
-		RenderedTextBlock authorText = PixelScene.renderTextBlock("by " + mod.author, 6);
-		authorText.hardlight(0xAAAAAA);
-		authorText.setPos(8, innerPos);
-		marketplaceContent.add(authorText);
-		innerPos = authorText.bottom() + 2;
-
-		// Description (truncated)
-		String shortDesc = mod.description;
-		if (shortDesc.length() > 80) {
-			shortDesc = shortDesc.substring(0, 77) + "...";
-		}
-		RenderedTextBlock descText = PixelScene.renderTextBlock(shortDesc, 6);
-		descText.hardlight(0xCCCCCC);
-		descText.maxWidth((int) (CARD_WIDTH - 16));
-		descText.setPos(8, innerPos);
-		marketplaceContent.add(descText);
-		innerPos = descText.bottom() + 2;
-
-		// Version
-		RenderedTextBlock versionText = PixelScene.renderTextBlock("v" + mod.version, 6);
-		versionText.hardlight(0x88FF88);
-		versionText.setPos(8, innerPos);
-		marketplaceContent.add(versionText);
-
-		// Download button
-		boolean isDownloading = activeDownloads.containsKey(mod.id);
-		boolean isInstalled = ModRegistry.getInstance().isInstalled(mod.id);
-
-		String buttonLabel;
-		if (isDownloading) {
-			buttonLabel = "DOWNLOADING...";
-		} else if (isInstalled) {
-			Mod installed = ModRegistry.getInstance().getModById(mod.id);
-			if (installed != null && !installed.version.equals(mod.version)) {
-				buttonLabel = "UPDATE";
-			} else {
-				buttonLabel = "INSTALLED";
-			}
-		} else {
-			buttonLabel = "DOWNLOAD";
-		}
-
-		RedButton downloadBtn = new RedButton(buttonLabel) {
+	private void promptCustomRegistryUrl() {
+		String current = MarketplaceClient.getInstance().getRegistryUrl();
+		showModal(new WndTextInput(
+				"Community Registry URL",
+				"Paste a JSON registry URL for custom/friend mod packs.\nLeave blank or tap Reset Default for the official free registry.",
+				MarketplaceClient.getInstance().isUsingCustomRegistry() ? current : "",
+				300,
+				false,
+				"Save URL",
+				"Reset Default") {
 			@Override
-			protected void onClick() {
-				if (!isDownloading && !isInstalled) {
-					downloadMod(mod);
-				} else if (isInstalled && !ModRegistry.getInstance().getModById(mod.id).version.equals(mod.version)) {
-					// Update available
-					downloadMod(mod);
+			public void onSelect(boolean positive, String text) {
+				if (positive && text != null && !text.trim().isEmpty()) {
+					MarketplaceClient.getInstance().setRegistryUrl(text.trim());
+				} else {
+					MarketplaceClient.getInstance().setRegistryUrl("");
 				}
+				triggerCatalogFetch(true);
 			}
-		};
-		int downloadBtnHeight = AccessibilityConstants.getButtonHeight();
-		// Position download button at bottom-right of card with proper spacing
-		float btnBottomMargin = AccessibilityConstants.isTouchPlatform() ? 4 : 2;
-		downloadBtn.setRect(CARD_WIDTH - 68, yPos + CARD_HEIGHT - downloadBtnHeight - btnBottomMargin, 64,
-				downloadBtnHeight);
-		downloadBtn.enable(!isDownloading && (!isInstalled ||
-				(isInstalled && !ModRegistry.getInstance().getModById(mod.id).version.equals(mod.version))));
-		marketplaceContent.add(downloadBtn);
-
-		return yPos + CARD_HEIGHT + 4;
+		});
 	}
 
-	private void downloadMod(ModMetadata mod) {
-		String downloadId = MarketplaceClient.getInstance().downloadMod(mod.id,
-				new MarketplaceClient.DownloadCallback() {
-					@Override
-					public void onProgress(int bytesDownloaded, int totalBytes, float percentComplete) {
-						// Could update progress bar here
-					}
+	// =========================================================================
+	// TAB 2: DIRECT URL INSTALL
+	// =========================================================================
 
-					@Override
-					public void onSuccess(File modFile) {
-						Game.runOnRenderThread(() -> {
-							activeDownloads.remove(mod.id);
-							try {
-								ModRegistry.getInstance().installMod(modFile.getAbsolutePath());
-								buildMarketplaceContent();
-								buildInstalledModsContent();
-								ShatteredPixelDungeon.scene().add(new WndMessage("Mod installed successfully!"));
-							} catch (Exception e) {
-								ShatteredPixelDungeon.scene().add(
-										new WndMessage("Failed to install mod: " + e.getMessage()));
-							}
-						});
-					}
+	private float buildDirectUrlTab(Component parent, float cw) {
+		float y = 4;
+		int btnH = AccessibilityConstants.getButtonHeight();
 
-					@Override
-					public void onError(MarketplaceClient.MarketplaceError error) {
-						Game.runOnRenderThread(() -> {
-							activeDownloads.remove(mod.id);
-							showErrorMessage(error);
-							buildMarketplaceContent();
-						});
-					}
-				});
+		y = addSectionHeader(parent, y, Icons.CHANGES, "Install Mod from Direct URL");
+		y = addInfoBanner(parent, y,
+				"Paste any direct HTTPS link to a free .zip or .c2mod package "
+						+ "(GitHub Release asset, raw GitHub URL, or custom host). "
+						+ "The archive will be validated before installing.",
+				0xE0E0E0);
 
-		activeDownloads.put(mod.id, downloadId);
-		buildMarketplaceContent();
-	}
+		// URL display box
+		String urlDisplay = directUrlInput.isEmpty() ? "(No URL entered yet)" : directUrlInput;
+		y = addInfoBanner(parent, y, "URL: " + urlDisplay,
+				directUrlInput.isEmpty() ? COLOR_MUTED : 0xFFFFFF);
 
-	// ==================== MY MODS TAB ====================
-
-	private void buildInstalledModsContent() {
-		installedModsContent.clear();
-
-		// Load installed mods
-		installedMods = ModRegistry.getInstance().getAllMods();
-
-		float pos = 4;
-
-		if (installedMods.isEmpty()) {
-			// Empty state
-			RenderedTextBlock emptyText = PixelScene.renderTextBlock(
-					"No mods installed.\n\nBrowse marketplace\nto add mods.", 8);
-			emptyText.hardlight(0x888888);
-			emptyText.setPos((windowWidth - emptyText.width()) / 2, pos + 20);
-			installedModsContent.add(emptyText);
-			pos = emptyText.bottom() + 40;
-		} else {
-			// Mod list
-			for (Mod mod : installedMods) {
-				pos = addInstalledModEntry(mod, pos);
-			}
-		}
-
-		// Upload new mod button
-		RedButton uploadBtn = new RedButton("UPLOAD NEW MOD") {
+		StyledButton btnEditUrl = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Enter / Paste .zip URL", 7) {
 			@Override
 			protected void onClick() {
-				// TODO: Implement file picker and upload
-				ShatteredPixelDungeon.scene().add(
-						new WndMessage("Upload functionality coming soon!"));
-			}
-		};
-		int uploadBtnHeight = AccessibilityConstants.getButtonHeight();
-		uploadBtn.setRect(4, pos, windowWidth - 8, uploadBtnHeight);
-		installedModsContent.add(uploadBtn);
-		pos = uploadBtn.bottom() + 4;
-
-		installedModsContent.setSize(windowWidth, pos);
-	}
-
-	private float addInstalledModEntry(Mod mod, float yPos) {
-		// Platform-aware entry height (mobile needs larger for touch targets)
-		final float ENTRY_HEIGHT = AccessibilityConstants.isTouchPlatform() ? 80 : 64;
-		final float ENTRY_WIDTH = windowWidth - 8;
-
-		// Entry background
-		ColorBlock entryBg = new ColorBlock(ENTRY_WIDTH, ENTRY_HEIGHT, 0x2A2A2A);
-		entryBg.x = 4;
-		entryBg.y = yPos;
-		installedModsContent.add(entryBg);
-
-		float innerPos = yPos + 4;
-
-		// Mod name (bold)
-		RenderedTextBlock nameText = PixelScene.renderTextBlock(mod.name, 8);
-		nameText.hardlight(0xFFFFFF);
-		nameText.maxWidth((int) (ENTRY_WIDTH - 80));
-		nameText.setPos(8, innerPos);
-		installedModsContent.add(nameText);
-		innerPos = nameText.bottom() + 2;
-
-		// Author + Version
-		RenderedTextBlock infoText = PixelScene.renderTextBlock(
-				"by " + mod.author + " - v" + mod.version, 6);
-		infoText.hardlight(0xAAAAAA);
-		infoText.setPos(8, innerPos);
-		installedModsContent.add(infoText);
-		innerPos = infoText.bottom() + 4;
-
-		// Enable/Disable checkbox
-		CheckBox enableCheckbox = new CheckBox("Enabled") {
-			@Override
-			protected void onClick() {
-				super.onClick();
-				try {
-					if (checked()) {
-						ModRegistry.getInstance().enableMod(mod.id);
-						ShatteredPixelDungeon.scene().add(
-								new WndMessage(mod.name + " enabled. Restart required."));
-					} else {
-						ModRegistry.getInstance().disableMod(mod.id);
-						ShatteredPixelDungeon.scene().add(
-								new WndMessage(mod.name + " disabled. Restart required."));
-					}
-					buildInstalledModsContent();
-				} catch (Exception e) {
-					ShatteredPixelDungeon.scene().add(
-							new WndMessage("Error: " + e.getMessage()));
-				}
-			}
-		};
-		enableCheckbox.checked(mod.enabled);
-		int checkboxHeight = AccessibilityConstants.getCheckBoxHeight();
-		enableCheckbox.setRect(8, innerPos, 80, checkboxHeight); // Larger touch target
-		installedModsContent.add(enableCheckbox);
-
-		// Details button
-		RedButton detailsBtn = new RedButton("i") {
-			@Override
-			protected void onClick() {
-				ShatteredPixelDungeon.scene().add(new WndModDetails(mod, ModRegistry.getInstance()));
-			}
-		};
-		int iconSize = AccessibilityConstants.getInfoIconSize();
-		float iconSpacing = AccessibilityConstants.isTouchPlatform() ? 4 : 2;
-		detailsBtn.setRect(ENTRY_WIDTH - (iconSize * 3 + iconSpacing * 2), yPos + 4, iconSize, iconSize);
-		installedModsContent.add(detailsBtn);
-
-		// Uninstall button
-		RedButton uninstallBtn = new RedButton("X") {
-			@Override
-			protected void onClick() {
-				ShatteredPixelDungeon.scene().add(new WndOptions(
-						"Uninstall Mod",
-						"Are you sure you want to uninstall " + mod.name + "?",
-						"Yes",
-						"No") {
+				showModal(new WndTextInput(
+						"Direct Mod URL",
+						"Enter a direct HTTPS link to a .zip or .c2mod file:",
+						directUrlInput,
+						500,
+						false,
+						"Set URL",
+						"Cancel") {
 					@Override
-					protected void onSelect(int index) {
-						if (index == 0) {
-							try {
-								ModRegistry.getInstance().uninstallMod(mod.id);
-								buildInstalledModsContent();
-								buildMarketplaceContent();
-								ShatteredPixelDungeon.scene().add(
-										new WndMessage("Mod uninstalled successfully."));
-							} catch (Exception e) {
-								ShatteredPixelDungeon.scene().add(
-										new WndMessage("Failed to uninstall: " + e.getMessage()));
-							}
+					public void onSelect(boolean positive, String text) {
+						if (positive && text != null) {
+							directUrlInput = text.trim();
+							rebuildContent();
 						}
 					}
 				});
 			}
 		};
-		uninstallBtn.setRect(ENTRY_WIDTH - (iconSize * 2 + iconSpacing), yPos + 4, iconSize, iconSize);
-		installedModsContent.add(uninstallBtn);
+		btnEditUrl.setRect(padX(), y, cw, btnH);
+		parent.add(btnEditUrl);
+		y += btnH + 4;
 
-		// Upload to marketplace button (if not already uploaded)
-		RedButton uploadBtn = new RedButton("UP") {
+		// Optional SHA-256 display & input
+		String hashDisplay = directHashInput.isEmpty()
+				? "SHA-256: (Optional — leave blank to compute & show)"
+				: "SHA-256: " + directHashInput;
+		y = addInfoBanner(parent, y, hashDisplay,
+				directHashInput.isEmpty() ? COLOR_MUTED : COLOR_INSTALLED);
+
+		StyledButton btnEditHash = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Optional: Set SHA-256 Hash", 6) {
 			@Override
 			protected void onClick() {
-				// TODO: Implement upload to marketplace
-				ShatteredPixelDungeon.scene().add(
-						new WndMessage("Upload to marketplace coming soon!"));
+				showModal(new WndTextInput(
+						"Expected SHA-256 (Optional)",
+						"Paste a 64-character hex SHA-256 checksum to verify the download, or leave blank:",
+						directHashInput,
+						128,
+						false,
+						"Save",
+						"Clear") {
+					@Override
+					public void onSelect(boolean positive, String text) {
+						directHashInput = (positive && text != null) ? text.trim() : "";
+						rebuildContent();
+					}
+				});
 			}
 		};
-		uploadBtn.setRect(ENTRY_WIDTH - iconSize, yPos + 4, iconSize, iconSize);
-		installedModsContent.add(uploadBtn);
+		btnEditHash.setRect(padX(), y, cw, btnH);
+		parent.add(btnEditHash);
+		y += btnH + 6;
 
-		return yPos + ENTRY_HEIGHT + 4;
-	}
-
-	// ==================== ERROR HANDLING ====================
-
-	private void showErrorMessage(MarketplaceClient.MarketplaceError error) {
-		String message;
-		switch (error.type) {
-			case NETWORK_ERROR:
-				message = "Connection failed. Check internet.";
-				break;
-			case SERVER_ERROR:
-				message = "Server error. Try again later.";
-				break;
-			case NOT_FOUND:
-				message = "Mod not found.";
-				break;
-			case VALIDATION_ERROR:
-				message = "Mod corrupted or invalid format.";
-				break;
-			case CONFLICT:
-				message = "Mod conflicts detected.";
-				break;
-			case RATE_LIMITED:
-				message = "Too many requests. Wait a moment.";
-				break;
-			default:
-				message = "Unknown error: " + error.message;
-				break;
+		if (!directStatusText.isEmpty()) {
+			y = addInfoBanner(parent, y, directStatusText, COLOR_INSTALLED);
 		}
 
-		ShatteredPixelDungeon.scene().add(new WndMessage(message));
+		RedButton btnInstall = new RedButton(
+				directDownloading ? "Cancel Download" : "Download, Verify & Install", 7) {
+			@Override
+			protected void onClick() {
+				if (directDownloading) {
+					ModDownloadManager.getInstance().cancelDownload(directDownloadId);
+					directDownloading = false;
+					directDownloadId = null;
+					directStatusText = "Cancelled.";
+					rebuildContent();
+				} else {
+					startDirectUrlInstall();
+				}
+			}
+		};
+		btnInstall.enable(directDownloading || !directUrlInput.isEmpty());
+		btnInstall.setRect(padX(), y, cw, btnH + 2);
+		parent.add(btnInstall);
+		y += btnH + 8;
+
+		return y;
 	}
 
-	@Override
-	protected int tabHeight() {
-		// Platform-aware tab height
-		return AccessibilityConstants.getButtonHeight() + 7;
+	private void startDirectUrlInstall() {
+		if (directUrlInput.isEmpty()) {
+			showModal(new WndMessage("Please enter a direct HTTPS .zip URL first."));
+			return;
+		}
+		directDownloading = true;
+		directStatusText = "Connecting...";
+		rebuildContent();
+
+		directDownloadId = MarketplaceClient.getInstance().downloadAndInstallFromUrl(
+				null,
+				directUrlInput,
+				directHashInput.isEmpty() ? null : directHashInput,
+				new MarketplaceClient.DownloadCallback() {
+					@Override
+					public void onProgress(long bytes, long total, float pct) {
+						if (destroyed) return;
+						directStatusText = total > 0
+								? String.format(Locale.US, "Downloading... %.0f%% (%s / %s)",
+										pct, formatBytes(bytes), formatBytes(total))
+								: "Downloading... " + formatBytes(bytes);
+					}
+
+					@Override
+					public void onSuccess(Mod installedMod, String actualSha256) {
+						Game.runOnRenderThread(() -> {
+							if (destroyed) return;
+							directDownloading = false;
+							directDownloadId = null;
+							directStatusText = "Installed successfully!";
+							rebuildContent();
+							String name = installedMod != null ? installedMod.name + " v" + installedMod.version : "Mod";
+							showModal(new WndMessage(
+									"Installed successfully!\n\n" + name
+											+ "\n\nSHA-256:\n" + actualSha256
+											+ "\n\nEnable it in Manage Mods to play."));
+						});
+					}
+
+					@Override
+					public void onError(String message) {
+						Game.runOnRenderThread(() -> {
+							if (destroyed) return;
+							directDownloading = false;
+							directDownloadId = null;
+							directStatusText = "Error: " + message;
+							rebuildContent();
+							showModal(new WndMessage("Direct URL install failed:\n\n" + message));
+						});
+					}
+				});
+	}
+
+	// =========================================================================
+	// TAB 3: UPLOAD / SHARE FREE MOD
+	// =========================================================================
+
+	private float buildShareTab(Component parent, float cw) {
+		float y = 4;
+		int btnH = AccessibilityConstants.getButtonHeight();
+
+		y = addSectionHeader(parent, y, Icons.CHECKED, "Share Your Free Mod (Zero Cost)");
+		y = addInfoBanner(parent, y,
+				"All Custom Pixel Dungeon 2 mods are 100% free — no accounts, fees, or server bills!\n\n"
+						+ "1. Tap Export .zip & Copy SHA-256 on your mod below.\n"
+						+ "2. Host the .zip on a GitHub Release (or drag-and-drop it into the GitHub issue).\n"
+						+ "3. Tap Submit Free Mod to open the pre-filled community submission form.",
+				0xE0E0E0);
+
+		List<Mod> installed = ModRegistry.getInstance().getAllMods();
+		if (installed.isEmpty()) {
+			y = addInfoBanner(parent, y,
+					"No local mods installed yet.\nCreate one in Modifications -> Mod Creator, "
+							+ "or submit an external .zip using the button below.",
+					COLOR_MUTED);
+		} else {
+			y = addSectionHeader(parent, y, "Your Installed Mods");
+			for (Mod mod : installed) {
+				y = addShareModCard(parent, y, cw, mod);
+			}
+		}
+
+		// External / blank submission button
+		y += 2;
+		RedButton btnBlankSubmit = new RedButton("Open Free Community Submission Form", 7) {
+			@Override
+			protected void onClick() {
+				openSubmissionWithFeedback(null, "", "");
+			}
+		};
+		btnBlankSubmit.setRect(padX(), y, cw, btnH + 2);
+		parent.add(btnBlankSubmit);
+		y += btnH + 8;
+
+		return y;
+	}
+
+	private float addShareModCard(Component parent, float y, float cw, Mod mod) {
+		float pad = 5;
+		float innerW = cw - pad * 2;
+		int btnH = AccessibilityConstants.getButtonHeight();
+
+		RenderedTextBlock title = PixelScene.renderTextBlock(mod.name + " v" + mod.version, 7);
+		title.hardlight(TITLE_COLOR);
+		title.maxWidth((int) innerW);
+
+		RenderedTextBlock sub = PixelScene.renderTextBlock(
+				"id: " + mod.id + "  •  by " + (mod.author != null ? mod.author : "Unknown"), 6);
+		sub.hardlight(0xBBBBBB);
+		sub.maxWidth((int) innerW);
+
+		String savedHash = lastExportedHashes.get(mod.id);
+		RenderedTextBlock hashTxt = null;
+		if (savedHash != null && !savedHash.isEmpty()) {
+			String shortHash = savedHash.length() > 24
+					? savedHash.substring(0, 24) + "..." : savedHash;
+			hashTxt = PixelScene.renderTextBlock("Exported SHA-256: " + shortHash, 6);
+			hashTxt.hardlight(COLOR_FREE);
+			hashTxt.maxWidth((int) innerW);
+		}
+
+		float cardH = pad + title.height() + 2 + sub.height() + 4
+				+ (hashTxt != null ? hashTxt.height() + 3 : 0)
+				+ btnH + pad;
+
+		ColorBlock bg = new ColorBlock(cw, cardH, COLOR_CARD_BG);
+		bg.x = padX();
+		bg.y = y;
+		parent.add(bg);
+
+		float cy = y + pad;
+		title.setPos(padX() + pad, cy);
+		PixelScene.align(title);
+		parent.add(title);
+		cy = title.bottom() + 2;
+
+		sub.setPos(padX() + pad, cy);
+		PixelScene.align(sub);
+		parent.add(sub);
+		cy = sub.bottom() + 4;
+
+		if (hashTxt != null) {
+			hashTxt.setPos(padX() + pad, cy);
+			PixelScene.align(hashTxt);
+			parent.add(hashTxt);
+			cy = hashTxt.bottom() + 3;
+		}
+
+		float halfW = (innerW - 3) / 2f;
+		StyledButton btnExport = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Export .zip", 6) {
+			@Override
+			protected void onClick() {
+				exportAndHashMod(mod);
+			}
+		};
+		btnExport.setRect(padX() + pad, cy, halfW, btnH);
+		parent.add(btnExport);
+
+		RedButton btnSubmit = new RedButton("Submit Free", 6) {
+			@Override
+			protected void onClick() {
+				promptAndSubmitMod(mod);
+			}
+		};
+		btnSubmit.setRect(padX() + pad + halfW + 3, cy, halfW, btnH);
+		parent.add(btnSubmit);
+
+		return y + cardH + 4;
+	}
+
+	private void exportAndHashMod(Mod mod) {
+		try {
+			File exportsDir = ModStorageManager.getInstance().getExportsDir();
+			if (!exportsDir.exists()) exportsDir.mkdirs();
+			String safeName = mod.id.replaceAll("[^a-zA-Z0-9._-]", "_")
+					+ "-" + mod.version.replaceAll("[^a-zA-Z0-9._-]", "_") + ".zip";
+			File outZip = new File(exportsDir, safeName);
+
+			ModRegistry.getInstance().exportModToZip(mod.id, outZip);
+			String sha256 = ModDownloadManager.calculateFileHash(outZip);
+			lastExportedHashes.put(mod.id, sha256);
+
+			boolean copied = copyToClipboard(sha256);
+			rebuildContent();
+			showModal(new WndMessage(
+					"Exported " + mod.name + "!\n\nFile:\n" + outZip.getAbsolutePath()
+							+ "\n\nSHA-256" + (copied ? " (copied to clipboard):" : ":")
+							+ "\n" + sha256));
+		} catch (Exception e) {
+			showModal(new WndMessage("Export failed:\n\n" + e.getMessage()));
+		}
+	}
+
+	private void promptAndSubmitMod(Mod mod) {
+		String sha = lastExportedHashes.get(mod.id);
+		if (sha == null) sha = "";
+		final String finalSha = sha;
+
+		ModMetadata meta = mod.metadata != null ? mod.metadata : new ModMetadata();
+		if (meta.id == null || meta.id.isEmpty()) meta.id = mod.id;
+		if (meta.name == null || meta.name.isEmpty()) meta.name = mod.name;
+		if (meta.author == null || meta.author.isEmpty()) meta.author = mod.author;
+		if (meta.version == null || meta.version.isEmpty()) meta.version = mod.version;
+		if (meta.description == null || meta.description.isEmpty()) meta.description = mod.description;
+
+		showModal(new WndTextInput(
+				"Submit Free Mod",
+				"Optional: paste your GitHub Release / direct .zip download URL (or leave blank to drag-and-drop the .zip into the GitHub issue):",
+				"",
+				500,
+				false,
+				"Open GitHub Form",
+				"Cancel") {
+			@Override
+			public void onSelect(boolean positive, String text) {
+				if (positive) {
+					openSubmissionWithFeedback(meta, finalSha, text != null ? text.trim() : "");
+				}
+			}
+		});
+	}
+
+	private void openSubmissionWithFeedback(ModMetadata meta, String sha256, String downloadUrl) {
+		boolean opened = MarketplaceClient.getInstance().openCommunitySubmission(meta, sha256, downloadUrl);
+		if (!opened) {
+			String url = MarketplaceClient.getInstance().buildCommunitySubmissionUrl(meta, sha256, downloadUrl);
+			copyToClipboard(url);
+			showModal(new WndMessage(
+					"Could not open browser automatically.\nSubmission URL copied to clipboard:\n\n" + url));
+		}
+	}
+
+	// =========================================================================
+	// HELPERS
+	// =========================================================================
+
+	private static boolean copyToClipboard(String text) {
+		try {
+			if (Gdx.app != null && Gdx.app.getClipboard() != null) {
+				Gdx.app.getClipboard().setContents(text);
+				return true;
+			}
+		} catch (Exception ignored) {
+		}
+		return false;
+	}
+
+	private static String formatBytes(long bytes) {
+		if (bytes < 1024) return bytes + " B";
+		if (bytes < 1024 * 1024) return String.format(Locale.US, "%.1f KB", bytes / 1024f);
+		return String.format(Locale.US, "%.2f MB", bytes / (1024f * 1024f));
+	}
+
+	private static String joinStrings(List<String> list) {
+		StringBuilder sb = new StringBuilder();
+		for (int i = 0; i < list.size(); i++) {
+			if (i > 0) sb.append(", ");
+			sb.append(list.get(i));
+		}
+		return sb.toString();
 	}
 }

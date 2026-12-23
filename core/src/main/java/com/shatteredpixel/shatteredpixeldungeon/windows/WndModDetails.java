@@ -1,137 +1,139 @@
 package com.shatteredpixel.shatteredpixeldungeon.windows;
 
 import com.shatteredpixel.shatteredpixeldungeon.Chrome;
-import com.shatteredpixel.shatteredpixeldungeon.mods.*;
+import com.shatteredpixel.shatteredpixeldungeon.mods.ConflictResolver;
+import com.shatteredpixel.shatteredpixeldungeon.mods.MarketplaceClient;
+import com.shatteredpixel.shatteredpixeldungeon.mods.Mod;
+import com.shatteredpixel.shatteredpixeldungeon.mods.ModAssetManager;
+import com.shatteredpixel.shatteredpixeldungeon.mods.ModRegistry;
+import com.shatteredpixel.shatteredpixeldungeon.mods.ModStorageManager;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
-import com.shatteredpixel.shatteredpixeldungeon.ui.*;
-import com.watabou.noosa.Camera;
-import com.watabou.noosa.Game;
+import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
+import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
+import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
+import com.shatteredpixel.shatteredpixeldungeon.ui.StyledButton;
+import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.ui.Component;
-import com.watabou.utils.PlatformSupport;
-import com.watabou.utils.RectF;
 
-import java.io.IOException;
+import java.io.File;
+import java.util.List;
 
 /**
- * Detailed information window for a single mod.
- * Shows comprehensive mod details including dependencies, conflicts, and permissions.
+ * Detailed information window for a single mod, built on WndCustomizationBase.
+ * Shows metadata, compatibility, per-mod conflict diagnostics, dependencies,
+ * declared conflicts, hooks, asset overrides, permissions, and management actions.
  */
-public class WndModDetails extends Window {
-    private Mod mod;
-    private ModRegistry modRegistry;
-    private int windowWidth;
-    private int windowHeight;
+public class WndModDetails extends WndCustomizationBase {
+
+    private final Mod mod;
+    private final ModRegistry modRegistry;
+    private final Runnable onChanged;
 
     public WndModDetails(Mod mod, ModRegistry modRegistry) {
-        super();
-        this.mod = mod;
-        this.modRegistry = modRegistry;
-
-        // CRITICAL FIX: Camera.main null check with PixelScene.uiCamera fallback
-        Camera cam = Camera.main != null ? Camera.main : PixelScene.uiCamera;
-
-        // Calculate responsive window size
-        RectF all = Game.platform.getSafeInsets(PlatformSupport.INSET_ALL);
-        RectF blk = Game.platform.getSafeInsets(PlatformSupport.INSET_BLK);
-        all.left = blk.left;
-        all.right = blk.right;
-        RectF scaled = all.scale(1f / PixelScene.defaultZoom);
-        int availW = (int) (cam.width - scaled.left - scaled.right);
-        int availH = (int) (cam.height - scaled.top - scaled.bottom);
-        windowWidth = (int) (availW * 0.95f);
-        windowHeight = (int) (availH * 0.88f);
-        resize(windowWidth, windowHeight);
-
-        // Build content
-        Component content = new Component();
-        int contentHeight = buildContent(content, windowWidth);
-        content.setSize(windowWidth, contentHeight);
-
-        // Add scrollable content
-        ScrollPane sp = new ScrollPane(content);
-        add(sp);
-        sp.setRect(0, 0, windowWidth, windowHeight);
-
-        // Exit button
-        ExitButton btnExit = new ExitButton() {
-            @Override
-            protected void onClick() {
-                hide();
-            }
-        };
-        btnExit.setPos(windowWidth - btnExit.width() - 5, 5);
-        add(btnExit);
+        this(mod, modRegistry, null);
     }
 
-    /**
-     * Build all mod details content
-     */
-    private int buildContent(Component parent, int w) {
-        int y = 12;
-        int leftMargin = 12;
-        int contentWidth = w - 24;
+    public WndModDetails(Mod mod, ModRegistry modRegistry, Runnable onChanged) {
+        super((mod != null && !mod.name.isEmpty()) ? mod.name : "Mod Details", Icons.INFO);
+        this.mod = mod;
+        this.modRegistry = modRegistry != null ? modRegistry : ModRegistry.getInstance();
+        this.onChanged = onChanged;
+        initUI();
+    }
 
-        // Title: Mod name and version
-        RenderedTextBlock title = PixelScene.renderTextBlock(mod.name + " v" + mod.version, 10);
-        title.hardlight(TITLE_COLOR);
-        title.setPos(leftMargin, y);
-        parent.add(title);
-        y += title.height() + 6;
+    @Override
+    protected boolean requiresCustomMode() {
+        return false;
+    }
 
-        // Author and installation date
+    @Override
+    protected boolean showResetButton() {
+        return false;
+    }
+
+    @Override
+    protected int getPreferredMaxWidth() {
+        return 340;
+    }
+
+    @Override
+    protected int getPreferredMaxHeight() {
+        return 270;
+    }
+
+    @Override
+    public void updateModifiedBadge() {
+        // Clean header
+    }
+
+    @Override
+    protected float buildSingleContent(Component parent, float cw) {
+        if (mod == null) {
+            RenderedTextBlock err = PixelScene.renderTextBlock("Mod not found.", 8);
+            err.hardlight(0xFF6666);
+            err.setPos(padX(), 12);
+            parent.add(err);
+            return err.bottom() + 12;
+        }
+
+        float x = padX();
+        float y = 6;
+        boolean compact = isCompact();
+        int btnH = compact ? 16 : 18;
+        float gap = 3f;
+
+        // Status banner
+        int statusBg = mod.enabled ? 0x55225522 : 0x55333344;
+        int statusCol = mod.enabled ? 0x66FF88 : COLOR_MUTED;
+        String statusLabel = (mod.enabled ? "ENABLED" : "DISABLED") + "  •  v" + mod.version;
+        if (mod.metadata != null && mod.metadata.category != null && !mod.metadata.category.isEmpty()) {
+            statusLabel += "  •  " + mod.metadata.category;
+        }
+
+        RenderedTextBlock statusTxt = PixelScene.renderTextBlock(statusLabel, 6);
+        statusTxt.hardlight(statusCol);
+        float sh = statusTxt.height() + 6;
+        ColorBlock sBg = new ColorBlock(cw, sh, statusBg);
+        sBg.x = x;
+        sBg.y = y;
+        parent.add(sBg);
+        statusTxt.setPos(x + 4, y + 3);
+        parent.add(statusTxt);
+        y += sh + 6;
+
+        // Header info
         RenderedTextBlock author = PixelScene.renderTextBlock(
-            "by " + (mod.author.isEmpty() ? "Unknown" : mod.author), 7);
-        author.hardlight(0xCCCCCC);
-        author.setPos(leftMargin, y);
+            "by " + (mod.author == null || mod.author.isEmpty() ? "Unknown" : mod.author)
+                + "   |   ID: " + mod.id,
+            6);
+        author.hardlight(COLOR_DEFAULT);
+        author.maxWidth((int) cw);
+        author.setPos(x, y);
         parent.add(author);
-        y += author.height() + 2;
+        y = author.bottom() + 4;
 
-        // Description
-        if (!mod.description.isEmpty()) {
-            RenderedTextBlock desc = PixelScene.renderTextBlock(mod.description, 7);
+        if (mod.description != null && !mod.description.isEmpty()) {
+            RenderedTextBlock desc = PixelScene.renderTextBlock(mod.description, 6);
             desc.hardlight(0xFFFFFF);
-            desc.maxWidth(contentWidth);
-            desc.setPos(leftMargin, y);
+            desc.maxWidth((int) cw);
+            desc.setPos(x, y);
             parent.add(desc);
-            y += desc.height() + 8;
+            y = desc.bottom() + 6;
         }
 
-        // File path
-        RenderedTextBlock path = PixelScene.renderTextBlock("Path: " + mod.installPath, 6);
-        path.hardlight(0x999999);
-        path.maxWidth(contentWidth);
-        path.setPos(leftMargin, y);
-        parent.add(path);
-        y += path.height() + 12;
-
-        // Dependencies section
-        if (!mod.dependencies.isEmpty()) {
-            y = buildDependenciesSection(parent, w, y, leftMargin, contentWidth);
+        if (mod.installPath != null && !mod.installPath.isEmpty()) {
+            RenderedTextBlock path = PixelScene.renderTextBlock("Path: " + mod.installPath, 6);
+            path.hardlight(COLOR_MUTED);
+            path.maxWidth((int) cw);
+            path.setPos(x, y);
+            parent.add(path);
+            y = path.bottom() + 6;
         }
 
-        // Conflicts section
-        if (!mod.conflicts.isEmpty()) {
-            y = buildConflictsSection(parent, w, y, leftMargin, contentWidth);
-        }
+        // Action buttons (2x2 or 2x3 grid)
+        float halfW = (cw - gap) / 2f;
 
-        // Hooks section
-        if (!mod.hooks.isEmpty()) {
-            y = buildHooksSection(parent, w, y, leftMargin, contentWidth);
-        }
-
-        // Permissions section
-        if (!mod.permissions.isEmpty()) {
-            y = buildPermissionsSection(parent, w, y, leftMargin, contentWidth);
-        }
-
-        // Action buttons
-        y += 12;
-        int buttonWidth = 55;
-        int buttonHeight = 18;
-        int buttonSpacing = 4;
-        int buttonsStartX = (w - (buttonWidth * 2 + buttonSpacing)) / 2;
-
-        StyledButton btnToggle = new StyledButton(Chrome.Type.GREY_BUTTON, mod.enabled ? "Disable" : "Enable") {
+        RedButton btnToggle = new RedButton(mod.enabled ? "Disable Mod" : "Enable Mod", compact ? 6 : 7) {
             @Override
             protected void onClick() {
                 try {
@@ -140,132 +142,239 @@ public class WndModDetails extends Window {
                     } else {
                         modRegistry.enableMod(mod.id);
                     }
-                    modRegistry.saveRegistry();
-                    hide();
-                } catch (Mod.ModValidationException | IOException e) {
-                    // Show error
+                    modRegistry.reloadEnabledModRuntimes();
+                    ModAssetManager.getInstance().reloadAssetOverrides();
+                    if (onChanged != null) onChanged.run();
+                    rebuildContent();
+                } catch (Exception e) {
+                    showModal(new WndMessage("Could not toggle mod:\n" + e.getMessage()));
                 }
             }
         };
-        btnToggle.setRect(buttonsStartX, y, buttonWidth, buttonHeight);
+        btnToggle.setRect(x, y, halfW, btnH);
         parent.add(btnToggle);
 
-        RedButton btnRemove = new RedButton("Remove") {
+        RedButton btnRemove = new RedButton("Remove Mod", compact ? 6 : 7) {
             @Override
             protected void onClick() {
-                try {
-                    modRegistry.uninstallMod(mod.id);
-                    modRegistry.saveRegistry();
-                    hide();
-                } catch (Exception e) {
-                    // Handle error
-                }
+                confirmRemove();
             }
         };
-        btnRemove.setRect(buttonsStartX + buttonWidth + buttonSpacing, y, buttonWidth, buttonHeight);
+        btnRemove.setRect(x + halfW + gap, y, cw - halfW - gap, btnH);
         parent.add(btnRemove);
+        y += btnH + 3;
 
-        y += buttonHeight + 12;
-        return y;
-    }
+        StyledButton btnCode = new StyledButton(Chrome.Type.GREY_BUTTON, "Edit Code", compact ? 6 : 7) {
+            @Override
+            protected void onClick() {
+                showModal(new WndCodeEditor(mod).setOnDismiss(() -> rebuildContent()));
+            }
+        };
+        btnCode.setRect(x, y, halfW, btnH);
+        parent.add(btnCode);
 
-    /**
-     * Build dependencies section
-     */
-    private int buildDependenciesSection(Component parent, int w, int startY, int leftMargin, int contentWidth) {
-        int y = startY;
+        StyledButton btnAssets = new StyledButton(Chrome.Type.GREY_BUTTON, "View Assets", compact ? 6 : 7) {
+            @Override
+            protected void onClick() {
+                showModal(new WndAssetEditor(mod));
+            }
+        };
+        btnAssets.setRect(x + halfW + gap, y, cw - halfW - gap, btnH);
+        parent.add(btnAssets);
+        y += btnH + 3;
 
-        RenderedTextBlock header = PixelScene.renderTextBlock("Dependencies", 9);
-        header.hardlight(TITLE_COLOR);
-        header.setPos(leftMargin, y);
-        parent.add(header);
-        y += header.height() + 4;
+        StyledButton btnExport = new StyledButton(Chrome.Type.GREY_BUTTON, "Export .zip", compact ? 6 : 7) {
+            @Override
+            protected void onClick() {
+                exportZip();
+            }
+        };
+        btnExport.setRect(x, y, halfW, btnH);
+        parent.add(btnExport);
 
-        for (Mod.ModDependency dep : mod.dependencies) {
-            Mod required = modRegistry.getModById(dep.modId);
-            boolean installed = required != null;
+        StyledButton btnSubmit = new StyledButton(Chrome.Type.GREY_BUTTON, "Submit Free", compact ? 6 : 7) {
+            @Override
+            protected void onClick() {
+                submitFreeMod();
+            }
+        };
+        btnSubmit.setRect(x + halfW + gap, y, cw - halfW - gap, btnH);
+        parent.add(btnSubmit);
+        y += btnH + 8;
 
-            RenderedTextBlock depText = PixelScene.renderTextBlock(
-                "• " + dep.modId + (installed ? "" : " (MISSING)"), 7);
-            depText.hardlight(installed ? 0xCCCCCC : 0xFF4444);
-            depText.maxWidth(contentWidth);
-            depText.setPos(leftMargin + 8, y);
-            parent.add(depText);
-            y += depText.height() + 2;
+        // Per-mod conflict diagnostics
+        ConflictResolver resolver = modRegistry.getConflictResolver();
+        if (resolver != null && mod.enabled) {
+            ConflictResolver.ConflictReport report =
+                resolver.detectConflicts(modRegistry.getEnabledModsInLoadOrder(), modRegistry, true);
+            List<ConflictResolver.Conflict> issues = report.getIssuesForMod(mod.id);
+            if (!issues.isEmpty()) {
+                y = addSectionHeader(parent, y, Icons.WARNING, "Active Issues (" + issues.size() + ")");
+                y += 2;
+                for (ConflictResolver.Conflict issue : issues) {
+                    boolean isErr = issue.severity == ConflictResolver.ConflictSeverity.ERROR;
+                    RenderedTextBlock it = PixelScene.renderTextBlock("• " + issue.message, 6);
+                    it.hardlight(isErr ? 0xFF6666 : COLOR_WARNING);
+                    it.maxWidth((int) (cw - 8));
+                    it.setPos(x + 4, y);
+                    parent.add(it);
+                    y = it.bottom() + 2;
+                }
+                y += 6;
+            }
         }
 
-        return y + 6 - startY;
-    }
-
-    /**
-     * Build conflicts section
-     */
-    private int buildConflictsSection(Component parent, int w, int startY, int leftMargin, int contentWidth) {
-        int y = startY;
-
-        RenderedTextBlock header = PixelScene.renderTextBlock("Known Conflicts", 9);
-        header.hardlight(TITLE_COLOR);
-        header.setPos(leftMargin, y);
-        parent.add(header);
-        y += header.height() + 4;
-
-        for (String conflictId : mod.conflicts) {
-            RenderedTextBlock conflictText = PixelScene.renderTextBlock("• " + conflictId, 7);
-            conflictText.hardlight(0xFF4444);
-            conflictText.maxWidth(contentWidth);
-            conflictText.setPos(leftMargin + 8, y);
-            parent.add(conflictText);
-            y += conflictText.height() + 2;
+        // Dependencies
+        if (mod.dependencies != null && !mod.dependencies.isEmpty()) {
+            y = addSectionHeader(parent, y, "Dependencies (" + mod.dependencies.size() + ")");
+            y += 2;
+            for (Mod.ModDependency dep : mod.dependencies) {
+                Mod req = modRegistry.getModById(dep.modId);
+                String status;
+                int col;
+                if (req == null) {
+                    status = " (MISSING)";
+                    col = 0xFF6666;
+                } else if (!req.enabled) {
+                    status = " (installed, disabled)";
+                    col = COLOR_WARNING;
+                } else if (!ConflictResolver.matchesVersionConstraint(req.version, dep.versionConstraint)) {
+                    status = " (version mismatch: " + req.version + ")";
+                    col = 0xFF6666;
+                } else {
+                    status = " (OK v" + req.version + ")";
+                    col = 0x66FF88;
+                }
+                String vc = (dep.versionConstraint != null && !dep.versionConstraint.isEmpty())
+                    ? " [" + dep.versionConstraint + "]" : "";
+                RenderedTextBlock dt = PixelScene.renderTextBlock("• " + dep.modId + vc + status, 6);
+                dt.hardlight(col);
+                dt.maxWidth((int) (cw - 8));
+                dt.setPos(x + 4, y);
+                parent.add(dt);
+                y = dt.bottom() + 2;
+            }
+            y += 6;
         }
 
-        return y + 6 - startY;
-    }
-
-    /**
-     * Build hooks section
-     */
-    private int buildHooksSection(Component parent, int w, int startY, int leftMargin, int contentWidth) {
-        int y = startY;
-
-        RenderedTextBlock header = PixelScene.renderTextBlock("Game Hooks", 9);
-        header.hardlight(TITLE_COLOR);
-        header.setPos(leftMargin, y);
-        parent.add(header);
-        y += header.height() + 4;
-
-        for (Mod.ModHook hook : mod.hooks) {
-            RenderedTextBlock hookText = PixelScene.renderTextBlock("• " + hook.hookId + " (priority: " + hook.priority + ")", 7);
-            hookText.hardlight(0xCCCCCC);
-            hookText.maxWidth(contentWidth);
-            hookText.setPos(leftMargin + 8, y);
-            parent.add(hookText);
-            y += hookText.height() + 2;
+        // Declared conflicts
+        if (mod.conflicts != null && !mod.conflicts.isEmpty()) {
+            y = addSectionHeader(parent, y, "Declared Conflicts (" + mod.conflicts.size() + ")");
+            y += 2;
+            for (String cid : mod.conflicts) {
+                RenderedTextBlock ct = PixelScene.renderTextBlock("• " + cid, 6);
+                ct.hardlight(0xFF6666);
+                ct.maxWidth((int) (cw - 8));
+                ct.setPos(x + 4, y);
+                parent.add(ct);
+                y = ct.bottom() + 2;
+            }
+            y += 6;
         }
 
-        return y + 6 - startY;
-    }
-
-    /**
-     * Build permissions section
-     */
-    private int buildPermissionsSection(Component parent, int w, int startY, int leftMargin, int contentWidth) {
-        int y = startY;
-
-        RenderedTextBlock header = PixelScene.renderTextBlock("Permissions", 9);
-        header.hardlight(TITLE_COLOR);
-        header.setPos(leftMargin, y);
-        parent.add(header);
-        y += header.height() + 4;
-
-        for (Mod.ModPermission perm : mod.permissions) {
-            RenderedTextBlock permText = PixelScene.renderTextBlock("• " + perm.name(), 7);
-            permText.hardlight(0xCCCCCC);
-            permText.maxWidth(contentWidth);
-            permText.setPos(leftMargin + 8, y);
-            parent.add(permText);
-            y += permText.height() + 2;
+        // Hooks
+        if (mod.hooks != null && !mod.hooks.isEmpty()) {
+            y = addSectionHeader(parent, y, "Registered Hooks (" + mod.hooks.size() + ")");
+            y += 2;
+            for (Mod.ModHook hook : mod.hooks) {
+                RenderedTextBlock ht = PixelScene.renderTextBlock(
+                    "• " + hook.hookId + " -> " + hook.luaFunction + " (priority: " + hook.priority + ")", 6);
+                ht.hardlight(COLOR_DEFAULT);
+                ht.maxWidth((int) (cw - 8));
+                ht.setPos(x + 4, y);
+                parent.add(ht);
+                y = ht.bottom() + 2;
+            }
+            y += 6;
         }
 
-        return y + 6 - startY;
+        // Asset Overrides
+        if (mod.assets != null && !mod.assets.isEmpty()) {
+            y = addSectionHeader(parent, y, "Asset Overrides (" + mod.assets.size() + ")");
+            y += 2;
+            for (Mod.AssetReplacement asset : mod.assets) {
+                RenderedTextBlock at = PixelScene.renderTextBlock(
+                    "• " + asset.originalAsset + "  <-  " + asset.replacementPath, 6);
+                at.hardlight(0x88CCFF);
+                at.maxWidth((int) (cw - 8));
+                at.setPos(x + 4, y);
+                parent.add(at);
+                y = at.bottom() + 2;
+            }
+            y += 6;
+        }
+
+        // Permissions
+        if (mod.permissions != null && !mod.permissions.isEmpty()) {
+            y = addSectionHeader(parent, y, "Permissions (" + mod.permissions.size() + ")");
+            y += 2;
+            for (Mod.ModPermission perm : mod.permissions) {
+                RenderedTextBlock pt = PixelScene.renderTextBlock("• " + perm.name(), 6);
+                pt.hardlight(COLOR_DEFAULT);
+                pt.maxWidth((int) (cw - 8));
+                pt.setPos(x + 4, y);
+                parent.add(pt);
+                y = pt.bottom() + 2;
+            }
+            y += 6;
+        }
+
+        return y + 4;
+    }
+
+    private void confirmRemove() {
+        showModal(new WndOptions(
+            Icons.get(Icons.WARNING),
+            "Remove " + mod.name + "?",
+            "This deletes the mod package from disk."
+                + (mod.enabled ? "\nThe mod will be disabled automatically first." : ""),
+            "Remove",
+            "Cancel"
+        ) {
+            @Override
+            protected void onSelect(int index) {
+                if (index == 0) {
+                    try {
+                        if (mod.enabled) {
+                            modRegistry.disableMod(mod.id);
+                        }
+                        modRegistry.uninstallMod(mod.id);
+                        modRegistry.reloadEnabledModRuntimes();
+                        ModAssetManager.getInstance().reloadAssetOverrides();
+                        if (onChanged != null) onChanged.run();
+                        hide();
+                    } catch (Exception e) {
+                        showModal(new WndMessage("Failed to remove mod:\n" + e.getMessage()));
+                    }
+                }
+            }
+        });
+    }
+
+    private void exportZip() {
+        try {
+            File exported = modRegistry.exportModToZip(mod.id, null);
+            String sha = ModStorageManager.getInstance().computeSha256(exported);
+            showModal(new WndMessage(
+                "Exported " + mod.name + "!\n\n" +
+                    "File:\n" + exported.getAbsolutePath() + "\n\n" +
+                    "SHA-256:\n" + sha
+            ));
+        } catch (Exception e) {
+            showModal(new WndMessage("Export failed:\n" + e.getMessage()));
+        }
+    }
+
+    private void submitFreeMod() {
+        String sha = "";
+        try {
+            if (mod.installPath != null && !mod.installPath.isEmpty()) {
+                File f = new File(mod.installPath);
+                if (f.exists()) {
+                    sha = ModStorageManager.getInstance().computeSha256(f);
+                }
+            }
+        } catch (Exception ignored) {}
+        MarketplaceClient.getInstance().openCommunitySubmission(mod.metadata, sha, "");
     }
 }

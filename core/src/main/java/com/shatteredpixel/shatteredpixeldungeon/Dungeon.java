@@ -249,6 +249,14 @@ public class Dungeon {
 	public static boolean customizerActive = false;
 	public static boolean noSaveViolated = false;
 
+	// Modded run manifest ("id@version" entries saved per modded run)
+	public static boolean moddedRun = false;
+	public static ArrayList<String> activeModManifest = new ArrayList<>();
+
+	public static boolean isModdedRun() {
+		return moddedRun || SPDSettings.moddedMode();
+	}
+
 	// we initialize the seed separately so that things like interlevelscene can
 	// access it early
 	public static void initSeed() {
@@ -277,10 +285,23 @@ public class Dungeon {
 		resurrectionCount = 0;
 		noSaveViolated = false;
 
-		// Begin per-run snapshot ONLY in custom mode
-		// Clear snapshot when NOT in custom mode to prevent settings leakage from
-		// previous custom run
-		if (SPDSettings.customMode()) {
+		// Determine modded state from both mode flag and active slot range
+		moddedRun = GamesInProgress.isModdedSlot(GamesInProgress.curSlot) || SPDSettings.moddedMode();
+		activeModManifest.clear();
+		if (moddedRun) {
+			SPDSettings.moddedMode(true);
+			try {
+				for (com.shatteredpixel.shatteredpixeldungeon.mods.Mod m :
+						com.shatteredpixel.shatteredpixeldungeon.mods.ModRegistry.getInstance().getEnabledModsInLoadOrder()) {
+					activeModManifest.add(m.id + "@" + (m.version != null ? m.version : "1.0.0"));
+				}
+			} catch (Throwable ignored) {
+			}
+		}
+
+		// Begin per-run snapshot ONLY in pure custom mode (never modded or randomizer)
+		if (SPDSettings.customMode() && !moddedRun && !SPDSettings.randomizerMode()
+				&& !com.shatteredpixel.shatteredpixeldungeon.Customizations.hasActiveEnabledMods()) {
 			com.shatteredpixel.shatteredpixeldungeon.Customizations.beginRunFromSettings();
 		} else {
 			com.shatteredpixel.shatteredpixeldungeon.Customizations.clearActive();
@@ -289,7 +310,7 @@ public class Dungeon {
 		// Initialize custom run system if configured
 		// Note: customRunConfig should be set externally before calling init()
 		// If a custom run is active, initialize statistics
-		if (customRunConfig != null && customRunConfig.isCustomRun) {
+		if (!moddedRun && customRunConfig != null && customRunConfig.isCustomRun) {
 			customRunStats = new com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunStatistics();
 			customRunStats.reset();
 		} else {
@@ -297,10 +318,10 @@ public class Dungeon {
 			customRunStats = null;
 		}
 
-		// Enable customizer systems whenever Custom Mode, challenges, or randomization are active
-		customizerActive = SPDSettings.customMode()
+		// Enable customizer systems whenever pure Custom Mode, challenges, or randomization are active
+		customizerActive = !moddedRun && (SPDSettings.customMode()
 				|| com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.isAnyChallengeActive()
-				|| com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.isAnyRandomizationActive();
+				|| com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.isAnyRandomizationActive());
 
 		turnCount = 0;
 		gameStartTime = System.currentTimeMillis();
@@ -371,14 +392,14 @@ public class Dungeon {
 		Badges.reset();
 
 		// === CUSTOM RUN: HERO RANDOMIZATION INTEGRATION ===
-		// Apply randomization settings from CustomRunConfig if this is a custom run
-		boolean isCustom = isCustomRun() && customRunConfig != null;
+		// Apply randomization settings from CustomRunConfig only in randomizer/custom runs (never modded or normal)
+		boolean isCustom = !moddedRun && isCustomRun() && customRunConfig != null;
+		boolean allowLegacyRand = !moddedRun && (isCustom || SPDSettings.randomizerMode());
 
 		// 1. Random Hero Class Selection
 		if (isCustom && customRunConfig.randomization.randomHeroClass) {
 			GamesInProgress.selectedClass = getRandomHeroClass();
-		} else if (CustomizerSettings.isRandomHeroClassEnabled()) {
-			// Fallback to legacy CustomizerSettings for backward compatibility
+		} else if (allowLegacyRand && CustomizerSettings.isRandomHeroClassEnabled()) {
 			GamesInProgress.selectedClass = getRandomHeroClass();
 		}
 
@@ -388,16 +409,14 @@ public class Dungeon {
 		// 2. Random Starting Gear
 		if (isCustom && customRunConfig.randomization.randomStartingGear) {
 			randomizeHeroEquipment(hero);
-		} else if (CustomizerSettings.isRandomEquipmentEnabled()) {
-			// Fallback to legacy for backward compatibility
+		} else if (allowLegacyRand && CustomizerSettings.isRandomEquipmentEnabled()) {
 			randomizeHeroEquipment(hero);
 		}
 
 		// 3. Random Talent Tree
 		if (isCustom && customRunConfig.randomization.randomTalentTree) {
 			randomizeHeroTalents(hero);
-		} else if (CustomizerSettings.isRandomTalentsEnabled()) {
-			// Fallback to legacy for backward compatibility
+		} else if (allowLegacyRand && CustomizerSettings.isRandomTalentsEnabled()) {
 			randomizeHeroTalents(hero);
 		}
 
@@ -407,7 +426,9 @@ public class Dungeon {
 		}
 
 		// PHASE 5: Apply Challenge Mode Enforcement
-		applyChallengeModifiers(hero);
+		if (!moddedRun) {
+			applyChallengeModifiers(hero);
+		}
 	}
 
 	/**
@@ -1074,6 +1095,9 @@ public class Dungeon {
 	private static final String CUSTOMIZER_ACTIVE = "customizer_active";
 	private static final String TURN_COUNT = "turn_count";
 	private static final String GAME_START_TIME = "game_start_time";
+	// modded run manifest
+	private static final String MODDED_RUN = "modded_run";
+	private static final String ACTIVE_MODS = "active_mods";
 
 	public static void saveGame(int save) {
 		try {
@@ -1096,10 +1120,25 @@ public class Dungeon {
 			bundle.put(ENERGY, energy);
 			bundle.put(RESURRECTION_COUNT, resurrectionCount);
 
-			// save per-run customization snapshot
-			Bundle cust = com.shatteredpixel.shatteredpixeldungeon.Customizations.saveActiveToBundle();
-			if (cust != null)
-				bundle.put(CUSTOMIZATIONS, cust);
+			boolean isModdedSave = GamesInProgress.isModdedSlot(save) || moddedRun;
+			bundle.put(MODDED_RUN, isModdedSave);
+			if (isModdedSave) {
+				if (activeModManifest.isEmpty()) {
+					try {
+						for (com.shatteredpixel.shatteredpixeldungeon.mods.Mod m :
+								com.shatteredpixel.shatteredpixeldungeon.mods.ModRegistry.getInstance().getEnabledModsInLoadOrder()) {
+							activeModManifest.add(m.id + "@" + (m.version != null ? m.version : "1.0.0"));
+						}
+					} catch (Throwable ignored) {
+					}
+				}
+				bundle.put(ACTIVE_MODS, activeModManifest.toArray(new String[0]));
+			} else {
+				// save per-run customization snapshot ONLY on non-modded saves
+				Bundle cust = com.shatteredpixel.shatteredpixeldungeon.Customizations.saveActiveToBundle();
+				if (cust != null)
+					bundle.put(CUSTOMIZATIONS, cust);
+			}
 
 			for (int d : droppedItems.keyArray()) {
 				bundle.put(Messages.format(DROPPED, d), droppedItems.get(d));
@@ -1149,7 +1188,7 @@ public class Dungeon {
 			bundle.put(BADGES, badges);
 
 			// Save custom run data if active
-			if (isCustomRun()) {
+			if (!isModdedSave && isCustomRun()) {
 				Bundle customConfig = new Bundle();
 				customRunConfig.storeInBundle(customConfig);
 				bundle.put(CUSTOM_RUN_CONFIG, customConfig);
@@ -1160,10 +1199,21 @@ public class Dungeon {
 			}
 
 			// Save customizer state if active
-			bundle.put(CUSTOMIZER_ACTIVE, customizerActive);
-			if (customizerActive) {
+			bundle.put(CUSTOMIZER_ACTIVE, !isModdedSave && customizerActive);
+			if (!isModdedSave && customizerActive) {
 				bundle.put(TURN_COUNT, turnCount);
 				bundle.put(GAME_START_TIME, gameStartTime);
+			}
+
+			try {
+				if (isModdedSave && HookManager.getInstance().hasHooksForPoint(HookPoint.GAME_SAVE)) {
+					HookManager.HookContext ctx = new HookManager.HookContext(HookPoint.GAME_SAVE);
+					ctx.setData("slot", save);
+					ctx.setData("depth", depth);
+					ctx.setData("branch", branch);
+					HookManager.getInstance().executeHook(HookPoint.GAME_SAVE, ctx);
+				}
+			} catch (Exception ignored) {
 			}
 
 			FileUtils.bundleToFile(GamesInProgress.gameFile(save), bundle);
@@ -1210,9 +1260,30 @@ public class Dungeon {
 		daily = bundle.getBoolean(DAILY);
 		dailyReplay = bundle.getBoolean(DAILY_REPLAY);
 
-		// Restore per-run customization snapshot (may be null for older saves)
-		com.shatteredpixel.shatteredpixeldungeon.Customizations
-				.restoreActiveFromBundle(bundle.getBundle(CUSTOMIZATIONS));
+		// Enforce mode isolation strictly by save slot range
+		moddedRun = GamesInProgress.isModdedSlot(save) || (bundle.contains(MODDED_RUN) && bundle.getBoolean(MODDED_RUN));
+		activeModManifest.clear();
+		if (GamesInProgress.isModdedSlot(save) || moddedRun) {
+			moddedRun = true;
+			SPDSettings.moddedMode(true);
+			com.shatteredpixel.shatteredpixeldungeon.Customizations.clearActive();
+			if (bundle.contains(ACTIVE_MODS)) {
+				String[] mods = bundle.getStringArray(ACTIVE_MODS);
+				if (mods != null) {
+					java.util.Collections.addAll(activeModManifest, mods);
+				}
+			}
+		} else if (GamesInProgress.isRandomizerSlot(save)) {
+			SPDSettings.randomizerMode(true);
+			com.shatteredpixel.shatteredpixeldungeon.Customizations.clearActive();
+		} else if (GamesInProgress.isCustomSlot(save)) {
+			SPDSettings.customMode(true);
+			com.shatteredpixel.shatteredpixeldungeon.Customizations
+					.restoreActiveFromBundle(bundle.getBundle(CUSTOMIZATIONS));
+		} else {
+			SPDSettings.clearAllModes();
+			com.shatteredpixel.shatteredpixeldungeon.Customizations.clearActive();
+		}
 
 		Actor.clear();
 		Actor.restoreNextID(bundle);
@@ -1348,6 +1419,17 @@ public class Dungeon {
 			noSaveViolated = false;
 		}
 
+		try {
+			if (fullLoad && moddedRun && HookManager.getInstance().hasHooksForPoint(HookPoint.GAME_LOAD)) {
+				HookManager.HookContext ctx = new HookManager.HookContext(HookPoint.GAME_LOAD);
+				ctx.setData("slot", save);
+				ctx.setData("depth", depth);
+				ctx.setData("branch", branch);
+				HookManager.getInstance().executeHook(HookPoint.GAME_LOAD, ctx);
+			}
+		} catch (Exception ignored) {
+		}
+
 	}
 
 	public static Level loadLevel(int save) throws IOException {
@@ -1392,6 +1474,14 @@ public class Dungeon {
 		info.dailyReplay = bundle.getBoolean(DAILY_REPLAY);
 		info.lastPlayed = bundle.getLong(LAST_PLAYED);
 
+		info.activeMods.clear();
+		if (bundle.contains(ACTIVE_MODS)) {
+			String[] mods = bundle.getStringArray(ACTIVE_MODS);
+			if (mods != null) {
+				java.util.Collections.addAll(info.activeMods, mods);
+			}
+		}
+
 		Hero.preview(info, bundle.getBundle(HERO));
 		Statistics.preview(info, bundle);
 	}
@@ -1402,10 +1492,11 @@ public class Dungeon {
 			Statistics.gameWon = false;
 			Rankings.INSTANCE.submit(false, cause);
 
-			// PHASE 5: Delete save if Ironman Mode is enabled
-			if (CustomizerSettings.getBooleanSafe(CustomizerSettings.KEY_IRONMAN_MODE, false)) {
+			// PHASE 5: Delete save from disk if Ironman Mode is enabled in pure custom mode
+			if (com.shatteredpixel.shatteredpixeldungeon.Customizations.isActiveCustomGameplay()
+					&& CustomizerSettings.getBooleanSafe(CustomizerSettings.KEY_IRONMAN_MODE, false)) {
 				GLog.n("Ironman Mode: Save file deleted!");
-				GamesInProgress.delete(GamesInProgress.curSlot);
+				Dungeon.deleteGame(GamesInProgress.curSlot, true);
 			}
 		}
 	}
@@ -1416,6 +1507,16 @@ public class Dungeon {
 		Statistics.gameWon = true;
 
 		hero.belongings.identify();
+
+		try {
+			if (moddedRun && HookManager.getInstance().hasHooksForPoint(HookPoint.GAME_WIN)) {
+				HookManager.HookContext ctx = new HookManager.HookContext(HookPoint.GAME_WIN);
+				ctx.setData("depth", depth);
+				ctx.setData("cause", cause != null ? cause.toString() : "");
+				HookManager.getInstance().executeHook(HookPoint.GAME_WIN, ctx);
+			}
+		} catch (Exception ignored) {
+		}
 
 		Rankings.INSTANCE.submit(true, cause);
 	}

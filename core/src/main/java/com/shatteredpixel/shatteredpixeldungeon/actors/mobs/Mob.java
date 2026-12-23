@@ -1088,9 +1088,11 @@ public abstract class Mob extends Char {
 				context.setData("damage", dmg);
 				context.setData("source", src);
 				context = HookManager.getInstance().executeHook(HookPoint.MOB_TAKE_DAMAGE, context);
-				// Allow hook to modify damage
+				if (context.isCancelled()) {
+					return;
+				}
 				if (context.hasModification("damage")) {
-					dmg = (Integer) context.getModification("damage");
+					dmg = Math.max(0, context.getIntModification("damage", dmg));
 				}
 			}
 		} catch (Exception e) {
@@ -1221,8 +1223,20 @@ public abstract class Mob extends Char {
 				if (HookManager.getInstance().hasHooksForPoint(HookPoint.MOB_DEATH)) {
 					HookManager.HookContext context = new HookManager.HookContext(HookPoint.MOB_DEATH);
 					context.setData("mob", this);
+					context.setData("mobClass", getClass().getSimpleName());
 					context.setData("cause", cause);
-					HookManager.getInstance().executeHook(HookPoint.MOB_DEATH, context);
+					context.setData("depth", Dungeon.depth);
+					context = HookManager.getInstance().executeHook(HookPoint.MOB_DEATH, context);
+					if (context.isCancelled()) {
+						return;
+					}
+				}
+				if (properties.contains(Property.BOSS) && HookManager.getInstance().hasHooksForPoint(HookPoint.BOSS_DEFEATED)) {
+					HookManager.HookContext bossCtx = new HookManager.HookContext(HookPoint.BOSS_DEFEATED);
+					bossCtx.setData("boss", this);
+					bossCtx.setData("bossClass", getClass().getSimpleName());
+					bossCtx.setData("depth", Dungeon.depth);
+					HookManager.getInstance().executeHook(HookPoint.BOSS_DEFEATED, bossCtx);
 				}
 			} catch (Exception e) {
 				// Mod error shouldn't crash the game
@@ -1302,10 +1316,30 @@ public abstract class Mob extends Char {
 
 		MasterThievesArmband.StolenTracker stolen = buff(MasterThievesArmband.StolenTracker.class);
 		if (stolen == null || !stolen.itemWasStolen()) {
-			if (Random.Float() < lootChance()) {
+			float chance = lootChance();
+			if (com.shatteredpixel.shatteredpixeldungeon.SPDSettings.moddedMode()) {
+				chance *= com.shatteredpixel.shatteredpixeldungeon.mods.LuaGameAPI.getAggregateDropRateMultiplier();
+			}
+			if (Random.Float() < chance) {
 				Item loot = createLoot();
 				if (loot != null) {
-					Dungeon.level.drop(loot, pos).sprite.drop();
+					if (HookManager.getInstance().hasHooksForPoint(HookPoint.ITEM_DROP)) {
+						try {
+							HookManager.HookContext dropCtx = HookManager.createItemDropContext(loot, Dungeon.depth);
+							dropCtx.setData("mob", this);
+							dropCtx.setData("itemClass", loot.getClass().getSimpleName());
+							dropCtx = HookManager.getInstance().executeHook(HookPoint.ITEM_DROP, dropCtx);
+							if (dropCtx.isCancelled()) {
+								loot = null;
+							} else if (dropCtx.hasModification("level") && loot.isUpgradable()) {
+								int newLvl = Math.max(0, Math.min(30, dropCtx.getIntModification("level", loot.level())));
+								loot.level(newLvl);
+							}
+						} catch (Exception ignored) {}
+					}
+					if (loot != null) {
+						Dungeon.level.drop(loot, pos).sprite.drop();
+					}
 				}
 			}
 		}

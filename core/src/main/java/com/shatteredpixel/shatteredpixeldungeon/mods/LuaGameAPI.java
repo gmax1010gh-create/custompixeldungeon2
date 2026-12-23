@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,186 +21,546 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.mods;
 
+import com.badlogic.gdx.Gdx;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.*;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.audio.Sample;
+import com.watabou.utils.Bundle;
+import com.watabou.utils.PathFinder;
+import com.watabou.utils.Random;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Provides a safe, read-only API for Lua mods to interact with the game.
+ * Safe Lua API exposed to mod scripts under the {@code spd} global.
  *
- * This class exposes game data and limited modification capabilities to mod scripts.
- * All methods are designed to be safe, validated, and unable to crash the game.
- *
- * Usage (from Lua sandbox):
- * <pre>
- * LuaSandbox sandbox = new LuaSandbox("com.example.mymod");
- * sandbox.addGlobal("spd", new LuaGameAPI("com.example.mymod"));
- * sandbox.execute("print('Hero level: ' .. spd.getHeroLevel())");
- * </pre>
- *
- * Security Features:
- * - All methods validate inputs and handle null cases
- * - Returns defensive copies of data (no direct object access)
- * - Sound playback restricted to whitelisted sounds
- * - Hook registration validated through HookManager
- * - Mod-specific configuration isolated by modId
- *
- * API Categories:
- * - Hero Information: Health, level, stats
- * - Dungeon Information: Depth, branch, level type
- * - Inventory Information: Items, equipment
- * - Game State: Custom run detection, configuration
- * - Actions: Sound playback, logging, hook registration
- * - Persistence: Mod-specific data storage
+ * Provides:
+ * - Hero, dungeon, and inventory read getters
+ * - Hero mutators (HP, HT, STR, gold, exp, buffs)
+ * - Global stat multipliers aggregated across enabled mods (player damage, enemy damage, enemy HP, drop rate)
+ * - Item & mob spawners via reflection-backed safe class lookup
+ * - Sound playback, HUD logging, hook registration
+ * - Real Bundle-persisted per-mod data storage
  */
 public class LuaGameAPI {
 
-    // Whitelisted sounds that mods can play
+    private static final String MOD_DATA_PREFIX = "mod_data_";
+
+    // Aggregated multipliers across active mods (modId -> multiplier)
+    private static final Map<String, Float> PLAYER_DAMAGE_MODS = new ConcurrentHashMap<>();
+    private static final Map<String, Float> ENEMY_DAMAGE_MODS = new ConcurrentHashMap<>();
+    private static final Map<String, Float> ENEMY_HEALTH_MODS = new ConcurrentHashMap<>();
+    private static final Map<String, Float> DROP_RATE_MODS = new ConcurrentHashMap<>();
+
     private static final Set<String> ALLOWED_SOUNDS = new HashSet<>(Arrays.asList(
-        Assets.Sounds.CLICK, Assets.Sounds.BADGE, Assets.Sounds.GOLD,
-        Assets.Sounds.ITEM, Assets.Sounds.STEP, Assets.Sounds.DEWDROP,
-        Assets.Sounds.HIT, Assets.Sounds.MISS, Assets.Sounds.LEVELUP,
-        Assets.Sounds.READ, Assets.Sounds.EAT, Assets.Sounds.DRINK,
-        Assets.Sounds.SHATTER, Assets.Sounds.EVOKE, Assets.Sounds.SECRET,
-        Assets.Sounds.ALERT, Assets.Sounds.TELEPORT, Assets.Sounds.BLAST,
-        Assets.Sounds.PUFF, Assets.Sounds.ROCKS, Assets.Sounds.BURNING
+            Assets.Sounds.CLICK, Assets.Sounds.BADGE, Assets.Sounds.GOLD,
+            Assets.Sounds.ITEM, Assets.Sounds.STEP, Assets.Sounds.DEWDROP,
+            Assets.Sounds.HIT, Assets.Sounds.MISS, Assets.Sounds.LEVELUP,
+            Assets.Sounds.READ, Assets.Sounds.EAT, Assets.Sounds.DRINK,
+            Assets.Sounds.SHATTER, Assets.Sounds.EVOKE, Assets.Sounds.SECRET,
+            Assets.Sounds.ALERT, Assets.Sounds.TELEPORT, Assets.Sounds.BLAST,
+            Assets.Sounds.PUFF, Assets.Sounds.ROCKS, Assets.Sounds.BURNING
     ));
 
-    private final String modId;
-    private final Map<String, Object> modData; // Persistent mod-specific data
-    private float playerDamageMultiplier;
+    private static final String[] ITEM_PACKAGES = {
+            "com.shatteredpixel.shatteredpixeldungeon.items.",
+            "com.shatteredpixel.shatteredpixeldungeon.items.potions.",
+            "com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.",
+            "com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.",
+            "com.shatteredpixel.shatteredpixeldungeon.items.scrolls.",
+            "com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic.",
+            "com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.",
+            "com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.",
+            "com.shatteredpixel.shatteredpixeldungeon.items.armor.",
+            "com.shatteredpixel.shatteredpixeldungeon.items.wands.",
+            "com.shatteredpixel.shatteredpixeldungeon.items.rings.",
+            "com.shatteredpixel.shatteredpixeldungeon.items.artifacts.",
+            "com.shatteredpixel.shatteredpixeldungeon.items.food.",
+            "com.shatteredpixel.shatteredpixeldungeon.items.bombs.",
+            "com.shatteredpixel.shatteredpixeldungeon.items.stones.",
+            "com.shatteredpixel.shatteredpixeldungeon.items.keys.",
+            "com.shatteredpixel.shatteredpixeldungeon.items.bags.",
+            "com.shatteredpixel.shatteredpixeldungeon.items.trinkets."
+    };
 
-    /**
-     * Create a new game API instance for a specific mod.
-     *
-     * @param modId Unique identifier for the mod
-     */
+    private static final String[] MOB_PACKAGES = {
+            "com.shatteredpixel.shatteredpixeldungeon.actors.mobs.",
+            "com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs."
+    };
+
+    private static final Map<String, String> ITEM_ALIASES = new HashMap<>();
+    static {
+        ITEM_ALIASES.put("HealthPotion", "PotionOfHealing");
+        ITEM_ALIASES.put("UpgradeScroll", "ScrollOfUpgrade");
+        ITEM_ALIASES.put("IdentifyScroll", "ScrollOfIdentify");
+        ITEM_ALIASES.put("Food", "Food");
+        ITEM_ALIASES.put("Ration", "Food");
+        ITEM_ALIASES.put("Pasty", "Pasty");
+        ITEM_ALIASES.put("Gold", "Gold");
+        ITEM_ALIASES.put("Torch", "Torch");
+        ITEM_ALIASES.put("Ankh", "Ankh");
+        ITEM_ALIASES.put("SkeletonKey", "WornKey");
+    }
+
+    private final String modId;
+    private final Map<String, Object> modData;
+    private float playerDamageMultiplier = 1.0f;
+    private float enemyDamageMultiplier = 1.0f;
+    private float enemyHealthMultiplier = 1.0f;
+    private float dropRateMultiplier = 1.0f;
+
     public LuaGameAPI(String modId) {
         if (modId == null || modId.trim().isEmpty()) {
             throw new IllegalArgumentException("Mod ID cannot be null or empty");
         }
         this.modId = modId;
         this.modData = new HashMap<>();
-        this.playerDamageMultiplier = 1.0f;
+        loadModData();
+    }
+
+    // ==================== STATIC MODIFIER AGGREGATION ====================
+
+    public static float getAggregatePlayerDamageMultiplier() {
+        return aggregateMultiplier(PLAYER_DAMAGE_MODS);
+    }
+
+    public static float getAggregateEnemyDamageMultiplier() {
+        return aggregateMultiplier(ENEMY_DAMAGE_MODS);
+    }
+
+    public static float getAggregateEnemyHealthMultiplier() {
+        return aggregateMultiplier(ENEMY_HEALTH_MODS);
+    }
+
+    public static float getAggregateDropRateMultiplier() {
+        return aggregateMultiplier(DROP_RATE_MODS);
+    }
+
+    private static float aggregateMultiplier(Map<String, Float> map) {
+        if (map.isEmpty()) return 1.0f;
+        float mult = 1.0f;
+        for (Float v : map.values()) {
+            if (v != null && v > 0f) {
+                mult *= v;
+            }
+        }
+        return Math.max(0.05f, Math.min(20.0f, mult));
+    }
+
+    public static void clearModifiersForMod(String modId) {
+        if (modId == null) return;
+        PLAYER_DAMAGE_MODS.remove(modId);
+        ENEMY_DAMAGE_MODS.remove(modId);
+        ENEMY_HEALTH_MODS.remove(modId);
+        DROP_RATE_MODS.remove(modId);
+    }
+
+    public static void clearAllModifiers() {
+        PLAYER_DAMAGE_MODS.clear();
+        ENEMY_DAMAGE_MODS.clear();
+        ENEMY_HEALTH_MODS.clear();
+        DROP_RATE_MODS.clear();
     }
 
     // ==================== HERO INFORMATION ====================
 
-    /**
-     * Get the current level of the hero.
-     *
-     * @return Hero's current level (1-30+), or 0 if hero not available
-     */
     public int getHeroLevel() {
         try {
-            if (Dungeon.hero == null) {
-                return 0;
-            }
-            return Dungeon.hero.lvl;
+            return Dungeon.hero != null ? Dungeon.hero.lvl : 0;
         } catch (Exception e) {
             logError("getHeroLevel", e);
             return 0;
         }
     }
 
-    /**
-     * Get the current health of the hero.
-     *
-     * @return Hero's current HP, or 0 if hero not available
-     */
     public int getHeroHealth() {
         try {
-            if (Dungeon.hero == null) {
-                return 0;
-            }
-            return Dungeon.hero.HP;
+            return Dungeon.hero != null ? Dungeon.hero.HP : 0;
         } catch (Exception e) {
             logError("getHeroHealth", e);
             return 0;
         }
     }
 
-    /**
-     * Get the maximum health of the hero.
-     *
-     * @return Hero's max HP, or 0 if hero not available
-     */
     public int getHeroMaxHealth() {
         try {
-            if (Dungeon.hero == null) {
-                return 0;
-            }
-            return Dungeon.hero.HT;
+            return Dungeon.hero != null ? Dungeon.hero.HT : 0;
         } catch (Exception e) {
             logError("getHeroMaxHealth", e);
             return 0;
         }
     }
 
-    /**
-     * Get the hero's current experience points.
-     *
-     * @return Hero's XP, or 0 if hero not available
-     */
     public int getHeroExperience() {
         try {
-            if (Dungeon.hero == null) {
-                return 0;
-            }
-            return Dungeon.hero.exp;
+            return Dungeon.hero != null ? Dungeon.hero.exp : 0;
         } catch (Exception e) {
             logError("getHeroExperience", e);
             return 0;
         }
     }
 
-    /**
-     * Get the hero's current strength stat.
-     *
-     * @return Hero's STR, or 0 if hero not available
-     */
     public int getHeroStrength() {
         try {
-            if (Dungeon.hero == null) {
-                return 0;
-            }
-            return Dungeon.hero.STR;
+            return Dungeon.hero != null ? Dungeon.hero.STR : 0;
         } catch (Exception e) {
             logError("getHeroStrength", e);
             return 0;
         }
     }
 
-    /**
-     * Get the hero's current gold amount.
-     *
-     * @return Hero's gold, or 0 if hero not available
-     */
     public int getHeroGold() {
         try {
-            if (Dungeon.hero == null) {
-                return 0;
-            }
-            return Dungeon.gold;
+            return Dungeon.hero != null ? Dungeon.gold : 0;
         } catch (Exception e) {
             logError("getHeroGold", e);
             return 0;
         }
     }
 
+    public int getHeroPos() {
+        try {
+            return Dungeon.hero != null ? Dungeon.hero.pos : -1;
+        } catch (Exception e) {
+            logError("getHeroPos", e);
+            return -1;
+        }
+    }
+
+    public String getHeroClass() {
+        try {
+            return (Dungeon.hero != null && Dungeon.hero.heroClass != null)
+                    ? Dungeon.hero.heroClass.name() : "UNKNOWN";
+        } catch (Exception e) {
+            logError("getHeroClass", e);
+            return "UNKNOWN";
+        }
+    }
+
+    // ==================== HERO MUTATORS ====================
+
+    public boolean setHeroHP(int hp) {
+        try {
+            if (Dungeon.hero == null) return false;
+            Dungeon.hero.HP = Math.max(0, Math.min(Dungeon.hero.HT, hp));
+            return true;
+        } catch (Exception e) {
+            logError("setHeroHP", e);
+            return false;
+        }
+    }
+
+    public boolean healHero(int amount) {
+        try {
+            if (Dungeon.hero == null || amount <= 0) return false;
+            Dungeon.hero.HP = Math.min(Dungeon.hero.HT, Dungeon.hero.HP + amount);
+            return true;
+        } catch (Exception e) {
+            logError("healHero", e);
+            return false;
+        }
+    }
+
+    public boolean damageHero(int amount) {
+        try {
+            if (Dungeon.hero == null || amount <= 0) return false;
+            Dungeon.hero.damage(amount, this);
+            return true;
+        } catch (Exception e) {
+            logError("damageHero", e);
+            return false;
+        }
+    }
+
+    public boolean setHeroHT(int ht) {
+        try {
+            if (Dungeon.hero == null || ht < 1) return false;
+            Dungeon.hero.HT = Math.min(9999, ht);
+            if (Dungeon.hero.HP > Dungeon.hero.HT) {
+                Dungeon.hero.HP = Dungeon.hero.HT;
+            }
+            return true;
+        } catch (Exception e) {
+            logError("setHeroHT", e);
+            return false;
+        }
+    }
+
+    public boolean setHeroSTR(int str) {
+        try {
+            if (Dungeon.hero == null || str < 1) return false;
+            Dungeon.hero.STR = Math.min(99, str);
+            return true;
+        } catch (Exception e) {
+            logError("setHeroSTR", e);
+            return false;
+        }
+    }
+
+    public boolean giveGold(int amount) {
+        try {
+            if (Dungeon.hero == null) return false;
+            Dungeon.gold = Math.max(0, Dungeon.gold + amount);
+            return true;
+        } catch (Exception e) {
+            logError("giveGold", e);
+            return false;
+        }
+    }
+
+    public boolean giveExp(int amount) {
+        try {
+            if (Dungeon.hero == null || amount <= 0) return false;
+            Dungeon.hero.earnExp(amount, this.getClass());
+            return true;
+        } catch (Exception e) {
+            logError("giveExp", e);
+            return false;
+        }
+    }
+
+    public boolean grantBuff(String buffName, float duration) {
+        if (buffName == null || buffName.trim().isEmpty() || Dungeon.hero == null) {
+            return false;
+        }
+        try {
+            Hero hero = Dungeon.hero;
+            float dur = Math.max(1f, duration);
+            String key = buffName.trim().toLowerCase(Locale.ROOT);
+            switch (key) {
+                case "haste":
+                    Buff.prolong(hero, Haste.class, dur);
+                    return true;
+                case "bless":
+                    Buff.prolong(hero, Bless.class, dur);
+                    return true;
+                case "invisibility":
+                    Buff.prolong(hero, Invisibility.class, dur);
+                    return true;
+                case "mindvision":
+                case "mind_vision":
+                    Buff.prolong(hero, MindVision.class, dur);
+                    return true;
+                case "levitation":
+                    Buff.prolong(hero, Levitation.class, dur);
+                    return true;
+                case "recharging":
+                    Buff.prolong(hero, Recharging.class, dur);
+                    return true;
+                case "adrenaline":
+                    Buff.prolong(hero, Adrenaline.class, dur);
+                    return true;
+                case "light":
+                    Buff.prolong(hero, Light.class, dur);
+                    return true;
+                case "stamina":
+                    Buff.prolong(hero, Stamina.class, dur);
+                    return true;
+                case "foresight":
+                    Buff.prolong(hero, Foresight.class, dur);
+                    return true;
+                case "magicimmune":
+                case "magic_immune":
+                    Buff.prolong(hero, MagicImmune.class, dur);
+                    return true;
+                case "blobimmunity":
+                case "blob_immunity":
+                    Buff.prolong(hero, BlobImmunity.class, dur);
+                    return true;
+                case "fireimbue":
+                case "fire_imbue":
+                    Buff.affect(hero, FireImbue.class).set(dur);
+                    return true;
+                case "frostimbue":
+                case "frost_imbue":
+                    Buff.affect(hero, FrostImbue.class, dur);
+                    return true;
+                case "toxicimbue":
+                case "toxic_imbue":
+                    Buff.affect(hero, ToxicImbue.class).set(dur);
+                    return true;
+                case "barkskin":
+                    Buff.affect(hero, Barkskin.class).set(Math.max(1, (int) (dur / 2f)), (int) dur);
+                    return true;
+                case "shield":
+                case "barrier":
+                    Buff.affect(hero, Barrier.class).setShield((int) dur);
+                    return true;
+                case "healing":
+                    Buff.affect(hero, Healing.class).setHeal((int) dur, 0.25f, 0);
+                    return true;
+                case "poison":
+                    Buff.affect(hero, Poison.class).set(dur);
+                    return true;
+                case "burning":
+                    Buff.affect(hero, Burning.class).reignite(hero, dur);
+                    return true;
+                case "frost":
+                    Buff.prolong(hero, Frost.class, dur);
+                    return true;
+                case "paralysis":
+                    Buff.prolong(hero, Paralysis.class, dur);
+                    return true;
+                case "roots":
+                    Buff.prolong(hero, Roots.class, dur);
+                    return true;
+                case "weakness":
+                    Buff.prolong(hero, Weakness.class, dur);
+                    return true;
+                case "vulnerable":
+                    Buff.prolong(hero, Vulnerable.class, dur);
+                    return true;
+                case "slow":
+                    Buff.prolong(hero, Slow.class, dur);
+                    return true;
+                default:
+                    logWarning("Unknown buff name: " + buffName);
+                    return false;
+            }
+        } catch (Exception e) {
+            logError("grantBuff", e);
+            return false;
+        }
+    }
+
+    // ==================== ITEM & MOB SPAWNERS ====================
+
+    public boolean giveItem(String className) {
+        return giveItem(className, 0);
+    }
+
+    public boolean giveItem(String className, int level) {
+        try {
+            if (Dungeon.hero == null || className == null || className.trim().isEmpty()) {
+                return false;
+            }
+            Item item = instantiateItem(className.trim(), level);
+            if (item == null) {
+                logWarning("Unknown item class: " + className);
+                return false;
+            }
+            if (!item.collect(Dungeon.hero.belongings.backpack)) {
+                if (Dungeon.level != null) {
+                    Dungeon.level.drop(item, Dungeon.hero.pos).sprite.drop();
+                }
+            }
+            return true;
+        } catch (Exception e) {
+            logError("giveItem", e);
+            return false;
+        }
+    }
+
+    public boolean dropItem(String className, int pos, int level) {
+        try {
+            if (Dungeon.level == null || className == null || className.trim().isEmpty()) {
+                return false;
+            }
+            Item item = instantiateItem(className.trim(), level);
+            if (item == null) {
+                logWarning("Unknown item class: " + className);
+                return false;
+            }
+            int cell = (pos >= 0 && pos < Dungeon.level.length()) ? pos :
+                    (Dungeon.hero != null ? Dungeon.hero.pos : 0);
+            Dungeon.level.drop(item, cell).sprite.drop();
+            return true;
+        } catch (Exception e) {
+            logError("dropItem", e);
+            return false;
+        }
+    }
+
+    private Item instantiateItem(String name, int level) {
+        String resolved = ITEM_ALIASES.getOrDefault(name, name);
+        Class<?> cls = findClass(resolved, ITEM_PACKAGES);
+        if (cls == null && !resolved.equals(name)) {
+            cls = findClass(name, ITEM_PACKAGES);
+        }
+        if (cls == null || !Item.class.isAssignableFrom(cls)) {
+            return null;
+        }
+        try {
+            Item item = (Item) cls.getDeclaredConstructor().newInstance();
+            if (level > 0 && item.isUpgradable()) {
+                item.upgrade(Math.min(level, 30));
+            }
+            item.identify(false);
+            return item;
+        } catch (Exception e) {
+            logError("instantiateItem(" + name + ")", e);
+            return null;
+        }
+    }
+
+    public boolean spawnMob(String className, int pos) {
+        try {
+            if (Dungeon.level == null || className == null || className.trim().isEmpty()) {
+                return false;
+            }
+            Class<?> cls = findClass(className.trim(), MOB_PACKAGES);
+            if (cls == null || !Mob.class.isAssignableFrom(cls)) {
+                logWarning("Unknown mob class: " + className);
+                return false;
+            }
+            Mob mob = (Mob) cls.getDeclaredConstructor().newInstance();
+            int spawnPos = pos;
+            if (spawnPos < 0 || spawnPos >= Dungeon.level.length()
+                    || !Dungeon.level.passable[spawnPos] || Actor.findChar(spawnPos) != null) {
+                // Find an open adjacent cell around hero or requested pos
+                int origin = (pos >= 0 && pos < Dungeon.level.length()) ? pos :
+                        (Dungeon.hero != null ? Dungeon.hero.pos : Dungeon.level.entrance());
+                List<Integer> candidates = new ArrayList<>();
+                for (int n : PathFinder.NEIGHBOURS8) {
+                    int c = origin + n;
+                    if (c >= 0 && c < Dungeon.level.length() && Dungeon.level.passable[c] && Actor.findChar(c) == null) {
+                        candidates.add(c);
+                    }
+                }
+                if (candidates.isEmpty()) {
+                    spawnPos = Dungeon.level.randomRespawnCell(mob);
+                } else {
+                    spawnPos = Random.element(candidates);
+                }
+            }
+            if (spawnPos < 0) return false;
+            mob.pos = spawnPos;
+            mob.state = mob.HUNTING;
+            GameScene.add(mob);
+            return true;
+        } catch (Exception e) {
+            logError("spawnMob", e);
+            return false;
+        }
+    }
+
+    private Class<?> findClass(String name, String[] packages) {
+        try {
+            if (name.contains(".")) {
+                return Class.forName(name);
+            }
+        } catch (ClassNotFoundException ignored) {}
+
+        for (String pkg : packages) {
+            try {
+                return Class.forName(pkg + name);
+            } catch (ClassNotFoundException ignored) {}
+        }
+        return null;
+    }
+
     // ==================== DUNGEON INFORMATION ====================
 
-    /**
-     * Get the current dungeon depth.
-     *
-     * @return Current depth (1-26+), or 0 if not in dungeon
-     */
     public int getCurrentDepth() {
         try {
             return Dungeon.depth;
@@ -210,11 +570,6 @@ public class LuaGameAPI {
         }
     }
 
-    /**
-     * Get the current dungeon branch.
-     *
-     * @return Branch ID (0 = main path, 1+ = alternate branches)
-     */
     public int getCurrentBranch() {
         try {
             return Dungeon.branch;
@@ -224,21 +579,12 @@ public class LuaGameAPI {
         }
     }
 
-    /**
-     * Get the current level type as a string.
-     *
-     * @return Level type name (e.g., "SEWERS", "PRISON", "CAVES", "CITY", "HALLS"), or "UNKNOWN"
-     */
     public String getCurrentLevelType() {
         try {
             if (Dungeon.level == null) {
                 return "UNKNOWN";
             }
-
-            Level level = Dungeon.level;
-            String className = level.getClass().getSimpleName();
-
-            // Map level class names to readable types
+            String className = Dungeon.level.getClass().getSimpleName();
             if (className.contains("Sewer")) return "SEWERS";
             if (className.contains("Prison")) return "PRISON";
             if (className.contains("Caves")) return "CAVES";
@@ -247,7 +593,6 @@ public class LuaGameAPI {
             if (className.contains("Mining")) return "MINING";
             if (className.contains("DeadEnd")) return "DEAD_END";
             if (className.contains("LastLevel")) return "LAST_LEVEL";
-
             return className;
         } catch (Exception e) {
             logError("getCurrentLevelType", e);
@@ -255,11 +600,6 @@ public class LuaGameAPI {
         }
     }
 
-    /**
-     * Check if the current level is a boss level.
-     *
-     * @return true if current depth is a boss level
-     */
     public boolean isBossLevel() {
         try {
             return Dungeon.bossLevel(Dungeon.depth);
@@ -271,26 +611,20 @@ public class LuaGameAPI {
 
     // ==================== INVENTORY INFORMATION ====================
 
-    /**
-     * Get the count of a specific item type in the hero's inventory.
-     *
-     * @param itemType Simple class name of the item (e.g., "HealthPotion", "Torch")
-     * @return Number of matching items, or 0 if none found or error
-     */
     public int getItemCount(String itemType) {
         if (itemType == null || itemType.trim().isEmpty()) {
             return 0;
         }
-
         try {
-            if (Dungeon.hero == null) {
-                return 0;
-            }
-
+            if (Dungeon.hero == null) return 0;
+            String alias = ITEM_ALIASES.getOrDefault(itemType.trim(), itemType.trim());
             int count = 0;
             for (Item item : Dungeon.hero.belongings) {
-                if (item != null && item.getClass().getSimpleName().equalsIgnoreCase(itemType)) {
-                    count += item.quantity();
+                if (item != null) {
+                    String sn = item.getClass().getSimpleName();
+                    if (sn.equalsIgnoreCase(itemType) || sn.equalsIgnoreCase(alias)) {
+                        count += item.quantity();
+                    }
                 }
             }
             return count;
@@ -300,68 +634,39 @@ public class LuaGameAPI {
         }
     }
 
-    /**
-     * Get the name of the currently equipped weapon.
-     *
-     * @return Weapon name, or "None" if no weapon equipped
-     */
     public String getEquippedWeapon() {
         try {
-            if (Dungeon.hero == null || Dungeon.hero.belongings.weapon == null) {
-                return "None";
-            }
-            return Dungeon.hero.belongings.weapon.name();
+            return (Dungeon.hero != null && Dungeon.hero.belongings.weapon != null)
+                    ? Dungeon.hero.belongings.weapon.name() : "None";
         } catch (Exception e) {
             logError("getEquippedWeapon", e);
             return "None";
         }
     }
 
-    /**
-     * Get the name of the currently equipped armor.
-     *
-     * @return Armor name, or "None" if no armor equipped
-     */
     public String getEquippedArmor() {
         try {
-            if (Dungeon.hero == null || Dungeon.hero.belongings.armor == null) {
-                return "None";
-            }
-            return Dungeon.hero.belongings.armor.name();
+            return (Dungeon.hero != null && Dungeon.hero.belongings.armor != null)
+                    ? Dungeon.hero.belongings.armor.name() : "None";
         } catch (Exception e) {
             logError("getEquippedArmor", e);
             return "None";
         }
     }
 
-    /**
-     * Get the name of the currently equipped artifact.
-     *
-     * @return Artifact name, or "None" if no artifact equipped
-     */
     public String getEquippedArtifact() {
         try {
-            if (Dungeon.hero == null || Dungeon.hero.belongings.artifact == null) {
-                return "None";
-            }
-            return Dungeon.hero.belongings.artifact.name();
+            return (Dungeon.hero != null && Dungeon.hero.belongings.artifact != null)
+                    ? Dungeon.hero.belongings.artifact.name() : "None";
         } catch (Exception e) {
             logError("getEquippedArtifact", e);
             return "None";
         }
     }
 
-    /**
-     * Get list of all equipped rings.
-     *
-     * @return Comma-separated list of ring names, or "None"
-     */
     public String getEquippedRings() {
         try {
-            if (Dungeon.hero == null) {
-                return "None";
-            }
-
+            if (Dungeon.hero == null) return "None";
             List<String> ringNames = new ArrayList<>();
             if (Dungeon.hero.belongings.ring != null) {
                 ringNames.add(Dungeon.hero.belongings.ring.name());
@@ -369,7 +674,6 @@ public class LuaGameAPI {
             if (Dungeon.hero.belongings.misc != null) {
                 ringNames.add(Dungeon.hero.belongings.misc.name());
             }
-
             return ringNames.isEmpty() ? "None" : String.join(", ", ringNames);
         } catch (Exception e) {
             logError("getEquippedRings", e);
@@ -379,11 +683,6 @@ public class LuaGameAPI {
 
     // ==================== GAME STATE ====================
 
-    /**
-     * Check if the current run is a custom run.
-     *
-     * @return true if custom run is active
-     */
     public boolean isCustomRun() {
         try {
             return Dungeon.customRunConfig != null;
@@ -393,25 +692,15 @@ public class LuaGameAPI {
         }
     }
 
-    /**
-     * Get mod-specific configuration data.
-     *
-     * @return Map of configuration values for this mod
-     */
     public Map<String, Object> getModConfig() {
         try {
             Mod mod = ModRegistry.getInstance().getModById(modId);
-            if (mod == null) {
-                return Collections.emptyMap();
-            }
-
-            // Return defensive copy
+            if (mod == null) return Collections.emptyMap();
             Map<String, Object> config = new HashMap<>();
             config.put("id", mod.id);
             config.put("name", mod.name);
             config.put("version", mod.version);
             config.put("enabled", mod.enabled);
-
             return config;
         } catch (Exception e) {
             logError("getModConfig", e);
@@ -419,26 +708,17 @@ public class LuaGameAPI {
         }
     }
 
-    // ==================== ACTIONS ====================
+    // ==================== ACTIONS & LOGGING ====================
 
-    /**
-     * Play a sound effect (restricted to whitelisted sounds).
-     *
-     * @param soundId Sound asset path (must be in whitelist)
-     * @return true if sound was played, false if sound not allowed or error
-     */
     public boolean playSound(String soundId) {
         if (soundId == null || soundId.trim().isEmpty()) {
             return false;
         }
-
         try {
-            // Security check: only allow whitelisted sounds
             if (!ALLOWED_SOUNDS.contains(soundId)) {
-                GLog.w("Mod " + modId + " attempted to play non-whitelisted sound: " + soundId);
+                logWarning("Attempted to play non-whitelisted sound: " + soundId);
                 return false;
             }
-
             Sample.INSTANCE.play(soundId);
             return true;
         } catch (Exception e) {
@@ -447,282 +727,377 @@ public class LuaGameAPI {
         }
     }
 
-    /**
-     * Log a message to the game console.
-     *
-     * @param message Message to log
-     */
-    public void logMessage(String message) {
-        if (message == null) {
-            return;
-        }
+    public void log(String message) {
+        logMessage(message);
+    }
 
+    public void log(String level, String message) {
+        if ("WARN".equalsIgnoreCase(level) || "WARNING".equalsIgnoreCase(level) || "ERROR".equalsIgnoreCase(level)) {
+            logWarning(message);
+        } else {
+            logMessage(message);
+        }
+    }
+
+    public void logMessage(String message) {
+        if (message == null) return;
         try {
-            GLog.i("[" + modId + "] " + message);
-        } catch (Exception e) {
-            // Fallback to system out if GLog fails
+            if (Gdx.app != null) {
+                GLog.i("[" + modId + "] " + message);
+            } else {
+                System.out.println("[MOD:" + modId + "] " + message);
+            }
+        } catch (Throwable e) {
             System.out.println("[MOD:" + modId + "] " + message);
         }
     }
 
-    /**
-     * Log a warning message.
-     *
-     * @param message Warning message
-     */
     public void logWarning(String message) {
-        if (message == null) {
-            return;
-        }
-
+        if (message == null) return;
         try {
-            GLog.w("[" + modId + "] " + message);
-        } catch (Exception e) {
+            if (Gdx.app != null) {
+                GLog.w("[" + modId + "] " + message);
+            } else {
+                System.err.println("[MOD:" + modId + " WARNING] " + message);
+            }
+        } catch (Throwable e) {
             System.err.println("[MOD:" + modId + " WARNING] " + message);
         }
     }
 
-    /**
-     * Modify the player's damage multiplier.
-     * This affects all damage dealt by the player.
-     *
-     * @param multiplier Damage multiplier (1.0 = normal, 2.0 = double damage, 0.5 = half damage)
-     */
-    public void modifyPlayerDamage(float multiplier) {
-        if (multiplier < 0.1f || multiplier > 10.0f) {
-            logWarning("Damage multiplier out of reasonable range (0.1-10.0): " + multiplier);
-            return;
-        }
-
-        try {
-            this.playerDamageMultiplier = multiplier;
-            logMessage("Player damage multiplier set to: " + multiplier);
-        } catch (Exception e) {
-            logError("modifyPlayerDamage", e);
-        }
+    public void glog(String message) {
+        if (message != null && Gdx.app != null) GLog.i(message);
     }
 
-    /**
-     * Get the current player damage multiplier set by this mod.
-     *
-     * @return Current damage multiplier
-     */
+    public void glogPositive(String message) {
+        if (message != null && Gdx.app != null) GLog.p(message);
+    }
+
+    public void glogWarning(String message) {
+        if (message != null && Gdx.app != null) GLog.w(message);
+    }
+
+    public void glogNegative(String message) {
+        if (message != null && Gdx.app != null) GLog.n(message);
+    }
+
+    // ==================== STAT MULTIPLIERS ====================
+
+    public void modifyPlayerDamage(float multiplier) {
+        if (multiplier < 0.1f || multiplier > 10.0f) {
+            logWarning("Player damage multiplier out of range (0.1-10.0): " + multiplier);
+            return;
+        }
+        this.playerDamageMultiplier = multiplier;
+        PLAYER_DAMAGE_MODS.put(modId, multiplier);
+        logMessage("Player damage multiplier set to: " + multiplier);
+    }
+
     public float getPlayerDamageMultiplier() {
         return playerDamageMultiplier;
     }
 
-    /**
-     * Register a hook to be called at specific game events.
-     *
-     * @param hookPoint Hook point identifier (e.g., "HERO_LEVEL_UP", "ENEMY_DIED")
-     * @param functionName Name of Lua function to call when hook triggers
-     * @return true if hook registered successfully
-     */
-    public boolean registerHook(String hookPoint, String functionName) {
-        if (hookPoint == null || hookPoint.trim().isEmpty()) {
-            logWarning("Cannot register hook with null or empty hook point");
-            return false;
+    public void modifyEnemyDamage(float multiplier) {
+        if (multiplier < 0.1f || multiplier > 10.0f) {
+            logWarning("Enemy damage multiplier out of range (0.1-10.0): " + multiplier);
+            return;
         }
-
-        if (functionName == null || functionName.trim().isEmpty()) {
-            logWarning("Cannot register hook with null or empty function name");
-            return false;
-        }
-
-        try {
-            // Parse hook point enum
-            HookPoint point = HookPoint.valueOf(hookPoint.toUpperCase());
-
-            // Register with default priority (50)
-            HookManager.getInstance().registerHook(modId, point, functionName, 50);
-
-            logMessage("Registered hook: " + hookPoint + " -> " + functionName);
-            return true;
-
-        } catch (IllegalArgumentException e) {
-            logWarning("Invalid hook point: " + hookPoint);
-            return false;
-        } catch (Exception e) {
-            logError("registerHook", e);
-            return false;
-        }
+        this.enemyDamageMultiplier = multiplier;
+        ENEMY_DAMAGE_MODS.put(modId, multiplier);
+        logMessage("Enemy damage multiplier set to: " + multiplier);
     }
 
-    /**
-     * Register a hook with custom priority.
-     *
-     * @param hookPoint Hook point identifier
-     * @param functionName Lua function name
-     * @param priority Priority (0-100, higher = executes first)
-     * @return true if hook registered successfully
-     */
+    public float getEnemyDamageMultiplier() {
+        return enemyDamageMultiplier;
+    }
+
+    public void modifyEnemyHealth(float multiplier) {
+        if (multiplier < 0.1f || multiplier > 10.0f) {
+            logWarning("Enemy health multiplier out of range (0.1-10.0): " + multiplier);
+            return;
+        }
+        this.enemyHealthMultiplier = multiplier;
+        ENEMY_HEALTH_MODS.put(modId, multiplier);
+        logMessage("Enemy health multiplier set to: " + multiplier);
+    }
+
+    public float getEnemyHealthMultiplier() {
+        return enemyHealthMultiplier;
+    }
+
+    public void modifyDropRate(float multiplier) {
+        if (multiplier < 0.0f || multiplier > 10.0f) {
+            logWarning("Drop rate multiplier out of range (0.0-10.0): " + multiplier);
+            return;
+        }
+        this.dropRateMultiplier = multiplier;
+        DROP_RATE_MODS.put(modId, multiplier);
+        logMessage("Drop rate multiplier set to: " + multiplier);
+    }
+
+    public float getDropRateMultiplier() {
+        return dropRateMultiplier;
+    }
+
+    // ==================== HOOK REGISTRATION ====================
+
+    public boolean registerHook(String hookPoint, String functionName) {
+        return registerHookWithPriority(hookPoint, functionName, 50);
+    }
+
     public boolean registerHookWithPriority(String hookPoint, String functionName, int priority) {
         if (hookPoint == null || hookPoint.trim().isEmpty()) {
             logWarning("Cannot register hook with null or empty hook point");
             return false;
         }
-
         if (functionName == null || functionName.trim().isEmpty()) {
             logWarning("Cannot register hook with null or empty function name");
             return false;
         }
-
         if (priority < 0 || priority > 100) {
             logWarning("Hook priority must be between 0 and 100: " + priority);
             return false;
         }
-
         try {
-            HookPoint point = HookPoint.valueOf(hookPoint.toUpperCase());
+            HookPoint point = Mod.resolveHookPoint(hookPoint);
+            if (point == null) {
+                logWarning("Invalid hook point: " + hookPoint);
+                return false;
+            }
             HookManager.getInstance().registerHook(modId, point, functionName, priority);
-
-            logMessage("Registered hook: " + hookPoint + " -> " + functionName + " (priority " + priority + ")");
+            logMessage("Registered hook: " + point + " -> " + functionName + " (priority " + priority + ")");
             return true;
-
-        } catch (IllegalArgumentException e) {
-            logWarning("Invalid hook point: " + hookPoint);
-            return false;
         } catch (Exception e) {
             logError("registerHook", e);
             return false;
         }
     }
 
-    // ==================== PERSISTENCE ====================
+    // ==================== PERSISTENCE (BUNDLE-BACKED) ====================
 
-    /**
-     * Get mod-specific persistent data.
-     * Data is stored per-mod and persists across game sessions.
-     *
-     * @return Map of stored data (defensive copy)
-     */
     public Map<String, Object> getModData() {
-        try {
-            return new HashMap<>(modData);
-        } catch (Exception e) {
-            logError("getModData", e);
-            return Collections.emptyMap();
-        }
+        return new HashMap<>(modData);
     }
 
-    /**
-     * Set a persistent data value for this mod.
-     *
-     * @param key Data key
-     * @param value Data value (must be serializable: String, Number, Boolean)
-     * @return true if data was stored successfully
-     */
     public boolean setModData(String key, Object value) {
         if (key == null || key.trim().isEmpty()) {
             logWarning("Cannot set mod data with null or empty key");
             return false;
         }
-
         if (value != null && !(value instanceof String || value instanceof Number || value instanceof Boolean)) {
             logWarning("Mod data values must be String, Number, or Boolean");
             return false;
         }
-
-        try {
-            if (value == null) {
-                modData.remove(key);
-            } else {
-                modData.put(key, value);
-            }
-            return true;
-        } catch (Exception e) {
-            logError("setModData", e);
-            return false;
+        if (value == null) {
+            modData.remove(key);
+        } else {
+            modData.put(key, value);
         }
+        saveModData();
+        return true;
     }
 
-    /**
-     * Get a specific data value from mod storage.
-     *
-     * @param key Data key
-     * @return Value, or null if not found
-     */
     public Object getModDataValue(String key) {
-        if (key == null || key.trim().isEmpty()) {
-            return null;
-        }
-
-        try {
-            return modData.get(key);
-        } catch (Exception e) {
-            logError("getModDataValue", e);
-            return null;
-        }
+        if (key == null || key.trim().isEmpty()) return null;
+        return modData.get(key);
     }
 
-    /**
-     * Clear all persistent data for this mod.
-     */
     public void clearModData() {
+        modData.clear();
+        saveModData();
+        logMessage("Mod data cleared");
+    }
+
+    public void saveModData() {
         try {
+            if (Gdx.app == null) return;
+            Bundle bundle = new Bundle();
+            List<String> keys = new ArrayList<>(modData.keySet());
+            bundle.put("_keys", keys.toArray(new String[0]));
+            for (String k : keys) {
+                Object v = modData.get(k);
+                if (v instanceof Boolean) {
+                    bundle.put("t_" + k, "B");
+                    bundle.put("v_" + k, (Boolean) v);
+                } else if (v instanceof Integer || v instanceof Long) {
+                    bundle.put("t_" + k, "L");
+                    bundle.put("v_" + k, ((Number) v).longValue());
+                } else if (v instanceof Number) {
+                    bundle.put("t_" + k, "D");
+                    bundle.put("v_" + k, ((Number) v).floatValue());
+                } else if (v instanceof String) {
+                    bundle.put("t_" + k, "S");
+                    bundle.put("v_" + k, (String) v);
+                }
+            }
+            SPDSettings.put(MOD_DATA_PREFIX + modId, bundle);
+        } catch (Throwable ignored) {}
+    }
+
+    public void loadModData() {
+        try {
+            if (Gdx.app == null) return;
+            Bundle bundle = SPDSettings.getBundle(MOD_DATA_PREFIX + modId);
+            if (bundle == null) return;
+            String[] keys = bundle.getStringArray("_keys");
+            if (keys == null) return;
             modData.clear();
-            logMessage("Mod data cleared");
-        } catch (Exception e) {
-            logError("clearModData", e);
-        }
+            for (String k : keys) {
+                String type = bundle.getString("t_" + k);
+                if ("B".equals(type)) {
+                    modData.put(k, bundle.getBoolean("v_" + k));
+                } else if ("L".equals(type)) {
+                    modData.put(k, bundle.getLong("v_" + k));
+                } else if ("D".equals(type)) {
+                    modData.put(k, (double) bundle.getFloat("v_" + k));
+                } else if ("S".equals(type)) {
+                    modData.put(k, bundle.getString("v_" + k));
+                }
+            }
+        } catch (Throwable ignored) {}
     }
 
     // ==================== UTILITY ====================
 
-    /**
-     * Get the mod ID this API instance is bound to.
-     *
-     * @return Mod ID
-     */
     public String getModId() {
         return modId;
     }
 
-    /**
-     * Get API version number.
-     *
-     * @return Version string
-     */
     public String getAPIVersion() {
-        return "1.0.0";
+        return "2.0.0";
     }
 
-    /**
-     * Get list of available hook points.
-     *
-     * @return Comma-separated list of hook point names
-     */
     public String getAvailableHooks() {
-        try {
-            List<String> hookNames = new ArrayList<>();
-            for (HookPoint point : HookPoint.values()) {
-                hookNames.add(point.name());
-            }
-            return String.join(", ", hookNames);
-        } catch (Exception e) {
-            logError("getAvailableHooks", e);
-            return "";
+        List<String> hookNames = new ArrayList<>();
+        for (HookPoint point : HookPoint.values()) {
+            hookNames.add(point.name());
         }
+        return String.join(", ", hookNames);
     }
 
-    /**
-     * Get list of whitelisted sounds that mods can play.
-     *
-     * @return List of sound asset paths
-     */
     public List<String> getAllowedSounds() {
         return new ArrayList<>(ALLOWED_SOUNDS);
     }
 
     /**
-     * Internal error logging helper.
+     * Build a LuaTable binding all public instance methods of this API to {@code this}.
+     * Supports BOTH dot syntax ({@code spd.modifyPlayerDamage(2.0)}) and colon syntax
+     * ({@code spd:modifyPlayerDamage(2.0)}), including overloaded methods like {@code log} and {@code giveItem}.
      */
-    private void logError(String method, Exception e) {
-        try {
-            GLog.w("LuaGameAPI." + method + " error in mod " + modId + ": " + e.getMessage());
-        } catch (Throwable ignored) {
-            System.err.println("LuaGameAPI." + method + " error in mod " + modId + ": " + e.getMessage());
+    public org.luaj.vm2.LuaTable toLuaTable() {
+        final org.luaj.vm2.LuaTable table = new org.luaj.vm2.LuaTable();
+        final LuaGameAPI self = this;
+        Map<String, List<java.lang.reflect.Method>> byName = new HashMap<>();
+
+        for (java.lang.reflect.Method m : LuaGameAPI.class.getDeclaredMethods()) {
+            int mods = m.getModifiers();
+            if (!java.lang.reflect.Modifier.isPublic(mods) || java.lang.reflect.Modifier.isStatic(mods)) {
+                continue;
+            }
+            String name = m.getName();
+            if ("toLuaTable".equals(name) || "toString".equals(name)) {
+                continue;
+            }
+            byName.computeIfAbsent(name, k -> new ArrayList<>()).add(m);
         }
+
+        for (Map.Entry<String, List<java.lang.reflect.Method>> entry : byName.entrySet()) {
+            final String methodName = entry.getKey();
+            final List<java.lang.reflect.Method> overloads = entry.getValue();
+            table.set(methodName, new org.luaj.vm2.lib.VarArgFunction() {
+                @Override
+                public org.luaj.vm2.Varargs invoke(org.luaj.vm2.Varargs args) {
+                    // Strip optional leading self if caller used colon syntax (spd:method(...))
+                    int offset = 1;
+                    int count = args.narg();
+                    if (count >= 1) {
+                        org.luaj.vm2.LuaValue first = args.arg(1);
+                        if (first == table || (first.isuserdata() && first.touserdata() == self)) {
+                            offset = 2;
+                            count--;
+                        }
+                    }
+
+                    java.lang.reflect.Method chosen = null;
+                    Object[] javaArgs = null;
+                    for (java.lang.reflect.Method candidate : overloads) {
+                        Class<?>[] params = candidate.getParameterTypes();
+                        if (params.length != count) continue;
+                        Object[] converted = tryConvertArgs(args, offset, params);
+                        if (converted != null) {
+                            chosen = candidate;
+                            javaArgs = converted;
+                            break;
+                        }
+                    }
+
+                    if (chosen == null) {
+                        throw new org.luaj.vm2.LuaError(
+                                "Invalid arguments for spd." + methodName + " (got " + count + " arg(s))");
+                    }
+
+                    try {
+                        Object ret = chosen.invoke(self, javaArgs);
+                        return LuaSandbox.toLuaValue(ret);
+                    } catch (java.lang.reflect.InvocationTargetException e) {
+                        Throwable cause = e.getCause() != null ? e.getCause() : e;
+                        logWarning("LuaGameAPI." + methodName + " failed: " + cause.getMessage());
+                        return org.luaj.vm2.LuaValue.NIL;
+                    } catch (Exception e) {
+                        logWarning("LuaGameAPI." + methodName + " invocation error: " + e.getMessage());
+                        return org.luaj.vm2.LuaValue.NIL;
+                    }
+                }
+            });
+        }
+
+        return table;
+    }
+
+    private static Object[] tryConvertArgs(org.luaj.vm2.Varargs args, int offset, Class<?>[] params) {
+        Object[] out = new Object[params.length];
+        for (int i = 0; i < params.length; i++) {
+            org.luaj.vm2.LuaValue v = args.arg(offset + i);
+            Class<?> p = params[i];
+            if (v.isnil()) {
+                if (p.isPrimitive()) return null;
+                out[i] = null;
+            } else if (p == int.class || p == Integer.class) {
+                if (!v.isnumber()) return null;
+                out[i] = v.toint();
+            } else if (p == long.class || p == Long.class) {
+                if (!v.isnumber()) return null;
+                out[i] = v.tolong();
+            } else if (p == float.class || p == Float.class) {
+                if (!v.isnumber()) return null;
+                out[i] = (float) v.todouble();
+            } else if (p == double.class || p == Double.class) {
+                if (!v.isnumber()) return null;
+                out[i] = v.todouble();
+            } else if (p == boolean.class || p == Boolean.class) {
+                if (!v.isboolean()) return null;
+                out[i] = v.toboolean();
+            } else if (p == String.class) {
+                if (!(v.isstring() || v.isnumber() || v.isboolean())) return null;
+                out[i] = v.tojstring();
+            } else if (p == Object.class) {
+                if (v.isboolean()) out[i] = v.toboolean();
+                else if (v.isint()) out[i] = v.toint();
+                else if (v.isnumber()) out[i] = v.todouble();
+                else if (v.isstring()) out[i] = v.tojstring();
+                else if (v.isuserdata()) out[i] = v.touserdata();
+                else out[i] = v;
+            } else if (v.isuserdata() && p.isInstance(v.touserdata())) {
+                out[i] = v.touserdata();
+            } else {
+                return null;
+            }
+        }
+        return out;
+    }
+
+    private void logError(String method, Exception e) {
+        logWarning("LuaGameAPI." + method + " error: " + e.getMessage());
     }
 
     @Override

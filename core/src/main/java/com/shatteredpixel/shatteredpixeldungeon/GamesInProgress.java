@@ -37,29 +37,65 @@ public class GamesInProgress {
 
 	public static final int MAX_SLOTS = HeroClass.values().length;
 
+	public static final int NORMAL_SLOT_START     = 1;
+	public static final int NORMAL_SLOT_END       = MAX_SLOTS;
+	public static final int CUSTOM_SLOT_START     = 101;
+	public static final int CUSTOM_SLOT_END       = 105;
+	public static final int RANDOMIZER_SLOT_START = 201;
+	public static final int RANDOMIZER_SLOT_END   = 205;
+	public static final int MODDED_SLOT_START     = 301;
+	public static final int MODDED_SLOT_END       = 305;
+
 	// null means we have loaded info and it is empty, no entry means unknown.
 	private static HashMap<Integer, Info> slotStates = new HashMap<>();
 	public static int curSlot;
 
 	public static HeroClass selectedClass;
 	public static boolean randomizedClass = false;
-	
+
 	private static final String GAME_FOLDER = "game%d";
 	private static final String CUSTOM_GAME_FOLDER = "custom_game%d";
 	private static final String RANDOMIZER_GAME_FOLDER = "randomizer_game%d";
+	public static final String MODDED_GAME_FILE = "modded_game%d";
 	private static final String GAME_FILE = "game.dat";
 	private static final String DEPTH_FILE = "depth%d.dat";
 	private static final String DEPTH_BRANCH_FILE = "depth%d-branch%d.dat";
+
+	public static boolean isCustomSlot(int slot) {
+		return slot >= CUSTOM_SLOT_START && slot <= CUSTOM_SLOT_END;
+	}
+
+	public static boolean isRandomizerSlot(int slot) {
+		return slot >= RANDOMIZER_SLOT_START && slot <= RANDOMIZER_SLOT_END;
+	}
+
+	public static boolean isModdedSlot(int slot) {
+		return slot >= MODDED_SLOT_START && slot <= MODDED_SLOT_END;
+	}
+
+	public static boolean isNormalSlot(int slot) {
+		return slot >= NORMAL_SLOT_START && slot <= NORMAL_SLOT_END;
+	}
+
+	public static void clearCache() {
+		slotStates.clear();
+	}
 
 	public static boolean gameExists(int slot) {
 		return FileUtils.dirExists(gameFolder(slot))
 				&& FileUtils.fileLength(gameFile(slot)) > 1;
 	}
 
+	/**
+	 * Routes purely by slot range so saves can NEVER cross-contaminate across modes
+	 * regardless of mutable global SPDSettings flags.
+	 */
 	public static String gameFolder(int slot) {
-		if (SPDSettings.randomizerMode()) {
+		if (isModdedSlot(slot)) {
+			return Messages.format(MODDED_GAME_FILE, slot);
+		} else if (isRandomizerSlot(slot)) {
 			return Messages.format(RANDOMIZER_GAME_FOLDER, slot);
-		} else if (SPDSettings.customMode()) {
+		} else if (isCustomSlot(slot)) {
 			return Messages.format(CUSTOM_GAME_FOLDER, slot);
 		} else {
 			return Messages.format(GAME_FOLDER, slot);
@@ -78,17 +114,51 @@ public class GamesInProgress {
 		}
 	}
 
+	public static int[] activeModeSlotRange() {
+		if (SPDSettings.moddedMode()) {
+			return new int[] { MODDED_SLOT_START, MODDED_SLOT_END };
+		} else if (SPDSettings.randomizerMode()) {
+			return new int[] { RANDOMIZER_SLOT_START, RANDOMIZER_SLOT_END };
+		} else if (SPDSettings.customMode()) {
+			return new int[] { CUSTOM_SLOT_START, CUSTOM_SLOT_END };
+		} else {
+			return new int[] { NORMAL_SLOT_START, NORMAL_SLOT_END };
+		}
+	}
+
 	public static int firstEmpty() {
-		for (int i = 1; i <= MAX_SLOTS; i++) {
+		for (int i = NORMAL_SLOT_START; i <= NORMAL_SLOT_END; i++) {
 			if (check(i) == null)
 				return i;
 		}
 		return -1;
 	}
 
+	public static int firstEmptyInRange(int start, int end) {
+		for (int i = start; i <= end; i++) {
+			if (check(i) == null)
+				return i;
+		}
+		return -1;
+	}
+
+	public static int firstEmptyForMode() {
+		int[] range = activeModeSlotRange();
+		return firstEmptyInRange(range[0], range[1]);
+	}
+
 	public static ArrayList<Info> checkAll() {
+		return checkRange(NORMAL_SLOT_START, NORMAL_SLOT_END);
+	}
+
+	public static ArrayList<Info> checkAllForMode() {
+		int[] range = activeModeSlotRange();
+		return checkRange(range[0], range[1]);
+	}
+
+	public static ArrayList<Info> checkRange(int start, int end) {
 		ArrayList<Info> result = new ArrayList<>();
-		for (int i = 1; i <= MAX_SLOTS; i++) {
+		for (int i = start; i <= end; i++) {
 			Info curr = check(i);
 			if (curr != null)
 				result.add(curr);
@@ -174,6 +244,11 @@ public class GamesInProgress {
 		info.goldCollected = Statistics.goldCollected;
 		info.maxDepth = Statistics.deepestFloor;
 
+		info.activeMods.clear();
+		if (isModdedSlot(slot) && Dungeon.activeModManifest != null) {
+			info.activeMods.addAll(Dungeon.activeModManifest);
+		}
+
 		slotStates.put(slot, info);
 	}
 
@@ -211,6 +286,8 @@ public class GamesInProgress {
 
 		public int goldCollected;
 		public int maxDepth;
+
+		public ArrayList<String> activeMods = new ArrayList<>();
 	}
 
 	public static final Comparator<GamesInProgress.Info> levelComparator = new Comparator<GamesInProgress.Info>() {

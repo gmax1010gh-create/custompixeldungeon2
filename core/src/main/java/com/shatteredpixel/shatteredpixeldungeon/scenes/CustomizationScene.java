@@ -81,7 +81,10 @@ public class CustomizationScene extends PixelScene {
 	public void create() {
 		super.create();
 
-		if (!SPDSettings.customMode()) {
+		final boolean modsActive = Customizations.hasActiveEnabledMods();
+		if (modsActive) {
+			SPDSettings.moddedMode(true);
+		} else if (!SPDSettings.customMode()) {
 			SPDSettings.customMode(true);
 		}
 
@@ -125,7 +128,7 @@ public class CustomizationScene extends PixelScene {
 		add(btnExit);
 
 		// === TITLE BAR ===
-		Image titleIcon = Icons.get(Icons.PREFS);
+		Image titleIcon = Icons.get(modsActive ? Icons.WARNING : Icons.PREFS);
 		if (portrait && titleIcon.height() > 12) {
 			titleIcon.scale.set(12f / titleIcon.height());
 		}
@@ -134,8 +137,8 @@ public class CustomizationScene extends PixelScene {
 		align(titleIcon);
 		add(titleIcon);
 
-		RenderedTextBlock title = renderTextBlock("CUSTOMIZATIONS", portrait ? 9 : 12);
-		title.hardlight(0xFFCC00);
+		RenderedTextBlock title = renderTextBlock(modsActive ? "CUSTOMIZATIONS (LOCKED)" : "CUSTOMIZATIONS", portrait ? 9 : 12);
+		title.hardlight(modsActive ? 0xFFFF8844 : 0xFFCC00);
 		float titleMaxW = Math.max(60f, btnExit.left() - (titleIcon.x + titleIcon.width() + 5f) - 2f);
 		if (title.width() > titleMaxW) {
 			title.maxWidth((int) titleMaxW);
@@ -145,11 +148,28 @@ public class CustomizationScene extends PixelScene {
 		add(title);
 		pos = Math.max(title.bottom(), titleIcon.y + titleIcon.height()) + 3f;
 
-		// === LIVE SUMMARY PILL ===
-		summaryPill = renderTextBlock("", 6);
-		summaryPill.setPos(startX, pos);
-		add(summaryPill);
-		pos += 9f;
+		if (modsActive) {
+			RenderedTextBlock lockBanner = renderTextBlock(
+					"Disabled while mods are active — disable all mods in Modifications to edit or play Customizations.",
+					portrait ? 6 : 7);
+			lockBanner.hardlight(0xFFFF8844);
+			lockBanner.maxWidth((int) (contentW - 8f));
+			float bannerH = lockBanner.height() + 8f;
+			ColorBlock bannerBg = new ColorBlock(contentW, bannerH, 0xAA331808);
+			bannerBg.x = startX;
+			bannerBg.y = pos;
+			add(bannerBg);
+			lockBanner.setPos(startX + 4f, pos + 4f);
+			align(lockBanner);
+			add(lockBanner);
+			pos += bannerH + 6f;
+		} else {
+			// === LIVE SUMMARY PILL ===
+			summaryPill = renderTextBlock("", 6);
+			summaryPill.setPos(startX, pos);
+			add(summaryPill);
+			pos += 9f;
+		}
 
 		// === TOP QUICK BAR: Presets + Reset All ===
 		int quickH = portrait ? 18 : 20;
@@ -164,8 +184,12 @@ public class CustomizationScene extends PixelScene {
 			}
 		};
 		btnPresets.icon(Icons.get(Icons.TALENT));
-		btnPresets.textColor(Window.TITLE_COLOR);
+		btnPresets.textColor(modsActive ? 0x888888 : Window.TITLE_COLOR);
 		btnPresets.setRect(startX, pos, halfQuickW, quickH);
+		if (modsActive) {
+			btnPresets.enable(false);
+			btnPresets.alpha(0.5f);
+		}
 		add(btnPresets);
 
 		StyledButton btnResetAll = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Reset All", quickTextSize) {
@@ -176,21 +200,29 @@ public class CustomizationScene extends PixelScene {
 		};
 		btnResetAll.icon(Icons.get(Icons.REPEAT));
 		btnResetAll.setRect(startX + halfQuickW + quickGap, pos, contentW - halfQuickW - quickGap, quickH);
+		if (modsActive) {
+			btnResetAll.enable(false);
+			btnResetAll.alpha(0.5f);
+		}
 		add(btnResetAll);
 		pos += quickH + 6f;
 
-		// === BOTTOM CTA: Enter Custom Dungeon ===
+		// === BOTTOM CTA ===
 		int bottomH = portrait ? 20 : 22;
 		float bottomY = safeY + safeH - bottomH - (portrait ? 4f : 8f);
 
-		RedButton btnEnter = new RedButton("Enter Custom Dungeon", portrait ? 7 : 9) {
+		RedButton btnEnter = new RedButton(modsActive ? "Open Modifications" : "Enter Custom Dungeon", portrait ? 7 : 9) {
 			@Override
 			protected void onClick() {
 				super.onClick();
-				enterCustomDungeon();
+				if (modsActive) {
+					ShatteredPixelDungeon.switchNoFade(ModificationsScene.class);
+				} else {
+					enterCustomDungeon();
+				}
 			}
 		};
-		btnEnter.icon(Icons.get(Icons.ENTER));
+		btnEnter.icon(Icons.get(modsActive ? Icons.CHANGES : Icons.ENTER));
 		btnEnter.setRect(startX, bottomY, contentW, bottomH);
 		add(btnEnter);
 
@@ -236,6 +268,10 @@ public class CustomizationScene extends PixelScene {
 
 			CategoryCard card = new CategoryCard(defs[i], portrait);
 			card.setRect(cx, cy, cardW, cardH);
+			if (modsActive) {
+				card.active = false;
+				card.alpha(0.45f);
+			}
 			content.add(card);
 			categoryCards.add(card);
 			maxBottom = Math.max(maxBottom, card.bottom());
@@ -247,7 +283,9 @@ public class CustomizationScene extends PixelScene {
 		add(scrollPane);
 		scrollPane.setRect(startX, scrollStartY, contentW, scrollHeight);
 
-		refreshStatusAndBadges();
+		if (!modsActive) {
+			refreshStatusAndBadges();
+		}
 		fadeIn();
 	}
 
@@ -282,19 +320,18 @@ public class CustomizationScene extends PixelScene {
 	}
 
 	private void enterCustomDungeon() {
-		SPDSettings.customMode(true);
-		SPDSettings.randomizerMode(false);
-
-		ArrayList<GamesInProgress.Info> customGames = new ArrayList<>();
-		for (int i = 101; i <= 105; i++) {
-			GamesInProgress.Info info = GamesInProgress.check(i);
-			if (info != null) {
-				customGames.add(info);
-			}
+		if (Customizations.hasActiveEnabledMods()) {
+			ShatteredPixelDungeon.switchNoFade(ModificationsScene.class);
+			return;
 		}
+		SPDSettings.customMode(true);
+		GamesInProgress.clearCache();
+
+		ArrayList<GamesInProgress.Info> customGames = GamesInProgress.checkRange(
+				GamesInProgress.CUSTOM_SLOT_START, GamesInProgress.CUSTOM_SLOT_END);
 		if (customGames.isEmpty()) {
 			GamesInProgress.selectedClass = null;
-			GamesInProgress.curSlot = 101;
+			GamesInProgress.curSlot = GamesInProgress.CUSTOM_SLOT_START;
 			ShatteredPixelDungeon.switchScene(HeroSelectScene.class);
 		} else {
 			ShatteredPixelDungeon.switchNoFade(StartScene.class);
@@ -414,6 +451,15 @@ public class CustomizationScene extends PixelScene {
 			if (theme != null && !"default".equals(theme.themeId)) {
 				bg.hardlight(theme.buttonBg);
 			}
+		}
+
+		void alpha(float a) {
+			if (bg != null) bg.alpha(a);
+			if (accentBar != null) accentBar.alpha(a);
+			if (icon != null) icon.alpha(a);
+			if (titleTxt != null) titleTxt.alpha(a);
+			if (subTxt != null) subTxt.alpha(a);
+			if (badgeTxt != null) badgeTxt.alpha(a);
 		}
 
 		void refreshBadge() {

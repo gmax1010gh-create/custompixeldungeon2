@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "registryName": "Custom Pixel Dungeon 2 Community Mods",
+  "description": "100% free community mods for Custom Pixel Dungeon 2. Submit your mod via GitHub Issues using the Free Community Mod Submission template.",
+  "repositoryUrl": "https://github.com/gmax1010gh-create/custompixeldungeon2",
+  "submitUrl": "https://github.com/gmax1010gh-create/custompixeldungeon2/issues/new?template=mod-submission.yml",
+  "updatedAt": "2026-12-23T00:00:00Z",
+  "mods": [
+    {
+      "id": "helloworld",
+      "name": "Hello World (Starter Example)",
+      "author": "CustomPD2 Team",
+      "version": "1.0.0",
+      "category": "Example",
+      "tags": ["example", "starter", "lua", "free"],
+      "description": "Starter Lua mod demonstrating basic scripting, HUD log messages, and game lifecycle hooks. Great base for building your own free mods.",
+      "minGameVersion": "2.3.0",
+      "downloadUrl": "https://raw.githubusercontent.com/gmax1010gh-create/custompixeldungeon2/main/core/src/test/resources/mods/SimpleMod.zip",
+      "sha256": "",
+      "fileSizeBytes": 953,
+      "sourceUrl": "https://github.com/gmax1010gh-create/custompixeldungeon2/tree/main/temp_mods/helloworld",
+      "homepage": "https://github.com/gmax1010gh-create/custompixeldungeon2",
+      "updatedAt": "2026-12-23"
+    },
+    {
+      "id": "damagemod",
+      "name": "Damage Modifier (Starter Example)",
+      "author": "CustomPD2 Team",
+      "version": "1.0.0",
+      "category": "Combat",
+      "tags": ["combat", "damage", "hooks", "starter", "free"],
+      "description": "Example combat mod showing how to hook hero and mob damage calculations to boost or rebalance attacks.",
+      "minGameVersion": "2.3.0",
+      "downloadUrl": "https://raw.githubusercontent.com/gmax1010gh-create/custompixeldungeon2/main/core/src/test/resources/mods/DamageMod.zip",
+      "sha256": "",
+      "fileSizeBytes": 1252,
+      "sourceUrl": "https://github.com/gmax1010gh-create/custompixeldungeon2/tree/main/temp_mods/damagemod",
+      "homepage": "https://github.com/gmax1010gh-create/custompixeldungeon2",
+      "updatedAt": "2026-12-23"
+    },
+    {
+      "id": "lootmod",
+      "name": "Better Loot (Starter Example)",
+      "author": "CustomPD2 Team",
+      "version": "1.0.0",
+      "category": "Loot",
+      "tags": ["loot", "drops", "items", "starter", "free"],
+      "description": "Example loot mod demonstrating item drop rate and reward hooks to make dungeon runs more generous.",
+      "minGameVersion": "2.3.0",
+      "downloadUrl": "https://raw.githubusercontent.com/gmax1010gh-create/custompixeldungeon2/main/core/src/test/resources/mods/LootMod.zip",
+      "sha256": "",
+      "fileSizeBytes": 1513,
+      "sourceUrl": "https://github.com/gmax1010gh-create/custompixeldungeon2/tree/main/temp_mods/lootmod",
+      "homepage": "https://github.com/gmax1010gh-create/custompixeldungeon2",
+      "updatedAt": "2026-12-23"
+    }
+  ]
+}

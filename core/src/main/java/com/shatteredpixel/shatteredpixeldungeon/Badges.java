@@ -263,11 +263,20 @@ public class Badges {
 		loadGlobal();
 	}
 	
-	public static final String BADGES_FILE	= "badges.dat";
-	public static final String CUSTOM_BADGES_FILE	= "custom_badges.dat";
+	public static final String BADGES_FILE            = "badges.dat";
+	public static final String CUSTOM_BADGES_FILE     = "custom_badges.dat";
+	public static final String RANDOMIZER_BADGES_FILE = "randomizer_badges.dat";
+	public static final String MODDED_BADGES_FILE     = "modded_badges.dat";
 
 	private static String getBadgesFile() {
-		return SPDSettings.customMode() ? CUSTOM_BADGES_FILE : BADGES_FILE;
+		if (SPDSettings.moddedMode()) {
+			return MODDED_BADGES_FILE;
+		} else if (SPDSettings.randomizerMode()) {
+			return RANDOMIZER_BADGES_FILE;
+		} else if (SPDSettings.customMode()) {
+			return CUSTOM_BADGES_FILE;
+		}
+		return BADGES_FILE;
 	}
 	private static final String BADGES		= "badges";
 	

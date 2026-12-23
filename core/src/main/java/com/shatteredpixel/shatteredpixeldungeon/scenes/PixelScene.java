@@ -481,7 +481,7 @@ public class PixelScene extends Scene {
 	}
 	
 	public void applyColorInversion() {
-		boolean shouldInvert = SPDSettings.customMode() && SPDSettings.invertColors();
+		boolean shouldInvert = SPDSettings.customMode() && !SPDSettings.moddedMode() && SPDSettings.invertColors();
 		com.watabou.noosa.Visual.setGlobalInvert(shouldInvert);
 	}
 	

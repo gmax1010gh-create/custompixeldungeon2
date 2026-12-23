@@ -52,7 +52,7 @@ public class HolidayIndicator extends Component {
 	}
 
 	private void refreshState() {
-		if (!SPDSettings.customMode() || !isHolidayThemeActive()) {
+		if (!SPDSettings.customMode() || SPDSettings.moddedMode() || !isHolidayThemeActive()) {
 			visible = false;
 			return;
 		}

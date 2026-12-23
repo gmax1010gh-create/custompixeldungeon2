@@ -399,6 +399,19 @@ public enum Music {
 	}
 
 	private com.badlogic.gdx.audio.Music createPlayer(String asset){
+		com.badlogic.gdx.files.FileHandle resolved = null;
+		if (Game.assetFileResolver != null) {
+			resolved = Game.assetFileResolver.resolve(asset);
+		}
+		if (resolved != null && resolved.exists()) {
+			String cacheKey = "mod:" + resolved.path();
+			if (trackPlayers.containsKey(cacheKey)) {
+				return trackPlayers.get(cacheKey);
+			}
+			com.badlogic.gdx.audio.Music player = Gdx.audio.newMusic(resolved);
+			trackPlayers.put(cacheKey, player);
+			return player;
+		}
 		if (Game.assetRemapper != null) {
 			asset = Game.assetRemapper.remap(asset);
 		}

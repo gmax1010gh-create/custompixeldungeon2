@@ -79,7 +79,7 @@ public class DangerLevelIndicator extends Component {
 	public void update() {
 		super.update();
 
-		if (!SPDSettings.customMode() || !CustomizerSettings.isDangerIndicatorsEnabled()) {
+		if (!SPDSettings.customMode() || SPDSettings.moddedMode() || !CustomizerSettings.isDangerIndicatorsEnabled()) {
 			visible = false;
 			return;
 		}

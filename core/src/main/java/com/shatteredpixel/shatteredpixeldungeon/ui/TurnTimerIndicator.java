@@ -94,7 +94,7 @@ public class TurnTimerIndicator extends Component {
 	}
 
 	private static boolean isEnabled() {
-		return SPDSettings.customMode()
+		return SPDSettings.customMode() && !SPDSettings.moddedMode()
 				&& CustomizerSettings.getBooleanSafe(CustomizerSettings.KEY_TURN_TIMER_DISPLAY, false);
 	}
 

@@ -52,11 +52,21 @@ public class CustomizerScene extends PixelScene {
 	public void create() {
 		super.create();
 
-		// Ensure Custom Mode is active and apply live performance preferences
-		if (!SPDSettings.customMode()) {
-			SPDSettings.customMode(true);
+		int enabledModCount = 0;
+		try {
+			enabledModCount = com.shatteredpixel.shatteredpixeldungeon.mods.ModRegistry.getInstance().getEnabledModCount();
+		} catch (Throwable ignored) {
 		}
-		SPDSettings.randomizerMode(false);
+		final boolean modsActive = enabledModCount > 0;
+
+		if (modsActive) {
+			SPDSettings.moddedMode(true);
+		} else {
+			if (!SPDSettings.customMode()) {
+				SPDSettings.customMode(true);
+			}
+			SPDSettings.randomizerMode(false);
+		}
 		WndPerformance.applyRuntimePerformanceSettings();
 
 		Camera cam = Camera.main != null ? Camera.main : uiCamera;
@@ -86,28 +96,76 @@ public class CustomizerScene extends PixelScene {
 		// Compute live summary status text
 		int modifiedCount = Customizations.countAllModified();
 		DifficultyPreset detectedPreset = DifficultyPreset.detectCurrentPreset();
-		String statusStr = modifiedCount == 0
-				? "Custom Mode  |  Default Settings"
-				: ("Preset: " + detectedPreset.label + "  |  " + modifiedCount
-						+ (modifiedCount == 1 ? " tweak active" : " tweaks active"));
+		String statusStr;
+		int statusColor;
+		if (modsActive) {
+			String modLabel = enabledModCount == 1 ? "1 Mod Active" : (enabledModCount + " Mods Active");
+			int issueCount = 0;
+			try {
+				com.shatteredpixel.shatteredpixeldungeon.mods.ConflictResolver.ConflictReport report =
+						com.shatteredpixel.shatteredpixeldungeon.mods.ModRegistry.getInstance()
+								.getConflictResolver()
+								.detectConflicts(com.shatteredpixel.shatteredpixeldungeon.mods.ModRegistry.getInstance().getEnabledMods());
+				if (report != null) {
+					issueCount = report.getAllIssues().size();
+				}
+			} catch (Throwable ignored) {
+			}
+			statusStr = modLabel + "  |  Customizations Locked"
+					+ (issueCount > 0 ? ("  |  " + issueCount + (issueCount == 1 ? " conflict" : " conflicts")) : "");
+			statusColor = issueCount > 0 ? 0xFFFF8844 : 0xFF66DDFF;
+		} else {
+			statusStr = modifiedCount == 0
+					? "Custom Mode  |  Default Settings"
+					: ("Preset: " + detectedPreset.label + "  |  " + modifiedCount
+							+ (modifiedCount == 1 ? " tweak active" : " tweaks active"));
+			statusColor = modifiedCount > 0 ? Window.TITLE_COLOR : 0xCCCCCC;
+		}
 
 		int btnTextSize = portrait ? 7 : 8;
 
-		StyledButton btnSettings = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Customizations", btnTextSize) {
+		StyledButton btnSettings = new StyledButton(
+				Chrome.Type.GREY_BUTTON_TR,
+				modsActive ? "Customizations (Locked)" : "Customizations",
+				btnTextSize) {
 			@Override
 			protected void onClick() {
+				if (modsActive) {
+					ShatteredPixelDungeon.scene().addToFront(new com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions(
+							Icons.get(Icons.WARNING),
+							"Customizations Deactivated",
+							"Disabled while mods are active — disable all mods in Modifications to edit or play Customizations.",
+							"Open Modifications",
+							"Cancel") {
+						@Override
+						protected void onSelect(int index) {
+							if (index == 0) {
+								ShatteredPixelDungeon.switchNoFade(ModificationsScene.class);
+							}
+						}
+					});
+					return;
+				}
 				ShatteredPixelDungeon.switchNoFade(CustomizationScene.class);
 			}
 		};
-		btnSettings.icon(Icons.get(Icons.PREFS));
+		btnSettings.icon(Icons.get(modsActive ? Icons.WARNING : Icons.PREFS));
+		if (modsActive) {
+			btnSettings.alpha(0.6f);
+			btnSettings.textColor(0xAAAAAA);
+		}
 
-		StyledButton btnMods = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Modifications", btnTextSize) {
+		String modsBtnLabel = modsActive ? ("Modifications (" + enabledModCount + ")") : "Modifications";
+		StyledButton btnMods = new StyledButton(Chrome.Type.GREY_BUTTON_TR, modsBtnLabel, btnTextSize) {
 			@Override
 			protected void onClick() {
 				ShatteredPixelDungeon.switchNoFade(ModificationsScene.class);
 			}
 		};
 		btnMods.icon(Icons.get(Icons.CHANGES));
+		if (modsActive) {
+			btnMods.textColor(0x66DDFF);
+		}
 
 		StyledButton btnRandomizations = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Randomizations", btnTextSize) {
 			@Override
@@ -125,16 +183,26 @@ public class CustomizerScene extends PixelScene {
 		};
 		btnAchievements.icon(Icons.get(Icons.BADGES));
 
-		StyledButton btnEnter = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Enter Custom Dungeon", btnTextSize) {
+		StyledButton btnEnter = new StyledButton(
+				Chrome.Type.GREY_BUTTON_TR,
+				modsActive ? "Enter Modded Dungeon" : "Enter Custom Dungeon",
+				btnTextSize) {
 			@Override
 			protected void onClick() {
-				enterCustomDungeon();
+				if (modsActive) {
+					enterModdedDungeon();
+				} else {
+					enterCustomDungeon();
+				}
 			}
 		};
 		btnEnter.icon(Icons.get(Icons.ENTER));
-		btnEnter.textColor(Window.TITLE_COLOR);
+		btnEnter.textColor(modsActive ? 0x66DDFF : Window.TITLE_COLOR);
 
-		StyledButton btnExit = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Exit Custom Mode", btnTextSize) {
+		StyledButton btnExit = new StyledButton(
+				Chrome.Type.GREY_BUTTON_TR,
+				modsActive ? "Return to Title" : "Exit Custom Mode",
+				btnTextSize) {
 			@Override
 			protected void onClick() {
 				exitCustomMode();
@@ -164,7 +232,7 @@ public class CustomizerScene extends PixelScene {
 
 		// Status pill elements
 		RenderedTextBlock statusLabel = renderTextBlock(statusStr, 6);
-		statusLabel.hardlight(modifiedCount > 0 ? Window.TITLE_COLOR : 0xCCCCCC);
+		statusLabel.hardlight(statusColor);
 
 		if (portrait) {
 			// Anchor from bottom up within safe insets so top splash stays clear and zero buttons overlap
@@ -194,6 +262,7 @@ public class CustomizerScene extends PixelScene {
 			btnMods.setRect(btnSettings.right() + 2, yRow1, btnAreaW - halfW - 2, btnH);
 
 			// Status summary pill above the menu grid
+			statusLabel.maxWidth((int) (btnAreaW - 6));
 			float pillH = statusLabel.height() + 4;
 			float pillY = Math.max(safeY + 2, yRow1 - pillH - 4);
 			ColorBlock pillBg = new ColorBlock(btnAreaW, pillH, 0x99000000);
@@ -201,7 +270,6 @@ public class CustomizerScene extends PixelScene {
 			pillBg.y = pillY;
 			add(pillBg);
 
-			statusLabel.maxWidth((int) (btnAreaW - 6));
 			statusLabel.setPos(left + (btnAreaW - statusLabel.width()) / 2f, pillY + 2);
 			align(statusLabel);
 			add(statusLabel);
@@ -235,8 +303,9 @@ public class CustomizerScene extends PixelScene {
 			btnSupport.setRect(rightX, bottomY - btnH, sideW, btnH);
 			btnDonate.setRect(rightX, btnSupport.top() - gap - btnH, sideW, btnH);
 
-			// Status summary pill centered just above Enter Custom Dungeon
-			float pillW = Math.min(centerW, statusLabel.width() + 12f);
+			// Status summary pill centered just above Enter Custom/Modded Dungeon
+			float pillW = Math.min(Math.max(centerW, statusLabel.width() + 12f), safeW - 20f);
+			statusLabel.maxWidth((int) (pillW - 8f));
 			float pillH = statusLabel.height() + 4f;
 			float pillX = safeX + (safeW - pillW) / 2f;
 			float pillY = btnEnter.top() - pillH - 4f;
@@ -264,18 +333,28 @@ public class CustomizerScene extends PixelScene {
 
 	private void enterCustomDungeon() {
 		SPDSettings.customMode(true);
-		SPDSettings.randomizerMode(false);
+		GamesInProgress.clearCache();
 
-		ArrayList<GamesInProgress.Info> customGames = new ArrayList<>();
-		for (int i = 101; i <= 105; i++) {
-			GamesInProgress.Info info = GamesInProgress.check(i);
-			if (info != null) {
-				customGames.add(info);
-			}
-		}
+		ArrayList<GamesInProgress.Info> customGames = GamesInProgress.checkRange(
+				GamesInProgress.CUSTOM_SLOT_START, GamesInProgress.CUSTOM_SLOT_END);
 		if (customGames.isEmpty()) {
 			GamesInProgress.selectedClass = null;
-			GamesInProgress.curSlot = 101;
+			GamesInProgress.curSlot = GamesInProgress.CUSTOM_SLOT_START;
+			ShatteredPixelDungeon.switchScene(HeroSelectScene.class);
+		} else {
+			ShatteredPixelDungeon.switchNoFade(StartScene.class);
+		}
+	}
+
+	private void enterModdedDungeon() {
+		SPDSettings.moddedMode(true);
+		GamesInProgress.clearCache();
+
+		ArrayList<GamesInProgress.Info> moddedGames = GamesInProgress.checkRange(
+				GamesInProgress.MODDED_SLOT_START, GamesInProgress.MODDED_SLOT_END);
+		if (moddedGames.isEmpty()) {
+			GamesInProgress.selectedClass = null;
+			GamesInProgress.curSlot = GamesInProgress.MODDED_SLOT_START;
 			ShatteredPixelDungeon.switchScene(HeroSelectScene.class);
 		} else {
 			ShatteredPixelDungeon.switchNoFade(StartScene.class);
@@ -283,8 +362,8 @@ public class CustomizerScene extends PixelScene {
 	}
 
 	private void exitCustomMode() {
-		SPDSettings.randomizerMode(false);
-		SPDSettings.customMode(false);
+		SPDSettings.clearAllModes();
+		GamesInProgress.clearCache();
 		WndPerformance.applyRuntimePerformanceSettings();
 		ShatteredPixelDungeon.switchNoFade(TitleScene.class);
 	}

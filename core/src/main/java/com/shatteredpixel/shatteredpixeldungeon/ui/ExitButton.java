@@ -46,6 +46,8 @@ public class ExitButton extends IconButton {
 	protected void onClick() {
 		if (Game.scene() instanceof TitleScene) {
 			Game.instance.finish();
+		} else if (SPDSettings.moddedMode() && !(Game.scene() instanceof com.shatteredpixel.shatteredpixeldungeon.scenes.ModificationsScene)) {
+			ShatteredPixelDungeon.switchNoFade(com.shatteredpixel.shatteredpixeldungeon.scenes.ModificationsScene.class);
 		} else if (SPDSettings.randomizerMode() && !(Game.scene() instanceof RandomizerScene)) {
 			ShatteredPixelDungeon.switchNoFade(RandomizerScene.class);
 		} else if (SPDSettings.customMode()) {

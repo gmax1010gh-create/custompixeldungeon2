@@ -393,6 +393,26 @@ public abstract class Char extends Actor {
 		if (enemy == null)
 			return false;
 
+		if (com.shatteredpixel.shatteredpixeldungeon.mods.HookManager.getInstance().hasHooksForPoint(
+				this == Dungeon.hero ? com.shatteredpixel.shatteredpixeldungeon.mods.HookPoint.HERO_ATTACK
+						: com.shatteredpixel.shatteredpixeldungeon.mods.HookPoint.MOB_ATTACK)) {
+			try {
+				com.shatteredpixel.shatteredpixeldungeon.mods.HookPoint pt =
+						(this == Dungeon.hero)
+								? com.shatteredpixel.shatteredpixeldungeon.mods.HookPoint.HERO_ATTACK
+								: com.shatteredpixel.shatteredpixeldungeon.mods.HookPoint.MOB_ATTACK;
+				com.shatteredpixel.shatteredpixeldungeon.mods.HookManager.HookContext ctx =
+						new com.shatteredpixel.shatteredpixeldungeon.mods.HookManager.HookContext(pt);
+				ctx.setData(this == Dungeon.hero ? "hero" : "mob", this);
+				ctx.setData("attacker", this);
+				ctx.setData("target", enemy);
+				ctx = com.shatteredpixel.shatteredpixeldungeon.mods.HookManager.getInstance().executeHook(pt, ctx);
+				if (ctx.isCancelled()) {
+					return false;
+				}
+			} catch (Exception ignored) {}
+		}
+
 		// Check if the fight is visible to the hero's FOV
 		boolean visibleFight = (Dungeon.level != null)
 				&& (Dungeon.level.heroFOV[pos] || Dungeon.level.heroFOV[enemy.pos]);
@@ -629,7 +649,50 @@ public abstract class Char extends Actor {
 				return true;
 			}
 
+			if (com.shatteredpixel.shatteredpixeldungeon.SPDSettings.moddedMode()) {
+				if (this == Dungeon.hero) {
+					float pMult = com.shatteredpixel.shatteredpixeldungeon.mods.LuaGameAPI.getAggregatePlayerDamageMultiplier();
+					if (Math.abs(pMult - 1.0f) > 0.001f) {
+						effectiveDamage = Math.round(effectiveDamage * pMult);
+					}
+				} else if (this.alignment == Alignment.ENEMY) {
+					float eMult = com.shatteredpixel.shatteredpixeldungeon.mods.LuaGameAPI.getAggregateEnemyDamageMultiplier();
+					if (Math.abs(eMult - 1.0f) > 0.001f) {
+						effectiveDamage = Math.round(effectiveDamage * eMult);
+					}
+				}
+				if (com.shatteredpixel.shatteredpixeldungeon.mods.HookManager.getInstance()
+						.hasHooksForPoint(com.shatteredpixel.shatteredpixeldungeon.mods.HookPoint.DAMAGE_CALCULATE)) {
+					try {
+						com.shatteredpixel.shatteredpixeldungeon.mods.HookManager.HookContext dmgCtx =
+								com.shatteredpixel.shatteredpixeldungeon.mods.HookManager.createDamageCalculateContext(
+										this, enemy, effectiveDamage);
+						dmgCtx = com.shatteredpixel.shatteredpixeldungeon.mods.HookManager.getInstance()
+								.executeHook(com.shatteredpixel.shatteredpixeldungeon.mods.HookPoint.DAMAGE_CALCULATE, dmgCtx);
+						if (dmgCtx.isCancelled()) {
+							effectiveDamage = 0;
+						} else if (dmgCtx.hasModification("damage")) {
+							effectiveDamage = Math.max(0, dmgCtx.getIntModification("damage", effectiveDamage));
+						}
+					} catch (Exception ignored) {}
+				}
+			}
+
 			enemy.damage(effectiveDamage, this);
+
+			if (this == Dungeon.hero && com.shatteredpixel.shatteredpixeldungeon.mods.HookManager.getInstance()
+					.hasHooksForPoint(com.shatteredpixel.shatteredpixeldungeon.mods.HookPoint.HERO_ATTACK_POST)) {
+				try {
+					com.shatteredpixel.shatteredpixeldungeon.mods.HookManager.HookContext postCtx =
+							new com.shatteredpixel.shatteredpixeldungeon.mods.HookManager.HookContext(
+									com.shatteredpixel.shatteredpixeldungeon.mods.HookPoint.HERO_ATTACK_POST);
+					postCtx.setData("hero", this);
+					postCtx.setData("target", enemy);
+					postCtx.setData("damage", effectiveDamage);
+					com.shatteredpixel.shatteredpixeldungeon.mods.HookManager.getInstance()
+							.executeHook(com.shatteredpixel.shatteredpixeldungeon.mods.HookPoint.HERO_ATTACK_POST, postCtx);
+				} catch (Exception ignored) {}
+			}
 
 			// Visual feedback for critical hits (System 3.2)
 			if (this.critLastTurn && visibleFight) {
@@ -828,6 +891,35 @@ public abstract class Char extends Actor {
 			defRoll *= 1.01f + 0.02f * Dungeon.hero.pointsInTalent(Talent.BLESS);
 		}
 		defRoll *= FerretTuft.evasionMultiplier();
+
+		if (com.shatteredpixel.shatteredpixeldungeon.SPDSettings.moddedMode()) {
+			if (com.shatteredpixel.shatteredpixeldungeon.mods.HookManager.getInstance()
+					.hasHooksForPoint(com.shatteredpixel.shatteredpixeldungeon.mods.HookPoint.ACCURACY_CALCULATE)) {
+				try {
+					com.shatteredpixel.shatteredpixeldungeon.mods.HookManager.HookContext accCtx =
+							com.shatteredpixel.shatteredpixeldungeon.mods.HookManager.createAccuracyCalculateContext(
+									attacker, defender, acuRoll);
+					accCtx = com.shatteredpixel.shatteredpixeldungeon.mods.HookManager.getInstance()
+							.executeHook(com.shatteredpixel.shatteredpixeldungeon.mods.HookPoint.ACCURACY_CALCULATE, accCtx);
+					if (accCtx.hasModification("accuracy")) {
+						acuRoll = Math.max(0f, accCtx.getFloatModification("accuracy", acuRoll));
+					}
+				} catch (Exception ignored) {}
+			}
+			if (com.shatteredpixel.shatteredpixeldungeon.mods.HookManager.getInstance()
+					.hasHooksForPoint(com.shatteredpixel.shatteredpixeldungeon.mods.HookPoint.EVASION_CALCULATE)) {
+				try {
+					com.shatteredpixel.shatteredpixeldungeon.mods.HookManager.HookContext evCtx =
+							com.shatteredpixel.shatteredpixeldungeon.mods.HookManager.createEvasionCalculateContext(
+									defender, attacker, defRoll);
+					evCtx = com.shatteredpixel.shatteredpixeldungeon.mods.HookManager.getInstance()
+							.executeHook(com.shatteredpixel.shatteredpixeldungeon.mods.HookPoint.EVASION_CALCULATE, evCtx);
+					if (evCtx.hasModification("evasion")) {
+						defRoll = Math.max(0f, evCtx.getFloatModification("evasion", defRoll));
+					}
+				} catch (Exception ignored) {}
+			}
+		}
 
 		if (acuRoll >= defRoll) {
 			hitMissIcon = FloatingText.getHitReasonIcon(attacker, acuRoll, defender, defRoll);

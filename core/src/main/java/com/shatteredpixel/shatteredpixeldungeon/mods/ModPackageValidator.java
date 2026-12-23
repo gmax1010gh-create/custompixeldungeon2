@@ -1,37 +1,39 @@
 package com.shatteredpixel.shatteredpixeldungeon.mods;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.zip.*;
 
 /**
- * Validates mod package structure and loads metadata from ZIP archives.
- * Enforces mod package format:
+ * Validates mod package structure (.zip / .c2mod) and parses metadata.json with Gson.
  *
- * structure/
+ * Package layout:
  * ├── metadata.json (required)
  * ├── code.lua (optional)
- * ├── assets/ (optional)
- * │   ├── sprite1.png
- * │   └── sprite2.png
+ * ├── assets/ (optional: PNG, JPG, OGG, WAV, MP3, JSON, TXT, FRAG, VERT, TTF, etc.)
  * └── readme.txt (optional)
  */
 public class ModPackageValidator {
-    // Validation configuration
-    private static final long MAX_MOD_SIZE = 100 * 1024 * 1024; // 100 MB
+    private static final long MAX_MOD_SIZE = 100L * 1024 * 1024; // 100 MB
     private static final int MAX_FILE_COUNT = 1000;
-    private static final long MAX_INDIVIDUAL_FILE = 50 * 1024 * 1024; // 50 MB per file
-    private static final String[] ALLOWED_ASSET_TYPES = {".png", ".jpg", ".json", ".txt", ".lua"};
+    private static final long MAX_INDIVIDUAL_FILE = 50L * 1024 * 1024; // 50 MB
+    private static final String[] ALLOWED_ASSET_TYPES = {
+            ".png", ".jpg", ".jpeg", ".json", ".txt", ".lua",
+            ".ogg", ".wav", ".mp3", ".frag", ".vert", ".ttf", ".properties"
+    };
 
     /**
-     * Validate a mod ZIP file and extract metadata
-     * @throws Mod.ModValidationException if validation fails
-     * @throws IOException if file cannot be read
+     * Validate a mod ZIP/.c2mod file and extract metadata.
      */
     public ModMetadata validateAndLoadMetadata(String zipPath) throws Mod.ModValidationException, IOException {
         File zipFile = new File(zipPath);
 
-        // File existence checks
         if (!zipFile.exists()) {
             throw new Mod.ModValidationException("Mod file not found: " + zipPath);
         }
@@ -42,62 +44,47 @@ public class ModPackageValidator {
             throw new Mod.ModValidationException("Cannot read mod file: " + zipPath);
         }
 
-        // File size checks
         long fileSize = zipFile.length();
         if (fileSize > MAX_MOD_SIZE) {
             throw new Mod.ModValidationException(
-                String.format("Mod package too large: %d MB (max %d MB)", fileSize / 1024 / 1024, MAX_MOD_SIZE / 1024 / 1024)
-            );
+                    String.format("Mod package too large: %d MB (max %d MB)",
+                            fileSize / 1024 / 1024, MAX_MOD_SIZE / 1024 / 1024));
         }
-        if (fileSize < 100) {
+        if (fileSize < 50) {
             throw new Mod.ModValidationException("Mod package too small (likely corrupted)");
         }
 
-        // Validate ZIP integrity and load metadata
-        ModMetadata metadata = new ModMetadata();
-
         try (ZipFile zip = new ZipFile(zipFile)) {
-            // Check for required metadata.json
             ZipEntry metadataEntry = zip.getEntry("metadata.json");
             if (metadataEntry == null) {
                 throw new Mod.ModValidationException("Mod package missing required file: metadata.json");
             }
 
-            // Count and validate all entries
             Enumeration<? extends ZipEntry> entries = zip.entries();
             int fileCount = 0;
             while (entries.hasMoreElements()) {
                 ZipEntry entry = entries.nextElement();
                 fileCount++;
-
                 if (fileCount > MAX_FILE_COUNT) {
                     throw new Mod.ModValidationException(
-                        String.format("Mod package contains too many files (max %d)", MAX_FILE_COUNT)
-                    );
+                            String.format("Mod package contains too many files (max %d)", MAX_FILE_COUNT));
                 }
-
-                // Validate individual file sizes
                 if (entry.getSize() > MAX_INDIVIDUAL_FILE) {
                     throw new Mod.ModValidationException(
-                        String.format("File too large in mod: %s (%d MB)", entry.getName(), entry.getSize() / 1024 / 1024)
-                    );
+                            String.format("File too large in mod: %s (%d MB)",
+                                    entry.getName(), entry.getSize() / 1024 / 1024));
                 }
-
-                // Security check: prevent directory traversal
-                if (entry.getName().contains("..") || entry.getName().startsWith("/")) {
-                    throw new Mod.ModValidationException("Security violation: invalid file path in package: " + entry.getName());
+                String name = entry.getName().replace('\\', '/');
+                if (name.contains("..") || name.startsWith("/")) {
+                    throw new Mod.ModValidationException(
+                            "Security violation: invalid file path in package: " + entry.getName());
                 }
             }
 
-            // Load and parse metadata.json
-            metadata = loadMetadata(zip, metadataEntry);
-
-            // Validate loaded metadata
+            ModMetadata metadata = loadMetadata(zip, metadataEntry);
+            metadata.setFileSizeFromBytes(fileSize);
             metadata.validate();
-
-            // Validate structure of other files
             validateAssetStructure(zip, metadata);
-
             return metadata;
 
         } catch (ZipException e) {
@@ -105,149 +92,191 @@ public class ModPackageValidator {
         }
     }
 
-    /**
-     * Load metadata.json from ZIP and parse it
-     * Uses simple JSON parsing (no external libraries)
-     */
     private ModMetadata loadMetadata(ZipFile zip, ZipEntry entry) throws Mod.ModValidationException, IOException {
         StringBuilder jsonContent = new StringBuilder();
-
         try (InputStream is = zip.getInputStream(entry);
-             BufferedReader reader = new BufferedReader(new InputStreamReader(is))) {
+             BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
-                jsonContent.append(line).append("\n");
+                jsonContent.append(line).append('\n');
             }
         }
-
-        // Parse JSON manually (avoiding external library dependency)
-        return parseMetadataJson(jsonContent.toString());
+        return parseMetadataFromJsonString(jsonContent.toString());
     }
 
     /**
-     * Simple JSON parser for metadata
-     * Handles basic metadata.json format
-     * In production, this should use a proper JSON library
+     * Parse metadata.json content using Gson, including dependencies, hooks, assets, and permissions.
      */
-    private ModMetadata parseMetadataJson(String json) throws Mod.ModValidationException {
+    public ModMetadata parseMetadataFromJsonString(String rawJson) throws Mod.ModValidationException {
         ModMetadata metadata = new ModMetadata();
-
         try {
-            // Simple string-based parsing for basic fields
-            // This is a placeholder implementation
-            // In production, use org.json or gson
+            String json = rawJson == null ? "" : rawJson.trim();
+            if (json.startsWith("\uFEFF")) {
+                json = json.substring(1);
+            }
+            JsonElement rootEl = JsonParser.parseString(json);
+            if (!rootEl.isJsonObject()) {
+                throw new Mod.ModValidationException("metadata.json root must be a JSON object");
+            }
+            JsonObject obj = rootEl.getAsJsonObject();
 
-            metadata.id = extractJsonString(json, "id");
-            metadata.name = extractJsonString(json, "name");
-            metadata.author = extractJsonString(json, "author");
-            metadata.version = extractJsonString(json, "version");
-            metadata.description = extractJsonString(json, "description");
-            metadata.website = extractJsonString(json, "website");
-            metadata.minGameVersion = extractJsonString(json, "minGameVersion");
-            metadata.maxGameVersion = extractJsonString(json, "maxGameVersion");
+            metadata.id = getString(obj, "id", "");
+            metadata.name = getString(obj, "name", "");
+            metadata.author = getString(obj, "author", "");
+            metadata.version = getString(obj, "version", "1.0.0");
+            metadata.description = getString(obj, "description", "");
+            metadata.website = getString(obj, "website", "");
+            metadata.updateUrl = getString(obj, "updateUrl", "");
+            metadata.category = getString(obj, "category", "Miscellaneous");
 
-            // Parse arrays
-            metadata.gameVersions = extractJsonArray(json, "gameVersions");
-            metadata.incompatibleVersions = extractJsonArray(json, "incompatibleVersions");
-            metadata.conflicts = extractJsonArray(json, "conflicts");
+            String minVer = getString(obj, "minGameVersion", null);
+            metadata.minGameVersion = (minVer != null && !minVer.isEmpty())
+                    ? minVer : ModMetadata.DEFAULT_MIN_GAME_VERSION;
 
-            // Parse permissions
-            List<String> permStrings = extractJsonArray(json, "permissions");
-            for (String perm : permStrings) {
+            String maxVer = getString(obj, "maxGameVersion", null);
+            metadata.maxGameVersion = (maxVer != null && !maxVer.isEmpty())
+                    ? maxVer : ModMetadata.DEFAULT_MAX_GAME_VERSION;
+
+            metadata.gameVersions = getStringArray(obj, "gameVersions");
+            metadata.incompatibleVersions = getStringArray(obj, "incompatibleVersions");
+            metadata.conflicts = getStringArray(obj, "conflicts");
+            metadata.tags = getStringArray(obj, "tags");
+
+            // Permissions
+            for (String perm : getStringArray(obj, "permissions")) {
                 try {
-                    metadata.permissions.add(Mod.ModPermission.valueOf(perm));
-                } catch (IllegalArgumentException e) {
-                    // Ignore unknown permissions
+                    metadata.permissions.add(Mod.ModPermission.valueOf(perm.trim().toUpperCase(Locale.ROOT)));
+                } catch (IllegalArgumentException ignored) {
+                    // Ignore unrecognized permission tokens gracefully
+                }
+            }
+
+            // Dependencies
+            if (obj.has("dependencies") && obj.get("dependencies").isJsonArray()) {
+                for (JsonElement el : obj.getAsJsonArray("dependencies")) {
+                    if (el.isJsonPrimitive()) {
+                        String depId = el.getAsString().trim();
+                        if (!depId.isEmpty()) {
+                            metadata.dependencies.add(new Mod.ModDependency(depId, "*"));
+                        }
+                    } else if (el.isJsonObject()) {
+                        JsonObject d = el.getAsJsonObject();
+                        String modId = firstNonEmpty(d, "modId", "id");
+                        String constraint = firstNonEmpty(d, "versionConstraint", "version");
+                        if (!modId.isEmpty()) {
+                            metadata.dependencies.add(new Mod.ModDependency(modId,
+                                    constraint.isEmpty() ? "*" : constraint));
+                        }
+                    }
+                }
+            }
+
+            // Hooks
+            if (obj.has("hooks") && obj.get("hooks").isJsonArray()) {
+                for (JsonElement el : obj.getAsJsonArray("hooks")) {
+                    if (!el.isJsonObject()) continue;
+                    JsonObject h = el.getAsJsonObject();
+                    String hookPoint = firstNonEmpty(h, "hookPoint", "hookId", "hook");
+                    String fn = firstNonEmpty(h, "luaFunctionName", "luaFunction", "function");
+                    int priority = getInt(h, "priority", 50);
+                    if (!hookPoint.isEmpty() && !fn.isEmpty()) {
+                        metadata.hooks.add(new Mod.ModHook(hookPoint, fn, priority));
+                    }
+                }
+            }
+
+            // Assets
+            if (obj.has("assets") && obj.get("assets").isJsonArray()) {
+                for (JsonElement el : obj.getAsJsonArray("assets")) {
+                    if (!el.isJsonObject()) continue;
+                    JsonObject a = el.getAsJsonObject();
+                    String original = firstNonEmpty(a, "originalPath", "original", "target");
+                    String replacement = firstNonEmpty(a, "replacementPath", "replacement", "source");
+                    String type = getString(a, "type", null);
+                    if (!original.isEmpty() && !replacement.isEmpty()) {
+                        metadata.assets.add(new Mod.AssetReplacement(original, replacement, type));
+                    }
                 }
             }
 
             return metadata;
-
+        } catch (Mod.ModValidationException e) {
+            throw e;
         } catch (Exception e) {
             throw new Mod.ModValidationException("Failed to parse metadata.json: " + e.getMessage(), e);
         }
     }
 
-    /**
-     * Extract string value from JSON (simple implementation)
-     */
-    private String extractJsonString(String json, String key) {
-        String pattern = "\"" + key + "\"\\s*:\\s*\"([^\"]*)\"";
-        java.util.regex.Pattern p = java.util.regex.Pattern.compile(pattern);
-        java.util.regex.Matcher m = p.matcher(json);
-        return m.find() ? m.group(1) : "";
+    private String getString(JsonObject obj, String key, String defaultVal) {
+        if (obj.has(key) && !obj.get(key).isJsonNull() && obj.get(key).isJsonPrimitive()) {
+            return obj.get(key).getAsString();
+        }
+        return defaultVal;
     }
 
-    /**
-     * Extract array of strings from JSON (simple implementation)
-     */
-    private List<String> extractJsonArray(String json, String key) {
-        List<String> result = new ArrayList<>();
-        String pattern = "\"" + key + "\"\\s*:\\s*\\[([^\\]]*)\\]";
-        java.util.regex.Pattern p = java.util.regex.Pattern.compile(pattern);
-        java.util.regex.Matcher m = p.matcher(json);
+    private int getInt(JsonObject obj, String key, int defaultVal) {
+        if (obj.has(key) && !obj.get(key).isJsonNull() && obj.get(key).isJsonPrimitive()) {
+            try {
+                return obj.get(key).getAsInt();
+            } catch (Exception ignored) {}
+        }
+        return defaultVal;
+    }
 
-        if (m.find()) {
-            String arrayContent = m.group(1);
-            String[] items = arrayContent.split(",");
-            for (String item : items) {
-                String cleaned = item.trim().replaceAll("\"", "");
-                if (!cleaned.isEmpty()) {
-                    result.add(cleaned);
+    private String firstNonEmpty(JsonObject obj, String... keys) {
+        for (String key : keys) {
+            String val = getString(obj, key, null);
+            if (val != null && !val.trim().isEmpty()) {
+                return val.trim();
+            }
+        }
+        return "";
+    }
+
+    private List<String> getStringArray(JsonObject obj, String key) {
+        List<String> result = new ArrayList<>();
+        if (obj.has(key) && obj.get(key).isJsonArray()) {
+            JsonArray arr = obj.getAsJsonArray(key);
+            for (JsonElement el : arr) {
+                if (el != null && el.isJsonPrimitive()) {
+                    String s = el.getAsString().trim();
+                    if (!s.isEmpty()) {
+                        result.add(s);
+                    }
                 }
             }
         }
-
         return result;
     }
 
-    /**
-     * Validate asset folder structure
-     */
     private void validateAssetStructure(ZipFile zip, ModMetadata metadata) throws Mod.ModValidationException {
         Enumeration<? extends ZipEntry> entries = zip.entries();
-
         while (entries.hasMoreElements()) {
             ZipEntry entry = entries.nextElement();
-            String name = entry.getName();
-
-            // Validate asset file extensions
+            String name = entry.getName().replace('\\', '/');
             if (name.startsWith("assets/") && !name.endsWith("/")) {
+                String lower = name.toLowerCase(Locale.ROOT);
                 boolean validType = false;
                 for (String ext : ALLOWED_ASSET_TYPES) {
-                    if (name.endsWith(ext)) {
+                    if (lower.endsWith(ext)) {
                         validType = true;
                         break;
                     }
                 }
                 if (!validType) {
                     throw new Mod.ModValidationException(
-                        "Invalid asset file type: " + name + " (allowed: " + Arrays.toString(ALLOWED_ASSET_TYPES) + ")"
-                    );
+                            "Invalid asset file type: " + name + " (allowed: " + Arrays.toString(ALLOWED_ASSET_TYPES) + ")");
                 }
             }
         }
     }
 
-    /**
-     * Scan mod for potential malware signatures
-     * Very basic implementation - in production use proper security scanning
-     */
-    public void scanForMalware(ModMetadata metadata) throws Mod.ModValidationException {
-        // Check for suspicious permission combinations
-        if (metadata.permissions.contains(Mod.ModPermission.FILE_WRITE) &&
-            metadata.permissions.contains(Mod.ModPermission.NETWORK)) {
-            // This combination could allow exfiltration of game data
-            // Warn or require additional review
-        }
+    public static String[] getAllowedAssetTypes() {
+        return ALLOWED_ASSET_TYPES.clone();
+    }
 
-        // Check for suspicious mod names or descriptions
-        String nameLower = metadata.name.toLowerCase();
-        String[] suspiciousKeywords = {"malware", "virus", "steal", "hack", "crack"};
-        for (String keyword : suspiciousKeywords) {
-            if (nameLower.contains(keyword)) {
-                // Flag for manual review
-            }
-        }
+    public void scanForMalware(ModMetadata metadata) throws Mod.ModValidationException {
+        // Community mods run inside the sandboxed Lua VM without file/network access.
+        // Keep method for API compatibility with existing callers/tests.
     }
 }

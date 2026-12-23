@@ -1,0 +1,131 @@
+name: Free Community Mod Submission
+description: Submit a free, open-source mod to the Custom Pixel Dungeon 2 community catalog (mods_registry.json).
+title: "[Mod Submission] "
+labels: ["mod-submission"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Submit a **100% free** mod for **Custom Pixel Dungeon 2**!
+        All mods in the community catalog are free for every player on Desktop and Android.
+
+        **Before submitting:**
+        1. Export your mod `.zip` from **Modifications → Mod Creator → Export .zip** (or **Manage Mods → Details → Export .zip**).
+        2. Upload your `.zip` to a **GitHub Release** on your repo (recommended) **or** drag-and-drop it directly into the notes box below.
+        3. Copy the **SHA-256 checksum** shown when you exported the mod.
+
+  - type: input
+    id: mod_id
+    attributes:
+      label: Mod ID
+      description: Lowercase unique identifier (e.g., `com.yourname.mymod` or `my_cool_mod`).
+      placeholder: com.example.mymod
+    validations:
+      required: true
+
+  - type: input
+    id: mod_name
+    attributes:
+      label: Mod Name
+      description: Human-readable display name shown in the Community Hub.
+      placeholder: My Awesome Mod
+    validations:
+      required: true
+
+  - type: input
+    id: mod_author
+    attributes:
+      label: Author
+      description: Your display name or GitHub handle.
+      placeholder: "@yourname"
+    validations:
+      required: true
+
+  - type: input
+    id: mod_version
+    attributes:
+      label: Version
+      description: Semantic version (e.g., `1.0.0`).
+      placeholder: 1.0.0
+    validations:
+      required: true
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - Gameplay
+        - Combat
+        - Loot
+        - Content
+        - Art & Sprites
+        - Audio
+        - UI
+        - Utility
+        - Example
+    validations:
+      required: true
+
+  - type: input
+    id: tags
+    attributes:
+      label: Tags
+      description: Comma-separated discovery tags (e.g., `lua,balance,beginner`).
+      placeholder: gameplay, lua
+
+  - type: input
+    id: min_game_version
+    attributes:
+      label: Minimum Game Version
+      description: Lowest compatible Custom Pixel Dungeon 2 version.
+      value: "2.3.0"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: Explain what your mod changes, adds, or overrides. Mention any known conflicts or dependencies.
+      placeholder: Doubles player melee damage and plays a level-up chime when landing a hit.
+    validations:
+      required: true
+
+  - type: input
+    id: download_url
+    attributes:
+      label: Direct .zip Download URL
+      description: Direct HTTPS link to your `.zip` mod package (e.g., GitHub Release asset URL). Leave blank if attaching the `.zip` below.
+      placeholder: https://github.com/you/repo/releases/download/v1.0.0/mymod.zip
+
+  - type: input
+    id: sha256
+    attributes:
+      label: SHA-256 Checksum
+      description: 64-character lowercase hex SHA-256 hash of the `.zip` file.
+      placeholder: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+    validations:
+      required: true
+
+  - type: input
+    id: source_url
+    attributes:
+      label: Source Code / Homepage URL (Optional)
+      placeholder: https://github.com/you/mymod
+
+  - type: textarea
+    id: extra_notes
+    attributes:
+      label: Attached .zip / Additional Notes
+      description: Drag-and-drop your `.zip` here if you don't have a release URL yet, and share screenshots or testing notes.
+
+  - type: checkboxes
+    id: agreements
+    attributes:
+      label: Community Catalog Guidelines
+      options:
+        - label: I confirm this mod is **100% free** (no paywalls, ads, or license keys) and contains no malicious code.
+          required: true
+        - label: I have tested this mod in Custom Pixel Dungeon 2 and verified it loads with valid `metadata.json`.
+          required: true
