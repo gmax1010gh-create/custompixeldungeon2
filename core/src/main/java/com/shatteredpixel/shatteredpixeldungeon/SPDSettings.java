@@ -129,8 +129,8 @@ public class SPDSettings extends GameSettings {
 		if (ov != null)
 			return ov;
 
-		// ISOLATION GUARD: Prevent custom settings from leaking into normal or modded mode
-		if (isCustomizationKey(key) && (!customMode() || moddedMode())) {
+		// ISOLATION GUARD: Prevent custom settings from leaking into normal, randomizer, or modded mode
+		if (isCustomizationKey(key) && (!customMode() || moddedMode() || randomizerMode())) {
 			return def;
 		}
 
@@ -142,8 +142,8 @@ public class SPDSettings extends GameSettings {
 		if (ov != null)
 			return ov;
 
-		// ISOLATION GUARD: Prevent custom settings from leaking into normal or modded mode
-		if (isCustomizationKey(key) && (!customMode() || moddedMode())) {
+		// ISOLATION GUARD: Prevent custom settings from leaking into normal, randomizer, or modded mode
+		if (isCustomizationKey(key) && (!customMode() || moddedMode() || randomizerMode())) {
 			return def;
 		}
 
@@ -155,13 +155,13 @@ public class SPDSettings extends GameSettings {
 		if (ov != null)
 			return ov;
 
-		// ISOLATION GUARD: Prevent custom settings from leaking into normal or modded mode
+		// ISOLATION GUARD: Prevent custom settings from leaking into normal, randomizer, or modded mode
 		// Skip guard for mode flags themselves to prevent infinite recursion
 		if (isCustomizationKey(key)
 				&& !KEY_CUSTOM_MODE.equals(key)
 				&& !KEY_MODDED_MODE.equals(key)
 				&& !KEY_RANDOMIZER_MODE.equals(key)
-				&& (!customMode() || moddedMode())) {
+				&& (!customMode() || moddedMode() || randomizerMode())) {
 			return def;
 		}
 
@@ -170,7 +170,15 @@ public class SPDSettings extends GameSettings {
 
 	public static String getString(String key, String def) {
 		String ov = Customizations.overrideString(key);
-		return ov != null ? ov : GameSettings.getString(key, def);
+		if (ov != null)
+			return ov;
+
+		// ISOLATION GUARD: Prevent custom settings from leaking into normal, randomizer, or modded mode
+		if (isCustomizationKey(key) && (!customMode() || moddedMode() || randomizerMode())) {
+			return def;
+		}
+
+		return GameSettings.getString(key, def);
 	}
 
 	public static void put(String key, com.watabou.utils.Bundle value) {
@@ -658,20 +666,54 @@ public class SPDSettings extends GameSettings {
 	public static final String KEY_HERO_INVULNERABLE = "hero_invulnerable";
 	public static final String KEY_HERO_INFINITE_HUNGER = "hero_infinite_hunger";
 
-	public static void customMode(boolean value) {
-		boolean prev = getBoolean(KEY_CUSTOM_MODE, false);
-		put(KEY_CUSTOM_MODE, value);
-		if (value) {
-			put(KEY_MODDED_MODE, false);
-			put(KEY_RANDOMIZER_MODE, false);
-		}
-		// If toggling custom mode, bump color version to force UI to refresh
-		if (prev != value) {
+	public static final String KEY_RANDOMIZER_DRAFT = "randomizer_draft_config";
+
+	public static void randomizerDraft(String json) {
+		put(KEY_RANDOMIZER_DRAFT, json != null ? json : "");
+	}
+
+	public static String randomizerDraft() {
+		return getString(KEY_RANDOMIZER_DRAFT, "");
+	}
+
+	private static void onModeChanged(boolean refreshTheme) {
+		if (refreshTheme) {
 			CUSTOM_TEXT_COLOR_VERSION++;
 			try {
 				com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.refresh();
 			} catch (Throwable ignored) {
 			}
+		}
+		try {
+			Badges.unload();
+		} catch (Throwable ignored) {
+		}
+		try {
+			Rankings.INSTANCE.unload();
+		} catch (Throwable ignored) {
+		}
+		try {
+			com.shatteredpixel.shatteredpixeldungeon.journal.Journal.unload();
+		} catch (Throwable ignored) {
+		}
+	}
+
+	public static void customMode(boolean value) {
+		boolean prevCustom = GameSettings.getBoolean(KEY_CUSTOM_MODE, false);
+		boolean prevRand = GameSettings.getBoolean(KEY_RANDOMIZER_MODE, false);
+		boolean prevMod = GameSettings.getBoolean(KEY_MODDED_MODE, false);
+		boolean changed = (prevCustom != value) || (value && (prevRand || prevMod));
+		if (changed) {
+			try { Badges.saveGlobal(); } catch (Throwable ignored) {}
+			try { com.shatteredpixel.shatteredpixeldungeon.journal.Journal.saveGlobal(); } catch (Throwable ignored) {}
+		}
+		put(KEY_CUSTOM_MODE, value);
+		if (value) {
+			put(KEY_MODDED_MODE, false);
+			put(KEY_RANDOMIZER_MODE, false);
+		}
+		if (changed) {
+			onModeChanged(prevCustom != value);
 		}
 	}
 
@@ -682,18 +724,21 @@ public class SPDSettings extends GameSettings {
 	public static final String KEY_RANDOMIZER_MODE = "randomizer_mode";
 
 	public static void randomizerMode(boolean value) {
-		boolean prevCustom = getBoolean(KEY_CUSTOM_MODE, false);
+		boolean prevCustom = GameSettings.getBoolean(KEY_CUSTOM_MODE, false);
+		boolean prevRand = GameSettings.getBoolean(KEY_RANDOMIZER_MODE, false);
+		boolean prevMod = GameSettings.getBoolean(KEY_MODDED_MODE, false);
+		boolean changed = (prevRand != value) || (value && (prevCustom || prevMod));
+		if (changed) {
+			try { Badges.saveGlobal(); } catch (Throwable ignored) {}
+			try { com.shatteredpixel.shatteredpixeldungeon.journal.Journal.saveGlobal(); } catch (Throwable ignored) {}
+		}
 		put(KEY_RANDOMIZER_MODE, value);
 		if (value) {
 			put(KEY_MODDED_MODE, false);
 			put(KEY_CUSTOM_MODE, false);
-			if (prevCustom) {
-				CUSTOM_TEXT_COLOR_VERSION++;
-				try {
-					com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.refresh();
-				} catch (Throwable ignored) {
-				}
-			}
+		}
+		if (changed) {
+			onModeChanged(value && prevCustom);
 		}
 	}
 
@@ -704,18 +749,21 @@ public class SPDSettings extends GameSettings {
 	public static final String KEY_MODDED_MODE = "modded_mode";
 
 	public static void moddedMode(boolean value) {
-		boolean prevCustom = getBoolean(KEY_CUSTOM_MODE, false);
+		boolean prevCustom = GameSettings.getBoolean(KEY_CUSTOM_MODE, false);
+		boolean prevRand = GameSettings.getBoolean(KEY_RANDOMIZER_MODE, false);
+		boolean prevMod = GameSettings.getBoolean(KEY_MODDED_MODE, false);
+		boolean changed = (prevMod != value) || (value && (prevCustom || prevRand));
+		if (changed) {
+			try { Badges.saveGlobal(); } catch (Throwable ignored) {}
+			try { com.shatteredpixel.shatteredpixeldungeon.journal.Journal.saveGlobal(); } catch (Throwable ignored) {}
+		}
 		put(KEY_MODDED_MODE, value);
 		if (value) {
 			put(KEY_CUSTOM_MODE, false);
 			put(KEY_RANDOMIZER_MODE, false);
-			if (prevCustom) {
-				CUSTOM_TEXT_COLOR_VERSION++;
-				try {
-					com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.refresh();
-				} catch (Throwable ignored) {
-				}
-			}
+		}
+		if (changed) {
+			onModeChanged(value && prevCustom);
 		}
 	}
 
@@ -724,16 +772,19 @@ public class SPDSettings extends GameSettings {
 	}
 
 	public static void clearAllModes() {
-		boolean prevCustom = getBoolean(KEY_CUSTOM_MODE, false);
+		boolean prevCustom = GameSettings.getBoolean(KEY_CUSTOM_MODE, false);
+		boolean prevRand = GameSettings.getBoolean(KEY_RANDOMIZER_MODE, false);
+		boolean prevMod = GameSettings.getBoolean(KEY_MODDED_MODE, false);
+		boolean changed = prevCustom || prevRand || prevMod;
+		if (changed) {
+			try { Badges.saveGlobal(); } catch (Throwable ignored) {}
+			try { com.shatteredpixel.shatteredpixeldungeon.journal.Journal.saveGlobal(); } catch (Throwable ignored) {}
+		}
 		put(KEY_CUSTOM_MODE, false);
 		put(KEY_RANDOMIZER_MODE, false);
 		put(KEY_MODDED_MODE, false);
-		if (prevCustom) {
-			CUSTOM_TEXT_COLOR_VERSION++;
-			try {
-				com.shatteredpixel.shatteredpixeldungeon.ui.theme.ThemeManager.refresh();
-			} catch (Throwable ignored) {
-			}
+		if (changed) {
+			onModeChanged(prevCustom);
 		}
 	}
 

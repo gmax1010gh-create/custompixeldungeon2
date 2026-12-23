@@ -112,7 +112,8 @@ public class CustomizerScene extends PixelScene {
 			} catch (Throwable ignored) {
 			}
 			statusStr = modLabel + "  |  Customizations Locked"
-					+ (issueCount > 0 ? ("  |  " + issueCount + (issueCount == 1 ? " conflict" : " conflicts")) : "");
+					+ (issueCount > 0 ? ("  |  " + issueCount + (issueCount == 1 ? " conflict" : " conflicts")) : "")
+					+ "\nRandomizer uses own saves & gameplay (mods off)";
 			statusColor = issueCount > 0 ? 0xFFFF8844 : 0xFF66DDFF;
 		} else {
 			statusStr = modifiedCount == 0
@@ -167,13 +168,17 @@ public class CustomizerScene extends PixelScene {
 			btnMods.textColor(0x66DDFF);
 		}
 
-		StyledButton btnRandomizations = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Randomizations", btnTextSize) {
+		StyledButton btnRandomizations = new StyledButton(
+				Chrome.Type.GREY_BUTTON_TR,
+				modsActive ? "Randomizer (Own Saves)" : "Randomizations",
+				btnTextSize) {
 			@Override
 			protected void onClick() {
 				ShatteredPixelDungeon.switchNoFade(RandomizerScene.class);
 			}
 		};
 		btnRandomizations.icon(Icons.get(Icons.SHUFFLE));
+		btnRandomizations.textColor(0xFFBB77FF);
 
 		StyledButton btnAchievements = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Achievements", btnTextSize) {
 			@Override

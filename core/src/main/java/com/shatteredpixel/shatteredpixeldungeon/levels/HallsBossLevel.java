@@ -78,8 +78,11 @@ public class HallsBossLevel extends Level {
 
 	@Override
 	public void playLevelMusic() {
+		String randomTrack = getRandomizedMusicTrack();
 		if (locked && BossHealthBar.isAssigned()){
-			if (BossHealthBar.isBleeding()){
+			if (randomTrack != null) {
+				Music.INSTANCE.play(randomTrack, true);
+			} else if (BossHealthBar.isBleeding()){
 				Music.INSTANCE.play(Assets.Music.HALLS_BOSS_FINALE, true);
 			} else {
 				Music.INSTANCE.play(Assets.Music.HALLS_BOSS, true);
@@ -87,6 +90,8 @@ public class HallsBossLevel extends Level {
 		//if exit isn't unlocked
 		} else if (map[exit()] != Terrain.EXIT || Statistics.amuletObtained){
 			Music.INSTANCE.end();
+		} else if (randomTrack != null) {
+			Music.INSTANCE.play(randomTrack, true);
 		} else {
 			Music.INSTANCE.playTracks(HallsLevel.HALLS_TRACK_LIST, HallsLevel.HALLS_TRACK_CHANCES, false);
 		}
@@ -260,32 +265,10 @@ public class HallsBossLevel extends Level {
 
 		Dungeon.observe();
 
-		// Check if boss randomization is enabled
-		boolean useRandomBoss = Dungeon.isCustomRun() && Dungeon.customRunConfig != null &&
-							   Dungeon.customRunConfig.randomization.shuffledBosses;
-
-		Mob boss;
-		if (useRandomBoss) {
-			// Use RandomizationManager to get a random boss
-			com.shatteredpixel.shatteredpixeldungeon.customruns.RandomizationManager randomMgr =
-				com.shatteredpixel.shatteredpixeldungeon.customruns.RandomizationManager.get();
-			if (randomMgr != null) {
-				randomMgr.initializeFromCustomRun(Dungeon.customRunConfig);
-				Class<? extends Mob> randomBossClass = randomMgr.getRandomBoss(Dungeon.depth);
-				try {
-					boss = randomBossClass.getDeclaredConstructor().newInstance();
-				} catch (Exception e) {
-					// Fallback to YogDzewa if instantiation fails
-					boss = new YogDzewa();
-				}
-			} else {
-				// Fallback to default boss
-				boss = new YogDzewa();
-			}
-		} else {
-			// Use default boss: YogDzewa
-			boss = new YogDzewa();
-		}
+		// Shuffled boss arenas are handled cleanly by Dungeon.getRandomBossLevel(depth).
+		// Always spawn native YogDzewa for this arena and scale fairly to Dungeon.depth.
+		YogDzewa boss = new YogDzewa();
+		scaleBossForRandomizer(boss);
 
 		boss.pos = exit() + width*3;
 

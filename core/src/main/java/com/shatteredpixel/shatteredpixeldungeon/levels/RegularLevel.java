@@ -133,11 +133,14 @@ public abstract class RegularLevel extends Level {
 			standards = (int)Math.ceil(standards * 1.5f);
 		}
 
-		// Apply random level size multiplier if enabled
-		if (Dungeon.isCustomRun() && Dungeon.customRunConfig != null) {
-			float sizeMultiplier = Dungeon.customRunConfig.randomization.randomLevelSizes;
-			if (sizeMultiplier != 1.0f) {
-				standards = Math.max(1, Math.round(standards * sizeMultiplier));
+		// Apply random level size multiplier if enabled (true shrinking 0.6x..0.99x and expansion 1.01x..2.0x)
+		float randSizeMult = 1.0f;
+		if (Dungeon.isRandomizerRun() && Dungeon.customRunConfig != null
+				&& Dungeon.customRunConfig.randomization != null) {
+			float rawMult = Dungeon.customRunConfig.randomization.randomLevelSizes;
+			if (rawMult > 0f && Math.abs(rawMult - 1.0f) > 0.01f) {
+				randSizeMult = Math.max(0.6f, Math.min(2.0f, rawMult));
+				standards = Math.max(2, Math.round(standards * randSizeMult));
 			}
 		}
 		for (int i = 0; i < standards; i++) {
@@ -159,11 +162,8 @@ public abstract class RegularLevel extends Level {
 		}
 
 		// Apply random level size multiplier to special rooms if enabled
-		if (Dungeon.isCustomRun() && Dungeon.customRunConfig != null) {
-			float sizeMultiplier = Dungeon.customRunConfig.randomization.randomLevelSizes;
-			if (sizeMultiplier != 1.0f) {
-				specials = Math.max(0, Math.round(specials * sizeMultiplier));
-			}
+		if (Math.abs(randSizeMult - 1.0f) > 0.01f) {
+			specials = Math.max(0, Math.round(specials * randSizeMult));
 		}
 		SpecialRoom.initForFloor();
 		for (int i = 0; i < specials; i++) {

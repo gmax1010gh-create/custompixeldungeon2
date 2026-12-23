@@ -320,57 +320,19 @@ public enum Achievement {
 	 * Count number of enabled modifiers in config
 	 */
 	private static int countModifiers(CustomRunConfig config) {
-		if (config == null)
+		if (config == null || config.randomization == null)
 			return 0;
-		int count = 0;
-		// Count various config options that count as modifiers
-		if (config.randomization != null) {
-			CustomRunConfig.RandomizationModifiers r = config.randomization;
-			if (r.randomHeroClass)
-				count++;
-			if (r.randomStartingGear)
-				count++;
-			if (r.randomTalentTree)
-				count++;
-			if (r.randomHeroStats)
-				count++;
-			if (r.randomFloorThemes)
-				count++;
-			if (r.randomEnemySpawns)
-				count++;
-			if (r.randomBossEncounters)
-				count++;
-			if (r.randomDropTables)
-				count++;
-			if (r.randomEnchantsGlyphs)
-				count++;
-			if (r.shuffleConsumableEffects)
-				count++;
-			if (r.shuffleArtifacts)
-				count++;
-			if (r.shuffleRings)
-				count++;
-			if (r.shuffleWeaponTypes)
-				count++;
-			if (r.randomMusicTracks)
-				count++;
-			if (r.randomHeroStatsIntensity > 0)
-				count++;
-			if (r.randomSurpriseEvents > 0)
-				count++;
-			if (r.randomLevelSizes != 1.0f)
-				count++;
-			if (r.randomHungerRate != 1.0f)
-				count++;
-		}
-		return count;
+		return config.randomization.getActiveCount();
 	}
 
 	/**
 	 * Check if any randomization is enabled
 	 */
 	private static boolean hasAnyRandomization(CustomRunConfig config) {
-		return countModifiers(config) > 0;
+		if (config == null || config.randomization == null)
+			return false;
+		CustomRunConfig.RandomizationModifiers r = config.randomization;
+		return r.hasAnyRandomization() || Math.abs(r.randomHungerRate - 1.0f) > 0.05f;
 	}
 
 	/**

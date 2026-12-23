@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,229 +21,247 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.windows;
 
-import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig;
-import com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunLeaderboard;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunRewards;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunScoring;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunStatistics;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
-import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
-import com.shatteredpixel.shatteredpixeldungeon.ui.AccessibilityConstants;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
-import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
-import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
-import com.watabou.noosa.Camera;
+import com.shatteredpixel.shatteredpixeldungeon.utils.DungeonSeed;
 import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.Image;
-import com.watabou.utils.PlatformSupport;
-import com.watabou.utils.RectF;
+import com.watabou.noosa.ui.Component;
+
+import java.util.Locale;
 
 /**
- * Post-run results screen showing final score, stats, and rewards.
- * Displayed after a custom run ends (win or loss).
+ * Display-only post-run results window built on WndCustomizationBase.
+ * Shows final computed score, chaos multiplier, run stats, achievements earned,
+ * and quick links to Leaderboard, Rewards, and Active Randomizations.
+ *
+ * Intentionally performs ZERO side effects (no awardPoints / submitScore mutations).
  */
-public class WndCustomRunResults extends Window {
+public class WndCustomRunResults extends WndCustomizationBase {
 
-	private static final int GAP = 4;
-	private int w;  // Window width (responsive)
-	private int h;  // Window height (responsive)
+	private final CustomRunConfig config;
+	private final CustomRunStatistics stats;
+	private final boolean victory;
 
-	public WndCustomRunResults(CustomRunConfig config, CustomRunStatistics stats, String heroClass) {
-		super();
+	public WndCustomRunResults(CustomRunConfig config, CustomRunStatistics stats, boolean victory) {
+		super(victory ? ((stats != null && stats.ascended) ? "ASCENDED!" : "VICTORY!") : "RUN ENDED",
+				victory ? Icons.RANKINGS : Icons.SKULL);
+		this.config = config;
+		this.stats = stats != null ? stats : new CustomRunStatistics();
+		this.victory = victory;
+		initUI();
+	}
 
-		// CRITICAL FIX: Camera.main null check with PixelScene.uiCamera fallback
-		Camera cam = Camera.main != null ? Camera.main : PixelScene.uiCamera;
+	@Override
+	protected boolean requiresCustomMode() {
+		return false;
+	}
 
-		// Calculate responsive window size with safe insets
-		RectF all = com.watabou.noosa.Game.platform.getSafeInsets(PlatformSupport.INSET_ALL);
-		RectF blk = com.watabou.noosa.Game.platform.getSafeInsets(PlatformSupport.INSET_BLK);
-		all.left = blk.left;
-		all.right = blk.right;
-		RectF scaled = all.scale(1f / PixelScene.defaultZoom);
-		int availW = (int) (cam.width - scaled.left - scaled.right);
-		int availH = (int) (cam.height - scaled.top - scaled.bottom);
-		w = (int) (availW * 0.90f);
-		h = (int) (availH * 0.90f);
-		resize(w, h);
+	@Override
+	protected boolean showResetButton() {
+		return false;
+	}
 
-		float pos = 2;
+	@Override
+	protected int getPreferredMaxWidth() {
+		return 300;
+	}
 
-		// Calculate final score
-		int finalScore = CustomRunScoring.calculateRunScore(config, stats);
-		float multiplier = CustomRunScoring.getScoreMultiplier(config);
+	@Override
+	protected int getPreferredMaxHeight() {
+		return 260;
+	}
 
-		// Award points and submit to leaderboard
-		if (finalScore > 0) {
-			CustomRunRewards.awardPoints(finalScore, stats.gameWon);
-			CustomRunLeaderboard.submitScore(finalScore, config, stats, heroClass);
+	@Override
+	protected int getModifiedCount() {
+		if (config != null && config.randomization != null) {
+			return config.randomization.getActiveCount();
+		}
+		return 0;
+	}
+
+	@Override
+	protected float buildSingleContent(Component content, float width) {
+		float px = padX();
+		float cw = contentWidth();
+		float y = 4f;
+
+		int finalScore = 0;
+		float multiplier = 1.0f;
+		if (config != null) {
+			finalScore = CustomRunScoring.calculateScore(config, stats, victory);
+			multiplier = config.isRandomizerRun
+					? CustomRunScoring.getRandomizationMultiplier(config)
+					: CustomRunScoring.getScoreMultiplier(config);
 		}
 
-		// === TITLE ===
-		String titleText = stats.ascended ? "ASCENDED!" : stats.gameWon ? "VICTORY!" : "RUN ENDED";
-		RenderedTextBlock title = PixelScene.renderTextBlock(titleText, 12);
-		title.hardlight(stats.gameWon ? SHPX_COLOR : TITLE_COLOR);
-		title.setPos((w - title.width()) / 2, pos);
-		PixelScene.align(title);
-		add(title);
-		pos = title.bottom() + GAP;
+		// === HERO SCORE CARD ===
+		int accentColor = victory ? 0xFFFFCC44 : (finalScore > 0 ? 0xFFBB77FF : 0xFFFF5555);
+		float cardH = 44f;
 
-		// === FINAL SCORE (Large, prominent) ===
-		ColorBlock scoreBg = new ColorBlock(w - 8, 32, 0xFF1A1A1A);
-		scoreBg.x = 4;
-		scoreBg.y = pos;
-		add(scoreBg);
+		ColorBlock scoreBg = new ColorBlock(cw, cardH, 0xCC1E1430);
+		scoreBg.x = px;
+		scoreBg.y = y;
+		content.add(scoreBg);
 
-		RenderedTextBlock scoreLabel = PixelScene.renderTextBlock("FINAL SCORE", 7);
-		scoreLabel.hardlight(0xCCCCCC);
-		scoreLabel.setPos((w - scoreLabel.width()) / 2, pos + 2);
-		add(scoreLabel);
+		ColorBlock accent = new ColorBlock(3f, cardH, accentColor);
+		accent.x = px;
+		accent.y = y;
+		content.add(accent);
 
-		RenderedTextBlock scoreValue = PixelScene.renderTextBlock(String.valueOf(finalScore), 14);
+		String outcomeStr = stats.ascended ? "ASCENDED VICTORY" : (victory ? "VICTORY" : "RUN ENDED");
+		RenderedTextBlock outcomeTxt = PixelScene.renderTextBlock(outcomeStr, 6);
+		outcomeTxt.hardlight(accentColor);
+		outcomeTxt.setPos(px + (cw - outcomeTxt.width()) / 2f, y + 4f);
+		PixelScene.align(outcomeTxt);
+		content.add(outcomeTxt);
+
+		RenderedTextBlock scoreVal = PixelScene.renderTextBlock(String.valueOf(finalScore), isCompact() ? 12 : 14);
+		scoreVal.hardlight(finalScore > 0 ? 0xFFFFD700 : 0xFFFF5555);
+		scoreVal.setPos(px + (cw - scoreVal.width()) / 2f, outcomeTxt.bottom() + 2f);
+		PixelScene.align(scoreVal);
+		content.add(scoreVal);
+
+		String multStr = String.format(Locale.ROOT, "Multiplier: %.2fx", multiplier);
+		if (config != null && config.randomization != null && config.isRandomizerRun) {
+			multStr += " \u2022 Chaos " + config.randomization.getChaosPercentage() + "%";
+		}
+		RenderedTextBlock multTxt = PixelScene.renderTextBlock(multStr, 6);
+		multTxt.hardlight(multiplier >= 1.5f ? 0xFFFFCC44 : 0xFFCCCCCC);
+		multTxt.setPos(px + (cw - multTxt.width()) / 2f, scoreVal.bottom() + 1f);
+		PixelScene.align(multTxt);
+		content.add(multTxt);
+
+		y += cardH + 6f;
+
+		// === POINTS SUMMARY (read-only) ===
 		if (finalScore > 0) {
-			scoreValue.hardlight(0xFFD700); // Gold
+			int available = CustomRunRewards.getAvailablePoints();
+			y = addInfoBanner(content, y,
+					"Score value: " + finalScore + " pts  \u2022  Balance: " + available + " pts",
+					0xFF55FF88);
 		} else {
-			scoreValue.hardlight(0xFF4444); // Red
+			y = addInfoBanner(content, y,
+					"No score recorded (run disqualified or zero progress).",
+					0xFFFF6666);
 		}
-		scoreValue.setPos((w - scoreValue.width()) / 2, scoreLabel.bottom() + 1);
-		add(scoreValue);
-
-		pos = scoreBg.y + scoreBg.height() + GAP;
-
-		// === MULTIPLIER ===
-		String multText = String.format("Difficulty Multiplier: %.2fx", multiplier);
-		RenderedTextBlock multLabel = PixelScene.renderTextBlock(multText, 7);
-		multLabel.hardlight(multiplier >= 1.5f ? 0xFFD700 : 0xFFFFFF);
-		multLabel.setPos((w - multLabel.width()) / 2, pos);
-		add(multLabel);
-		pos = multLabel.bottom() + GAP + 2;
 
 		// === STATS BREAKDOWN ===
-		RenderedTextBlock statsTitle = PixelScene.renderTextBlock("Run Statistics", 8);
-		statsTitle.hardlight(TITLE_COLOR);
-		statsTitle.setPos(0, pos);
-		add(statsTitle);
-		pos = statsTitle.bottom() + 2;
-
-		pos = addStatLine("Deepest Floor:", String.valueOf(stats.deepestFloor), pos);
-		pos = addStatLine("Enemies Slain:", String.valueOf(stats.enemiesSlain), pos);
-		pos = addStatLine("Bosses Defeated:", String.valueOf(stats.bossesDefeated), pos);
-		pos = addStatLine("Gold Collected:", String.valueOf(stats.goldCollected), pos);
-		pos = addStatLine("Time:", stats.getFormattedDuration(), pos);
-		pos = addStatLine("Turns:", String.valueOf(stats.turnsTaken), pos);
-
-		pos += GAP;
+		y = addSectionHeader(content, y + 1f, Icons.STATS, "RUN STATISTICS");
+		y = addStatRow(content, y, px, cw, "Deepest Floor", String.valueOf(stats.deepestFloor));
+		y = addStatRow(content, y, px, cw, "Enemies Slain", String.valueOf(stats.enemiesSlain));
+		y = addStatRow(content, y, px, cw, "Bosses Defeated", String.valueOf(stats.bossesDefeated));
+		y = addStatRow(content, y, px, cw, "Gold Collected", String.valueOf(stats.goldCollected));
+		y = addStatRow(content, y, px, cw, "Turns Taken", String.valueOf(stats.turnsTaken));
+		y = addStatRow(content, y, px, cw, "Duration", stats.getFormattedDuration());
+		if (Dungeon.seed > 0 && Dungeon.seed < DungeonSeed.TOTAL_SEEDS) {
+			y = addStatRow(content, y, px, cw, "Seed", DungeonSeed.convertToCode(Dungeon.seed));
+		}
+		y += 4f;
 
 		// === ACHIEVEMENTS EARNED ===
-		if (stats.noDamageTaken && stats.gameWon) {
-			pos = addAchievementBadge("Flawless Victory!", pos);
+		boolean anyBadge = false;
+		float badgeHeaderY = y;
+		if (stats.noDamageTaken && victory) {
+			if (!anyBadge) {
+				y = addSectionHeader(content, y, Icons.BADGES, "ACHIEVEMENTS");
+				anyBadge = true;
+			}
+			y = addBadgeRow(content, y, px, cw, "Flawless Victory!");
 		}
-		if (stats.noMobsKilled && stats.gameWon) {
-			pos = addAchievementBadge("Pacifist Run!", pos);
+		if (stats.noMobsKilled && victory) {
+			if (!anyBadge) {
+				y = addSectionHeader(content, y, Icons.BADGES, "ACHIEVEMENTS");
+				anyBadge = true;
+			}
+			y = addBadgeRow(content, y, px, cw, "Pacifist Run!");
 		}
-		if (stats.noUpgradesUsed && stats.gameWon) {
-			pos = addAchievementBadge("No Upgrades!", pos);
+		if (stats.noUpgradesUsed && victory) {
+			if (!anyBadge) {
+				y = addSectionHeader(content, y, Icons.BADGES, "ACHIEVEMENTS");
+				anyBadge = true;
+			}
+			y = addBadgeRow(content, y, px, cw, "No Upgrades!");
 		}
 		if (stats.speedRunUnderXTurns(3000)) {
-			pos = addAchievementBadge("Speed Demon!", pos);
+			if (!anyBadge) {
+				y = addSectionHeader(content, y, Icons.BADGES, "ACHIEVEMENTS");
+				anyBadge = true;
+			}
+			y = addBadgeRow(content, y, px, cw, "Speed Demon!");
 		}
-
-		pos += GAP;
-
-		// === POINTS AWARDED ===
-		if (finalScore > 0) {
-			int availablePoints = CustomRunRewards.getAvailablePoints();
-			RenderedTextBlock pointsText = PixelScene.renderTextBlock(
-				String.format("+%d Points Earned!", finalScore), 8
-			);
-			pointsText.hardlight(0x00FF00); // Green
-			pointsText.setPos((w - pointsText.width()) / 2, pos);
-			add(pointsText);
-			pos = pointsText.bottom() + 1;
-
-			RenderedTextBlock totalText = PixelScene.renderTextBlock(
-				String.format("Total Available: %d", availablePoints), 7
-			);
-			totalText.hardlight(0xCCCCCC);
-			totalText.setPos((w - totalText.width()) / 2, pos);
-			add(totalText);
-			pos = totalText.bottom() + GAP + 2;
+		if (anyBadge) {
+			y += 4f;
 		} else {
-			RenderedTextBlock disqualText = PixelScene.renderTextBlock(
-				"Run Disqualified - No Points", 7
-			);
-			disqualText.hardlight(0xFF4444);
-			disqualText.setPos((w - disqualText.width()) / 2, pos);
-			add(disqualText);
-			pos = disqualText.bottom() + GAP + 2;
+			y = badgeHeaderY;
 		}
 
-		// === BUTTONS ===
-		int btnHeight = AccessibilityConstants.getButtonHeight();
-		RedButton btnLeaderboard = new RedButton("View Leaderboard") {
-			@Override
-			protected void onClick() {
-				hide();
-				ShatteredPixelDungeon.scene().add(new WndLeaderboard());
-			}
-		};
-		btnLeaderboard.setRect(0, pos, w, btnHeight);
-		add(btnLeaderboard);
-		pos = btnLeaderboard.bottom() + 1;
+		// === NAVIGATION BUTTONS ===
+		final String cfgHash = config != null ? config.generateConfigHash() : null;
+		y = addTwoButtonRow(content, y,
+				"Leaderboard", () -> showModal(new WndLeaderboard(null, cfgHash)),
+				"Rewards", () -> showModal(new WndRewards()));
 
-		RedButton btnRewards = new RedButton("View Rewards") {
-			@Override
-			protected void onClick() {
-				hide();
-				ShatteredPixelDungeon.scene().add(new WndRewards());
-			}
-		};
-		btnRewards.setRect(0, pos, w, btnHeight);
-		add(btnRewards);
-		pos = btnRewards.bottom() + 1;
+		if (config != null && config.randomization != null && config.randomization.hasAnyRandomization()) {
+			y = addButtonRow(content, y, "View Active Randomizations", 0xFFBB77FF,
+					() -> showModal(new WndActiveRandomizations(config, Dungeon.seed)));
+		}
 
-		RedButton btnClose = new RedButton("Close") {
-			@Override
-			protected void onClick() {
-				hide();
-			}
-		};
-		btnClose.setRect(0, pos, w, btnHeight);
-		add(btnClose);
+		return y + 4f;
 	}
 
-	private float addStatLine(String label, String value, float pos) {
-		RenderedTextBlock labelText = PixelScene.renderTextBlock(label, 7);
-		labelText.hardlight(0xCCCCCC);
-		labelText.setPos(4, pos);
-		add(labelText);
+	private float addStatRow(Component content, float y, float px, float cw, String label, String value) {
+		ColorBlock bg = new ColorBlock(cw, 13f, 0x55181028);
+		bg.x = px;
+		bg.y = y;
+		content.add(bg);
 
-		RenderedTextBlock valueText = PixelScene.renderTextBlock(value, 7);
-		valueText.hardlight(0xFFFFFF);
-		valueText.setPos(w - valueText.width() - 4, pos);
-		add(valueText);
+		RenderedTextBlock l = PixelScene.renderTextBlock(label, 6);
+		l.hardlight(0xFFCCCCCC);
+		l.setPos(px + 5f, y + (13f - l.height()) / 2f);
+		PixelScene.align(l);
+		content.add(l);
 
-		return Math.max(labelText.bottom(), valueText.bottom()) + 1;
+		RenderedTextBlock v = PixelScene.renderTextBlock(value, 6);
+		v.hardlight(0xFFFFFFFF);
+		v.setPos(px + cw - v.width() - 5f, y + (13f - v.height()) / 2f);
+		PixelScene.align(v);
+		content.add(v);
+
+		return y + 14f;
 	}
 
-	private float addAchievementBadge(String text, float pos) {
-		ColorBlock badgeBg = new ColorBlock(w - 8, 14, 0xFF2A2A2A);
-		badgeBg.x = 4;
-		badgeBg.y = pos;
-		add(badgeBg);
+	private float addBadgeRow(Component content, float y, float px, float cw, String text) {
+		ColorBlock bg = new ColorBlock(cw, 15f, 0x88282010);
+		bg.x = px;
+		bg.y = y;
+		content.add(bg);
 
-		Image icon = Icons.get(Icons.TALENT);
-		icon.hardlight(0xFFD700);
-		icon.x = 6;
-		icon.y = pos + 2;
-		add(icon);
+		ColorBlock accent = new ColorBlock(2f, 15f, 0xFFFFD700);
+		accent.x = px;
+		accent.y = y;
+		content.add(accent);
 
-		RenderedTextBlock badgeText = PixelScene.renderTextBlock(text, 7);
-		badgeText.hardlight(0xFFD700);
-		badgeText.setPos(icon.x + icon.width() + 2, pos + 3);
-		add(badgeText);
+		Image ic = Icons.get(Icons.TALENT);
+		if (ic.height() > 11f) ic.scale.set(11f / ic.height());
+		ic.hardlight(0xFFFFD700);
+		ic.x = px + 5f;
+		ic.y = y + (15f - ic.height()) / 2f;
+		PixelScene.align(ic);
+		content.add(ic);
 
-		return badgeBg.y + badgeBg.height() + 1;
+		RenderedTextBlock t = PixelScene.renderTextBlock(text, 7);
+		t.hardlight(0xFFFFD700);
+		t.setPos(ic.x + ic.width() + 4f, y + (15f - t.height()) / 2f);
+		PixelScene.align(t);
+		content.add(t);
+
+		return y + 17f;
 	}
 }

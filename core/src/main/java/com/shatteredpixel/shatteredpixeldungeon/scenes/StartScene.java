@@ -344,6 +344,14 @@ public class StartScene extends PixelScene {
 					int mc = info.activeMods != null ? info.activeMods.size() : 0;
 					String modTag = mc == 1 ? "1 mod" : (mc + " mods");
 					lastPlayed.text(playedText.trim().isEmpty() ? modTag : (modTag + " | " + playedText));
+				} else if (GamesInProgress.isRandomizerSlot(slot) || info.randomizerRun) {
+					String rndTag;
+					if (info.randomizerActiveCount > 0) {
+						rndTag = "CHAOS " + info.randomizerChaos + "% \u2022 " + info.randomizerActiveCount + " active";
+					} else {
+						rndTag = "RANDOMIZER";
+					}
+					lastPlayed.text(rndTag);
 				} else {
 					lastPlayed.text(playedText);
 				}
@@ -364,6 +372,11 @@ public class StartScene extends PixelScene {
 					lastPlayed.hardlight(0x99EEFF);
 					depth.resetColor();
 					level.resetColor();
+				} else if (GamesInProgress.isRandomizerSlot(slot) || info.randomizerRun) {
+					name.hardlight(0xFFFFCC44);
+					lastPlayed.hardlight(0xFFCC99FF);
+					depth.hardlight(0xFFCC99FF);
+					level.hardlight(0xFFFFCC44);
 				} else {
 					name.resetColor();
 					lastPlayed.resetColor();
@@ -381,6 +394,8 @@ public class StartScene extends PixelScene {
 					steps.hardlight(1f, 1.5f, 0.67f);
 				} else if (GamesInProgress.isModdedSlot(slot)) {
 					steps.hardlight(0.4f, 0.85f, 1f);
+				} else if (GamesInProgress.isRandomizerSlot(slot) || info.randomizerRun) {
+					steps.hardlight(0.75f, 0.5f, 1f);
 				}
 
 			}
@@ -453,7 +468,7 @@ public class StartScene extends PixelScene {
 				GamesInProgress.curSlot = slot;
 				ShatteredPixelDungeon.switchScene(HeroSelectScene.class);
 			} else {
-				ShatteredPixelDungeon.scene().add(new WndGameInProgress(slot));
+				com.shatteredpixel.shatteredpixeldungeon.windows.WndCustomizationBase.showModal(new WndGameInProgress(slot));
 			}
 		}
 	}

@@ -486,6 +486,11 @@ public abstract class Level implements Bundlable {
 			}
 		}
 
+		if (bundle.contains(RAND_TILES_TEX)) randomizedTilesTex = bundle.getString(RAND_TILES_TEX);
+		if (bundle.contains(RAND_WATER_TEX)) randomizedWaterTex = bundle.getString(RAND_WATER_TEX);
+		if (bundle.contains(RAND_MUSIC_TRACK)) randomizedMusicTrack = bundle.getString(RAND_MUSIC_TRACK);
+		if (bundle.contains(RAND_BIOME_INDEX)) randomizedBiomeIndex = bundle.getInt(RAND_BIOME_INDEX);
+
 		buildFlagMaps();
 		cleanWalls();
 
@@ -513,6 +518,10 @@ public abstract class Level implements Bundlable {
 		bundle.put( "mobs_to_spawn", mobsToSpawn.toArray(new Class[0]));
 		bundle.put( "respawner", respawner );
 		bundle.put( "targeted_cells", TargetedCell.cells.valueList() );
+		if (randomizedTilesTex != null) bundle.put(RAND_TILES_TEX, randomizedTilesTex);
+		if (randomizedWaterTex != null) bundle.put(RAND_WATER_TEX, randomizedWaterTex);
+		if (randomizedMusicTrack != null) bundle.put(RAND_MUSIC_TRACK, randomizedMusicTrack);
+		if (randomizedBiomeIndex >= 0) bundle.put(RAND_BIOME_INDEX, randomizedBiomeIndex);
 	}
 	
 	public int tunnelTile() {
@@ -531,62 +540,91 @@ public abstract class Level implements Bundlable {
 		return length;
 	}
 
-	// Randomized theme tracking
-	private static String randomizedTilesTex = null;
-	private static String randomizedWaterTex = null;
-	private static Class<?> randomizedPainterClass = null; // NEW: Track randomized painter
+	// Randomized theme & music tracking (instance fields persisted in bundle so save/reload never mutates floors)
+	private String randomizedTilesTex = null;
+	private String randomizedWaterTex = null;
+	private String randomizedMusicTrack = null;
+	private int randomizedBiomeIndex = -1;
+
+	private static final String RAND_TILES_TEX = "rand_tiles_tex";
+	private static final String RAND_WATER_TEX = "rand_water_tex";
+	private static final String RAND_MUSIC_TRACK = "rand_music_track";
+	private static final String RAND_BIOME_INDEX = "rand_biome_index";
+
+	protected void ensureRandomizedTheme() {
+		if (!Dungeon.isRandomizerRun() || Dungeon.customRunConfig == null
+				|| Dungeon.customRunConfig.randomization == null
+				|| !Dungeon.customRunConfig.randomization.randomFloorThemes) {
+			return;
+		}
+		if (randomizedTilesTex != null && randomizedWaterTex != null) {
+			return;
+		}
+		com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.DungeonRandomizer dungeonRand =
+				com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.RandomizationCoordinator.get().getDungeonRandomizer();
+		if (dungeonRand != null) {
+			com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.DungeonRandomizer.ThemeBundle theme =
+					dungeonRand.getThemeForDepth(Dungeon.depth);
+			if (theme != null && theme.tilesTex != null && theme.waterTex != null) {
+				randomizedTilesTex = theme.tilesTex;
+				randomizedWaterTex = theme.waterTex;
+				randomizedBiomeIndex = theme.biomeIndex;
+				if (randomizedMusicTrack == null && Dungeon.customRunConfig.randomization.randomMusicTracks) {
+					randomizedMusicTrack = theme.musicTrack;
+				}
+				return;
+			}
+		}
+		// Fallback cohesive biome selection so tiles & water always match
+		int idx = Random.Int(5);
+		randomizedBiomeIndex = idx;
+		String[] tiles = {
+				com.shatteredpixel.shatteredpixeldungeon.Assets.Environment.TILES_SEWERS,
+				com.shatteredpixel.shatteredpixeldungeon.Assets.Environment.TILES_PRISON,
+				com.shatteredpixel.shatteredpixeldungeon.Assets.Environment.TILES_CAVES,
+				com.shatteredpixel.shatteredpixeldungeon.Assets.Environment.TILES_CITY,
+				com.shatteredpixel.shatteredpixeldungeon.Assets.Environment.TILES_HALLS
+		};
+		String[] waters = {
+				com.shatteredpixel.shatteredpixeldungeon.Assets.Environment.WATER_SEWERS,
+				com.shatteredpixel.shatteredpixeldungeon.Assets.Environment.WATER_PRISON,
+				com.shatteredpixel.shatteredpixeldungeon.Assets.Environment.WATER_CAVES,
+				com.shatteredpixel.shatteredpixeldungeon.Assets.Environment.WATER_CITY,
+				com.shatteredpixel.shatteredpixeldungeon.Assets.Environment.WATER_HALLS
+		};
+		randomizedTilesTex = tiles[idx];
+		randomizedWaterTex = waters[idx];
+	}
 
 	public String tilesTex() {
-		// Apply random floor theme if enabled
-		if (Dungeon.isCustomRun() && Dungeon.customRunConfig != null &&
-				Dungeon.customRunConfig.randomization.randomFloorThemes) {
-			if (randomizedTilesTex == null) {
-				// Pick random theme on first access
-				String[] themes = {
-						com.shatteredpixel.shatteredpixeldungeon.Assets.Environment.TILES_SEWERS,
-						com.shatteredpixel.shatteredpixeldungeon.Assets.Environment.TILES_PRISON,
-						com.shatteredpixel.shatteredpixeldungeon.Assets.Environment.TILES_CAVES,
-						com.shatteredpixel.shatteredpixeldungeon.Assets.Environment.TILES_CITY,
-						com.shatteredpixel.shatteredpixeldungeon.Assets.Environment.TILES_HALLS
-				};
-				randomizedTilesTex = themes[Random.Int(themes.length)];
-			}
+		if (Dungeon.isRandomizerRun() && Dungeon.customRunConfig != null
+				&& Dungeon.customRunConfig.randomization != null
+				&& Dungeon.customRunConfig.randomization.randomFloorThemes) {
+			ensureRandomizedTheme();
 			return randomizedTilesTex;
 		}
 		return null;
 	}
 
 	public String waterTex() {
-		// Apply random floor theme if enabled
-		if (Dungeon.isCustomRun() && Dungeon.customRunConfig != null &&
-				Dungeon.customRunConfig.randomization.randomFloorThemes) {
-			if (randomizedWaterTex == null) {
-				// Pick random theme on first access
-				String[] themes = {
-						com.shatteredpixel.shatteredpixeldungeon.Assets.Environment.WATER_SEWERS,
-						com.shatteredpixel.shatteredpixeldungeon.Assets.Environment.WATER_PRISON,
-						com.shatteredpixel.shatteredpixeldungeon.Assets.Environment.WATER_CAVES,
-						com.shatteredpixel.shatteredpixeldungeon.Assets.Environment.WATER_CITY,
-						com.shatteredpixel.shatteredpixeldungeon.Assets.Environment.WATER_HALLS
-				};
-				randomizedWaterTex = themes[Random.Int(themes.length)];
-			}
+		if (Dungeon.isRandomizerRun() && Dungeon.customRunConfig != null
+				&& Dungeon.customRunConfig.randomization != null
+				&& Dungeon.customRunConfig.randomization.randomFloorThemes) {
+			ensureRandomizedTheme();
 			return randomizedWaterTex;
 		}
 		return null;
 	}
 
-	// === PHASE 3.2: Get randomized painter class ===
-	// Returns a randomly selected painter class for use in biome-specific levels
-	public static Class<?> getRandomizedPainterClass() {
-		// Check if randomization is enabled
-		if (!Dungeon.isCustomRun() || Dungeon.customRunConfig == null ||
-				!Dungeon.customRunConfig.randomization.randomFloorThemes) {
-			return null; // Signal to use default painter
+	/** Instance-based cohesive randomized painter class matching this floor's ThemeBundle. */
+	public Class<?> getRandomizedPainterClassInstance() {
+		if (!Dungeon.isRandomizerRun() || Dungeon.customRunConfig == null
+				|| Dungeon.customRunConfig.randomization == null
+				|| !Dungeon.customRunConfig.randomization.randomFloorThemes) {
+			return null;
 		}
-
-		// Select random painter on first access
-		if (randomizedPainterClass == null) {
+		ensureRandomizedTheme();
+		if (randomizedBiomeIndex >= 0 && randomizedBiomeIndex < 5) {
 			Class<?>[] availablePainters = {
 					com.shatteredpixel.shatteredpixeldungeon.levels.painters.SewerPainter.class,
 					com.shatteredpixel.shatteredpixeldungeon.levels.painters.PrisonPainter.class,
@@ -594,36 +632,39 @@ public abstract class Level implements Bundlable {
 					com.shatteredpixel.shatteredpixeldungeon.levels.painters.CityPainter.class,
 					com.shatteredpixel.shatteredpixeldungeon.levels.painters.HallsPainter.class
 			};
-			randomizedPainterClass = availablePainters[Random.Int(availablePainters.length)];
+			return availablePainters[randomizedBiomeIndex];
 		}
-
-		return randomizedPainterClass;
+		return null;
 	}
-	// ===================================================
 
-	// === PHASE 3.6: Get randomized music track ===
-	// Returns a randomly selected music track when randomMusicTracks is enabled
+	/** Instance-based looping randomized music track across all biomes (persisted in bundle). */
+	public String getRandomizedMusicTrack() {
+		if (!Dungeon.isRandomizerRun() || Dungeon.customRunConfig == null
+				|| Dungeon.customRunConfig.randomization == null
+				|| !Dungeon.customRunConfig.randomization.randomMusicTracks) {
+			return null;
+		}
+		if (randomizedMusicTrack == null) {
+			com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.DungeonRandomizer dungeonRand =
+					com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.RandomizationCoordinator.get().getDungeonRandomizer();
+			if (dungeonRand != null) {
+				randomizedMusicTrack = dungeonRand.getRandomMusicTrack(Dungeon.depth, Dungeon.branch);
+			}
+		}
+		return randomizedMusicTrack;
+	}
+
+	// Legacy static compatibility shims (state is now instance-scoped & bundled)
+	public static Class<?> getRandomizedPainterClass() {
+		return null;
+	}
+
 	public static String getRandomizedMusicTrack(String[] availableTracks) {
-		if (availableTracks == null || availableTracks.length == 0) {
-			return null; // No tracks available
-		}
-
-		// Check if randomization is enabled
-		if (!Dungeon.isCustomRun() || Dungeon.customRunConfig == null ||
-				!Dungeon.customRunConfig.randomization.randomMusicTracks) {
-			return null; // Signal to use default music selection
-		}
-
-		// Select random track from available options
-		return availableTracks[Random.Int(availableTracks.length)];
+		return null;
 	}
-	// ============================================
 
-	// Reset randomized themes when generating a new level
 	public static void resetRandomizedTheme() {
-		randomizedTilesTex = null;
-		randomizedWaterTex = null;
-		randomizedPainterClass = null; // NEW: Reset painter selection too
+		// No-op: randomized themes are now instance fields persisted per Level
 	}
 
 	abstract protected boolean build();
@@ -635,12 +676,28 @@ public abstract class Level implements Bundlable {
 			mobsToSpawn = MobSpawner.getMobRotation(Dungeon.depth);
 		}
 
-		Mob m = Reflection.newInstance(mobsToSpawn.remove(0));
+		Class<? extends Mob> mobCls = mobsToSpawn.remove(0);
+		Mob m = mobCls != null ? Reflection.newInstance(mobCls) : null;
+		if (m == null) {
+			m = new com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat();
+		}
 
 		// Apply random enemy spawn scaling if enabled
-		if (Dungeon.isCustomRun() && Dungeon.customRunConfig != null &&
-				Dungeon.customRunConfig.randomization.randomEnemySpawns) {
-			applyRandomEnemyScaling(m, Dungeon.depth);
+		if (Dungeon.isRandomizerRun() && Dungeon.customRunConfig != null
+				&& Dungeon.customRunConfig.randomization != null
+				&& Dungeon.customRunConfig.randomization.randomEnemySpawns) {
+			com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.DungeonRandomizer dungeonRand =
+					com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.RandomizationCoordinator.get().getDungeonRandomizer();
+			if (dungeonRand != null) {
+				float scale = dungeonRand.getMobStatScale(m.getClass(), Dungeon.depth);
+				if (Math.abs(scale - 1.0f) > 0.01f) {
+					m.HT = Math.max(1, Math.round(m.HT * scale));
+					m.HP = m.HT;
+					m.defenseSkill = Math.max(0, Math.round(m.defenseSkill * scale));
+				}
+			} else {
+				applyRandomEnemyScaling(m, Dungeon.depth);
+			}
 		}
 
 		return m;
@@ -648,6 +705,36 @@ public abstract class Level implements Bundlable {
 
 	public void rollForChampion(Mob m){
 		if (m == null) return;
+
+		boolean isRandRun = Dungeon.isRandomizerRun()
+				&& Dungeon.customRunConfig != null
+				&& Dungeon.customRunConfig.randomization != null;
+
+		if (isRandRun) {
+			ChampionEnemy.rollForChampion(m);
+			if (Dungeon.customRunConfig.randomization.randomChampionEnemies
+					&& m.alignment == Char.Alignment.ENEMY
+					&& !m.properties().contains(Char.Property.BOSS)
+					&& !m.properties().contains(Char.Property.MINIBOSS)
+					&& !m.properties().contains(Char.Property.OBJECT)
+					&& m.buffs(ChampionEnemy.class).isEmpty()
+					&& Random.Float() < 0.28f) {
+				Class<? extends ChampionEnemy> buffCls;
+				switch (Random.Int(6)) {
+					case 0: default: buffCls = ChampionEnemy.Blazing.class;    break;
+					case 1:          buffCls = ChampionEnemy.Projecting.class; break;
+					case 2:          buffCls = ChampionEnemy.AntiMagic.class;  break;
+					case 3:          buffCls = ChampionEnemy.Giant.class;      break;
+					case 4:          buffCls = ChampionEnemy.Blessed.class;    break;
+					case 5:          buffCls = ChampionEnemy.Growing.class;    break;
+				}
+				Buff.affect(m, buffCls);
+				if (m.state != m.PASSIVE) {
+					m.state = m.WANDERING;
+				}
+			}
+			return;
+		}
 
 		float champFreq = SPDSettings.getFloat(
 				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.CHAMPION_FREQUENCY_MULTIPLIER, 1.0f);
@@ -797,6 +884,26 @@ public abstract class Level implements Bundlable {
 
 		// Default to current depth if unknown
 		return Dungeon.depth;
+	}
+
+	/** Scales a boss cleanly to Dungeon.depth when randomBossEncounters is enabled. */
+	protected static void scaleBossForRandomizer(Mob boss) {
+		if (boss == null || !Dungeon.isRandomizerRun() || Dungeon.customRunConfig == null
+				|| Dungeon.customRunConfig.randomization == null
+				|| !Dungeon.customRunConfig.randomization.randomBossEncounters) {
+			return;
+		}
+		com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.DungeonRandomizer dungeonRand =
+				com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.RandomizationCoordinator.get().getDungeonRandomizer();
+		if (dungeonRand != null) {
+			float scale = dungeonRand.getMobStatScale(boss.getClass(), Dungeon.depth);
+			scale = Math.max(0.35f, Math.min(2.75f, scale));
+			if (Math.abs(scale - 1.0f) > 0.01f) {
+				boss.HT = Math.max(10, Math.round(boss.HT * scale));
+				boss.HP = boss.HT;
+				boss.defenseSkill = Math.max(0, Math.round(boss.defenseSkill * scale));
+			}
+		}
 	}
 
 	abstract protected void createMobs();

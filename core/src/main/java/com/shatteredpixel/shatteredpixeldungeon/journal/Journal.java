@@ -21,6 +21,9 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.journal;
 
+import com.shatteredpixel.shatteredpixeldungeon.Customizations;
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.FileUtils;
@@ -29,18 +32,40 @@ import java.io.IOException;
 
 public class Journal {
 	
-	public static final String JOURNAL_FILE = "journal.dat";
+	public static final String JOURNAL_FILE            = "journal.dat";
+	public static final String CUSTOM_JOURNAL_FILE     = "custom_journal.dat";
+	public static final String RANDOMIZER_JOURNAL_FILE = "randomizer_journal.dat";
+	public static final String MODDED_JOURNAL_FILE     = "modded_journal.dat";
 	
 	private static boolean loaded = false;
+	private static String loadedFile = null;
+
+	private static String getJournalFile() {
+		if (Dungeon.isModdedRun() || SPDSettings.moddedMode()) {
+			return MODDED_JOURNAL_FILE;
+		} else if (Dungeon.isRandomizerRun() || SPDSettings.randomizerMode()) {
+			return RANDOMIZER_JOURNAL_FILE;
+		} else if (Dungeon.isCustomRun() || SPDSettings.customMode() || Customizations.isActiveCustomGameplay()) {
+			return CUSTOM_JOURNAL_FILE;
+		}
+		return JOURNAL_FILE;
+	}
 	
 	public static void loadGlobal(){
-		if (loaded){
+		String targetFile = getJournalFile();
+		if (loaded && targetFile.equals(loadedFile)){
 			return;
+		}
+
+		if (loaded) {
+			Catalog.unload();
+			Bestiary.unload();
+			Document.unload();
 		}
 		
 		Bundle bundle;
 		try {
-			bundle = FileUtils.bundleFromFile( JOURNAL_FILE );
+			bundle = FileUtils.bundleFromFile( targetFile );
 			
 		} catch (IOException e){
 			bundle = new Bundle();
@@ -50,7 +75,9 @@ public class Journal {
 		Bestiary.restore( bundle );
 		Document.restore( bundle );
 		
+		loadedFile = targetFile;
 		loaded = true;
+		saveNeeded = false;
 	}
 
 	//clears all loaded data
@@ -59,6 +86,7 @@ public class Journal {
 		Bestiary.unload();
 		Document.unload();
 		loaded = false;
+		loadedFile = null;
 		saveNeeded = false;
 	}
 	
@@ -81,7 +109,8 @@ public class Journal {
 		Document.store(bundle);
 		
 		try {
-			FileUtils.bundleToFile( JOURNAL_FILE, bundle );
+			String targetFile = loadedFile != null ? loadedFile : getJournalFile();
+			FileUtils.bundleToFile( targetFile, bundle );
 			saveNeeded = false;
 		} catch (IOException e) {
 			ShatteredPixelDungeon.reportException(e);

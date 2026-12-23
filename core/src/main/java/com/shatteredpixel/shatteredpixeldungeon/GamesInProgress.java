@@ -249,6 +249,20 @@ public class GamesInProgress {
 			info.activeMods.addAll(Dungeon.activeModManifest);
 		}
 
+		if (isRandomizerSlot(slot) && Dungeon.isRandomizerRun() && Dungeon.customRunConfig != null) {
+			info.randomizerRun = true;
+			info.randomizerChaos = Dungeon.customRunConfig.randomization.getChaosPercentage();
+			info.randomizerActiveCount = Dungeon.customRunConfig.randomization.getActiveCount();
+			info.randomizerSeed = Dungeon.seed;
+			info.randomizerSummary = Dungeon.customRunConfig.randomization.getShortSummary();
+		} else {
+			info.randomizerRun = false;
+			info.randomizerChaos = 0;
+			info.randomizerActiveCount = 0;
+			info.randomizerSeed = 0L;
+			info.randomizerSummary = "";
+		}
+
 		slotStates.put(slot, info);
 	}
 
@@ -288,6 +302,12 @@ public class GamesInProgress {
 		public int maxDepth;
 
 		public ArrayList<String> activeMods = new ArrayList<>();
+
+		public boolean randomizerRun;
+		public int randomizerChaos;
+		public int randomizerActiveCount;
+		public long randomizerSeed;
+		public String randomizerSummary = "";
 	}
 
 	public static final Comparator<GamesInProgress.Info> levelComparator = new Comparator<GamesInProgress.Info>() {

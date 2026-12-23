@@ -85,7 +85,16 @@ public class RankingsScene extends PixelScene {
 
 		Rankings.INSTANCE.load();
 
-		IconTitle title = new IconTitle( Icons.RANKINGS.get(), Messages.get(this, "title"));
+		String rankingsTitle = Messages.get(this, "title");
+		if (SPDSettings.randomizerMode()) {
+			rankingsTitle = "RANDOMIZER RANKINGS";
+		} else if (SPDSettings.moddedMode()) {
+			rankingsTitle = "MODDED RANKINGS";
+		} else if (SPDSettings.customMode()) {
+			rankingsTitle = "CUSTOM RANKINGS";
+		}
+
+		IconTitle title = new IconTitle( Icons.RANKINGS.get(), rankingsTitle);
 		title.setSize(200, 0);
 		title.setPos(
 				insets.left + (w - title.reqWidth()) / 2f,
@@ -188,7 +197,15 @@ public class RankingsScene extends PixelScene {
 
 	@Override
 	protected void onBackPressed() {
-		ShatteredPixelDungeon.switchNoFade(TitleScene.class);
+		if (SPDSettings.randomizerMode()) {
+			ShatteredPixelDungeon.switchNoFade(RandomizerScene.class);
+		} else if (SPDSettings.moddedMode()) {
+			ShatteredPixelDungeon.switchNoFade(ModificationsScene.class);
+		} else if (SPDSettings.customMode()) {
+			ShatteredPixelDungeon.switchNoFade(CustomizerScene.class);
+		} else {
+			ShatteredPixelDungeon.switchNoFade(TitleScene.class);
+		}
 	}
 	
 	public static class Record extends Button {

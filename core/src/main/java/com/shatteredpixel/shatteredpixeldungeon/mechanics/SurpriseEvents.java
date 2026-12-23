@@ -22,8 +22,7 @@
 package com.shatteredpixel.shatteredpixeldungeon.mechanics;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
-import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
-import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Fire;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.ToxicGas;
@@ -32,215 +31,205 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Vertigo;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.items.Generator;
-import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTeleportation;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
-import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
+import com.watabou.utils.Bundle;
 import com.watabou.utils.PathFinder;
 import com.watabou.utils.Random;
 
-import java.util.ArrayList;
-
 /**
- * SurpriseEvents system for randomized gameplay events.
- * Triggered by customRunConfig.randomization.randomSurpriseEvents setting.
+ * Single consolidated turn-based SurpriseEvents system for Randomizer runs.
  *
- * Event frequency levels:
- * - 0 = None (disabled)
- * - 1 = Rare (10% chance per turn)
- * - 2 = Common (25% chance per turn)
- * - 3 = Constant (50% chance per turn)
+ * Frequency levels:
+ * - 0 = Off
+ * - 1 = Rare     (3% chance/turn, 20-turn cooldown)
+ * - 2 = Moderate (6% chance/turn, 14-turn cooldown)
+ * - 3 = Frequent (10% chance/turn, 10-turn cooldown)
+ * - 4 = Constant (16% chance/turn, 6-turn cooldown)
  */
 public class SurpriseEvents {
 
-	// Event frequency chances per turn
-	private static final float RARE_CHANCE = 0.10f; // 10%
-	private static final float COMMON_CHANCE = 0.25f; // 25%
-	private static final float CONSTANT_CHANCE = 0.50f; // 50%
+	private static final String BUNDLE_COOLDOWN = "surprise_event_cooldown";
 
-	// Cooldown to prevent event spam (minimum turns between events)
+	private static final float[] CHANCES = { 0f, 0.03f, 0.06f, 0.10f, 0.16f };
+	private static final int[] COOLDOWNS = { 0, 20, 14, 10, 6 };
+
 	private static int eventCooldown = 0;
-	private static final int MIN_COOLDOWN = 5; // At least 5 turns between events
 
-	/**
-	 * Check and potentially trigger a surprise event.
-	 * Should be called each turn from Dungeon.observe() or similar.
-	 */
-	public static void checkForSurpriseEvent() {
-		// Only run in custom runs with randomization enabled
-		if (!Dungeon.isCustomRun() || Dungeon.customRunConfig == null
-				|| Dungeon.customRunConfig.randomization == null) {
+	/** Turn-based surprise event check, safe to call from Hero.spend(). */
+	public static void checkOnTurn(Hero hero, int frequency) {
+		if (hero == null || Dungeon.level == null || Dungeon.depth <= 0) {
 			return;
 		}
-
-		int eventLevel = Dungeon.customRunConfig.randomization.randomSurpriseEvents;
-
-		// 0 = disabled
-		if (eventLevel == 0) {
+		if (!Dungeon.isRandomizerRun()) {
 			return;
 		}
+		if (frequency <= 0) {
+			return;
+		}
+		int idx = Math.min(frequency, CHANCES.length - 1);
 
-		// Respect cooldown
 		if (eventCooldown > 0) {
 			eventCooldown--;
 			return;
 		}
 
-		// Check for event based on frequency level
-		float chance = 0f;
-		switch (eventLevel) {
-			case 1:
-				chance = RARE_CHANCE;
-				break;
-			case 2:
-				chance = COMMON_CHANCE;
-				break;
-			case 3:
-				chance = CONSTANT_CHANCE;
-				break;
-			default:
-				return; // Invalid level
-		}
-
-		if (Random.Float() < chance) {
-			triggerRandomEvent();
-			eventCooldown = MIN_COOLDOWN;
+		if (Random.Float() < CHANCES[idx]) {
+			triggerRandomEvent(hero);
+			eventCooldown = COOLDOWNS[idx];
+			if (Dungeon.customRunStats != null) {
+				Dungeon.customRunStats.surpriseEventsSurvived++;
+			}
 		}
 	}
 
-	/**
-	 * Trigger a random surprise event from available event pool.
-	 */
-	private static void triggerRandomEvent() {
-		if (Dungeon.hero == null || Dungeon.level == null) {
+	/** Legacy wrapper delegating to {@link #checkOnTurn(Hero, int)}. */
+	public static void checkForSurpriseEvent() {
+		if (!Dungeon.isRandomizerRun() || Dungeon.customRunConfig == null
+				|| Dungeon.customRunConfig.randomization == null) {
 			return;
 		}
-
-		// Select random event type
-		EventType eventType = Random.oneOf(EventType.values());
-
-		// Execute the event
-		executeEvent(eventType);
+		checkOnTurn(Dungeon.hero, Dungeon.customRunConfig.randomization.randomSurpriseEvents);
 	}
 
-	/**
-	 * Execute a specific event type.
-	 */
-	private static void executeEvent(EventType event) {
-		Hero hero = Dungeon.hero;
+	private static void triggerRandomEvent(Hero hero) {
+		if (hero == null || Dungeon.level == null) {
+			return;
+		}
+		EventType eventType = Random.oneOf(EventType.values());
+		executeEvent(hero, eventType);
+	}
+
+	private static void executeEvent(Hero hero, EventType event) {
 		Level level = Dungeon.level;
 
 		switch (event) {
 			case MINOR_TREMOR:
-				// Small tremor causes brief vertigo
 				GLog.w(Messages.get(SurpriseEvents.class, "tremor"));
 				Buff.affect(hero, Vertigo.class, 3f);
 				break;
 
 			case TOXIC_FUMES:
-				// Toxic gas appears around hero
 				GLog.w(Messages.get(SurpriseEvents.class, "toxic_fumes"));
-				GameScene.add(Blob.seed(hero.pos, 50, ToxicGas.class));
+				GameScene.add(Blob.seed(hero.pos, 40, ToxicGas.class));
 				break;
 
 			case SPONTANEOUS_FIRE:
-				// Fire breaks out nearby
 				GLog.w(Messages.get(SurpriseEvents.class, "fire"));
-				int firePos = hero.pos;
 				for (int i : PathFinder.NEIGHBOURS8) {
-					if (level.passable[hero.pos + i] && Random.Int(3) == 0) {
-						GameScene.add(Blob.seed(hero.pos + i, 2, Fire.class));
+					int cell = hero.pos + i;
+					if (cell >= 0 && cell < level.length() && level.passable[cell] && Random.Int(3) == 0) {
+						GameScene.add(Blob.seed(cell, 2, Fire.class));
 					}
 				}
 				break;
 
 			case RANDOM_TELEPORT:
-				// Hero is teleported to a random location
-				if (Dungeon.depth > 1) { // Don't teleport on floor 1
+				if (Dungeon.depth > 1) {
 					int newPos = level.randomRespawnCell(hero);
-					if (newPos != -1 && level.heroFOV[newPos]) {
+					if (newPos != -1 && newPos != hero.pos && level.passable[newPos]) {
 						GLog.w(Messages.get(SurpriseEvents.class, "teleport"));
-						hero.pos = newPos;
+						ScrollOfTeleportation.appear(hero, newPos);
+						level.occupyCell(hero);
 						Dungeon.observe();
+						GameScene.updateFog();
 					}
 				}
 				break;
 
-			case ENEMY_AMBUSH:
-				// Spawn a mob nearby if possible
-				Mob mob = Dungeon.level.createMob();
+			case ENEMY_AMBUSH: {
+				Mob mob = level.createMob();
 				if (mob != null) {
 					int mobPos = level.randomRespawnCell(mob);
 					if (mobPos != -1) {
 						GLog.w(Messages.get(SurpriseEvents.class, "ambush"));
 						mob.pos = mobPos;
 						GameScene.add(mob);
+						mob.state = mob.HUNTING;
 					}
 				}
 				break;
+			}
 
-			case ITEM_RAIN:
-				// Random item appears nearby
+			case ITEM_RAIN: {
 				Item item = Generator.random(Generator.Category.POTION);
 				if (item != null) {
 					GLog.p(Messages.get(SurpriseEvents.class, "item_rain"));
 					int itemPos = hero.pos;
-					// Try to find empty adjacent cell
 					for (int i : PathFinder.NEIGHBOURS8) {
-						if (level.passable[hero.pos + i] && level.heaps.get(hero.pos + i) == null) {
-							itemPos = hero.pos + i;
+						int cell = hero.pos + i;
+						if (cell >= 0 && cell < level.length()
+								&& level.passable[cell] && level.heaps.get(cell) == null) {
+							itemPos = cell;
 							break;
 						}
 					}
-					Dungeon.level.drop(item, itemPos).sprite.drop(hero.pos);
+					level.drop(item, itemPos).sprite.drop(hero.pos);
 				}
 				break;
+			}
 
-			case FLOOR_COLLAPSE:
-				// Nearby floor becomes chasm (non-lethal, just damages)
+			case FLOOR_COLLAPSE: {
+				// Fair single rockfall damage scaled to depth (never 40 damage burst!)
 				GLog.w(Messages.get(SurpriseEvents.class, "collapse"));
-				for (int i : PathFinder.NEIGHBOURS8) {
-					int cell = hero.pos + i;
-					if (level.map[cell] == Terrain.EMPTY || level.map[cell] == Terrain.GRASS) {
-						if (Random.Int(3) == 0) {
-							// Just damage hero a bit, don't actually create chasms
-							// Use SurpriseEvents.class as the damage source (not null!)
-							hero.damage(Random.NormalIntRange(1, 5), SurpriseEvents.class);
-						}
-					}
-				}
+				int minDmg = 1 + (Dungeon.depth / 4);
+				int maxDmg = 3 + (Dungeon.depth / 2);
+				int dmg = Math.min(Math.max(1, hero.HT / 4), Random.NormalIntRange(minDmg, maxDmg));
+				hero.damage(dmg, SurpriseEvents.class);
 				break;
+			}
 
-			case LUCKY_FIND:
-				// Hero finds gold nearby
-				int gold = Random.NormalIntRange(10, 50 + Dungeon.depth * 5);
+			case LUCKY_FIND: {
+				int gold = Random.NormalIntRange(15, 45 + Dungeon.depth * 5);
 				GLog.p(Messages.get(SurpriseEvents.class, "lucky_find", gold));
 				Dungeon.gold += gold;
+				Statistics.goldCollected += gold;
+				if (Dungeon.customRunStats != null) {
+					Dungeon.customRunStats.onGoldCollected(gold);
+				}
 				break;
+			}
 		}
 	}
 
-	/**
-	 * Event types that can be triggered.
-	 */
 	private enum EventType {
-		MINOR_TREMOR, // Causes vertigo
-		TOXIC_FUMES, // Toxic gas appears
-		SPONTANEOUS_FIRE, // Fire breaks out
-		RANDOM_TELEPORT, // Hero teleports
-		ENEMY_AMBUSH, // Enemy spawns
-		ITEM_RAIN, // Item appears
-		FLOOR_COLLAPSE, // Minor floor damage
-		LUCKY_FIND // Find gold
+		MINOR_TREMOR,
+		TOXIC_FUMES,
+		SPONTANEOUS_FIRE,
+		RANDOM_TELEPORT,
+		ENEMY_AMBUSH,
+		ITEM_RAIN,
+		FLOOR_COLLAPSE,
+		LUCKY_FIND
 	}
 
-	/**
-	 * Reset event cooldown (called on level change).
-	 */
-	public static void resetCooldown() {
+	public static void reset() {
 		eventCooldown = 0;
+	}
+
+	public static void resetCooldown() {
+		reset();
+	}
+
+	public static int getCooldown() {
+		return eventCooldown;
+	}
+
+	public static void storeInBundle(Bundle bundle) {
+		if (bundle != null) {
+			bundle.put(BUNDLE_COOLDOWN, eventCooldown);
+		}
+	}
+
+	public static void restoreFromBundle(Bundle bundle) {
+		if (bundle != null && bundle.contains(BUNDLE_COOLDOWN)) {
+			eventCooldown = Math.max(0, bundle.getInt(BUNDLE_COOLDOWN));
+		} else {
+			eventCooldown = 0;
+		}
 	}
 }

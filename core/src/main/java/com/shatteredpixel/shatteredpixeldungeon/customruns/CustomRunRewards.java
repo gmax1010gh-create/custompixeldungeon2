@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.customruns;
 
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.Bundlable;
 import com.watabou.utils.FileUtils;
@@ -30,13 +32,15 @@ import java.util.ArrayList;
 import java.util.HashMap;
 
 /**
- * Manages persistent rewards and unlockables for custom runs.
- * Tracks total points earned across all custom runs and handles unlock purchases.
- * Saved independently from regular game saves to persist across all runs.
+ * Manages persistent rewards and unlockables for custom and randomizer runs.
+ * Tracks total points earned across runs and handles unlock purchases, isolated per mode.
  */
 public class CustomRunRewards {
 
-	private static final String REWARDS_FILE = "customrun_rewards.dat";
+	private static final String CUSTOM_REWARDS_FILE = "customrun_rewards.dat";
+	private static final String RANDOMIZER_REWARDS_FILE = "randomizer_rewards.dat";
+
+	private static String loadedFile = null;
 
 	// Persistent account-wide data
 	private static int totalPointsEarned = 0;
@@ -48,6 +52,29 @@ public class CustomRunRewards {
 
 	// Unlock tracking
 	private static HashMap<String, Boolean> unlockedItems = new HashMap<>();
+
+	private static String getRewardsFile() {
+		try {
+			if (SPDSettings.randomizerMode() || Dungeon.isRandomizerRun()) {
+				return RANDOMIZER_REWARDS_FILE;
+			}
+		} catch (Throwable ignored) {
+			// Safe in unit tests without GDX preferences initialized
+		}
+		return CUSTOM_REWARDS_FILE;
+	}
+
+	private static void ensureLoaded() {
+		String target = getRewardsFile();
+		if (loadedFile == null || !target.equals(loadedFile)) {
+			load();
+		}
+	}
+
+	public static void unload() {
+		reset();
+		loadedFile = null;
+	}
 
 	// === UNLOCKABLE DEFINITIONS ===
 
@@ -305,6 +332,7 @@ public class CustomRunRewards {
 	 * @param won Whether the run was won
 	 */
 	public static void awardPoints(int points, boolean won) {
+		ensureLoaded();
 		totalPointsEarned += points;
 		totalRunsCompleted++;
 		if (won) {
@@ -324,6 +352,7 @@ public class CustomRunRewards {
 	 * Update the deepest floor reached if it's a new record.
 	 */
 	public static void updateDeepestFloor(int depth) {
+		ensureLoaded();
 		if (depth > deepestFloorReached) {
 			deepestFloorReached = depth;
 			save();
@@ -335,6 +364,7 @@ public class CustomRunRewards {
 	 * @return true if purchase successful, false if insufficient points or already unlocked
 	 */
 	public static boolean purchaseUnlock(String unlockId) {
+		ensureLoaded();
 		Unlockable unlock = getUnlockable(unlockId);
 		if (unlock == null) {
 			return false;
@@ -367,6 +397,7 @@ public class CustomRunRewards {
 	 * Check if an unlockable is unlocked.
 	 */
 	public static boolean isUnlocked(String unlockId) {
+		ensureLoaded();
 		return unlockedItems.getOrDefault(unlockId, false);
 	}
 
@@ -406,6 +437,7 @@ public class CustomRunRewards {
 	 * Get available points (earned minus spent).
 	 */
 	public static int getAvailablePoints() {
+		ensureLoaded();
 		return totalPointsEarned - totalPointsSpent;
 	}
 
@@ -413,6 +445,7 @@ public class CustomRunRewards {
 	 * Get total points earned across all runs.
 	 */
 	public static int getTotalPointsEarned() {
+		ensureLoaded();
 		return totalPointsEarned;
 	}
 
@@ -420,6 +453,7 @@ public class CustomRunRewards {
 	 * Get total custom runs completed.
 	 */
 	public static int getTotalRunsCompleted() {
+		ensureLoaded();
 		return totalRunsCompleted;
 	}
 
@@ -427,6 +461,7 @@ public class CustomRunRewards {
 	 * Get total custom run victories.
 	 */
 	public static int getTotalWins() {
+		ensureLoaded();
 		return totalWins;
 	}
 
@@ -434,6 +469,7 @@ public class CustomRunRewards {
 	 * Get best score ever achieved.
 	 */
 	public static int getBestScore() {
+		ensureLoaded();
 		return bestScore;
 	}
 
@@ -441,6 +477,7 @@ public class CustomRunRewards {
 	 * Get deepest floor reached in any custom run.
 	 */
 	public static int getDeepestFloorReached() {
+		ensureLoaded();
 		return deepestFloorReached;
 	}
 
@@ -449,12 +486,12 @@ public class CustomRunRewards {
 	 */
 	private static void checkAchievements(int score, boolean won) {
 		// First victory achievement
-		if (won && !isUnlocked("achievement_first_victory")) {
+		if (won && !unlockedItems.getOrDefault("achievement_first_victory", false)) {
 			unlockedItems.put("achievement_first_victory", true);
 		}
 
 		// Perfect score achievement
-		if (score >= 100000 && !isUnlocked("achievement_perfect_score")) {
+		if (score >= 100000 && !unlockedItems.getOrDefault("achievement_perfect_score", false)) {
 			unlockedItems.put("achievement_perfect_score", true);
 		}
 	}
@@ -462,9 +499,10 @@ public class CustomRunRewards {
 	// === PERSISTENCE ===
 
 	/**
-	 * Save rewards data to file.
+	 * Save rewards data to file for the active mode.
 	 */
 	public static void save() {
+		String file = loadedFile != null ? loadedFile : getRewardsFile();
 		try {
 			Bundle bundle = new Bundle();
 
@@ -479,7 +517,7 @@ public class CustomRunRewards {
 			String[] unlockedIds = new String[unlockedItems.size()];
 			int i = 0;
 			for (String id : unlockedItems.keySet()) {
-				if (unlockedItems.get(id)) {
+				if (Boolean.TRUE.equals(unlockedItems.get(id))) {
 					unlockedIds[i++] = id;
 				}
 			}
@@ -488,37 +526,36 @@ public class CustomRunRewards {
 			System.arraycopy(unlockedIds, 0, trimmed, 0, i);
 			bundle.put("unlocked", trimmed);
 
-			FileUtils.bundleToFile(REWARDS_FILE, bundle);
+			FileUtils.bundleToFile(file, bundle);
+			loadedFile = file;
 
 		} catch (IOException e) {
-			// Log error but don't crash the game
-			// FIX Bug #8: Add user warning on save failure
 			e.printStackTrace();
 			System.err.println("CRITICAL: Failed to save custom run data!");
 		}
 	}
 
 	/**
-	 * Load rewards data from file.
+	 * Load rewards data from file for the active mode.
 	 */
 	public static void load() {
+		String file = getRewardsFile();
+		loadedFile = file;
 		try {
-			if (!FileUtils.fileExists(REWARDS_FILE)) {
-				// First time - initialize with defaults
+			if (!FileUtils.fileExists(file)) {
 				reset();
 				return;
 			}
 
-			Bundle bundle = FileUtils.bundleFromFile(REWARDS_FILE);
+			Bundle bundle = FileUtils.bundleFromFile(file);
 
-			totalPointsEarned = bundle.getInt("total_points");
-			totalPointsSpent = bundle.getInt("spent_points");
-			totalRunsCompleted = bundle.getInt("runs_completed");
-			totalWins = bundle.getInt("total_wins");
-			bestScore = bundle.getInt("best_score");
-			deepestFloorReached = bundle.getInt("deepest_floor");
+			totalPointsEarned = bundle.contains("total_points") ? bundle.getInt("total_points") : 0;
+			totalPointsSpent = bundle.contains("spent_points") ? bundle.getInt("spent_points") : 0;
+			totalRunsCompleted = bundle.contains("runs_completed") ? bundle.getInt("runs_completed") : 0;
+			totalWins = bundle.contains("total_wins") ? bundle.getInt("total_wins") : 0;
+			bestScore = bundle.contains("best_score") ? bundle.getInt("best_score") : 0;
+			deepestFloorReached = bundle.contains("deepest_floor") ? bundle.getInt("deepest_floor") : 0;
 
-			// Load unlocked items
 			unlockedItems.clear();
 			if (bundle.contains("unlocked")) {
 				String[] unlockedIds = bundle.getStringArray("unlocked");
@@ -528,9 +565,7 @@ public class CustomRunRewards {
 			}
 
 		} catch (IOException e) {
-			// If load fails, start fresh
 			reset();
-			// FIX Bug #8: Add user warning on load failure
 			e.printStackTrace();
 			System.err.println("WARNING: Failed to load custom run data, starting fresh!");
 		}
@@ -553,6 +588,7 @@ public class CustomRunRewards {
 	 * Debug method: unlock all items (for testing).
 	 */
 	public static void unlockAll() {
+		ensureLoaded();
 		for (Unlockable unlock : ALL_UNLOCKABLES) {
 			unlockedItems.put(unlock.id, true);
 		}
@@ -563,12 +599,13 @@ public class CustomRunRewards {
 	 * Get progress statistics as formatted string.
 	 */
 	public static String getProgressSummary() {
+		ensureLoaded();
 		int unlockedCount = unlockedItems.size();
 		int totalUnlockables = ALL_UNLOCKABLES.size();
 		int availablePoints = getAvailablePoints();
 
 		return String.format(
-			"Custom Run Progress:\n" +
+			"Progress:\n" +
 			"Total Points: %d (Available: %d)\n" +
 			"Runs Completed: %d (Wins: %d)\n" +
 			"Best Score: %d\n" +

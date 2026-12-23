@@ -90,16 +90,14 @@ public class CavesLevel extends RegularLevel {
 		if (Statistics.amuletObtained) {
 			Music.INSTANCE.play(Assets.Music.CAVES_TENSE, true);
 		} else {
-			// === PHASE 3.6: Check if music randomization is enabled ===
-			String randomTrack = Level.getRandomizedMusicTrack(ALL_CAVES_TRACKS);
+			// Check if music randomization is enabled (all-biome, looping)
+			String randomTrack = getRandomizedMusicTrack();
 			if (randomTrack != null) {
-				// Randomization enabled: play single random caves track
-				Music.INSTANCE.play(randomTrack, false);
+				Music.INSTANCE.play(randomTrack, true);
 			} else {
 				// Randomization disabled: use default weighted track list
 				Music.INSTANCE.playTracks(CAVES_TRACK_LIST, CAVES_TRACK_CHANCES, false);
 			}
-			// ============================================================
 		}
 	}
 
@@ -126,8 +124,8 @@ public class CavesLevel extends RegularLevel {
 
 	@Override
 	protected Painter painter() {
-		// === PHASE 3.2: Support randomized painter selection ===
-		Class<?> randomPainterClass = Level.getRandomizedPainterClass();
+		// Support cohesive instance-based randomized painter selection
+		Class<?> randomPainterClass = getRandomizedPainterClassInstance();
 		Painter painterInstance;
 
 		if (randomPainterClass != null) {

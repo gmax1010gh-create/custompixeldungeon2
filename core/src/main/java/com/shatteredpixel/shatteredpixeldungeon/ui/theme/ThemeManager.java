@@ -118,8 +118,8 @@ public class ThemeManager {
             return;
         }
 
-        // Force default theme if not in custom mode or while modded mode is active
-        if (!SPDSettings.customMode() || SPDSettings.moddedMode()) {
+        // Force default theme if not in custom mode or while modded/randomizer mode is active
+        if (!SPDSettings.customMode() || SPDSettings.moddedMode() || SPDSettings.randomizerMode()) {
             ThemeConfig defaultTheme = themes.get("default");
             if (currentTheme != defaultTheme) {
                 currentTheme = defaultTheme;

@@ -79,7 +79,7 @@ public class WndGameInProgress extends Window {
 			RedButton btnChallenges = new RedButton( Messages.get(this, "challenges") ) {
 				@Override
 				protected void onClick() {
-					Game.scene().add( new WndChallenges( info.challenges, false ) );
+					WndCustomizationBase.showModal( new WndChallenges( info.challenges, false ) );
 				}
 			};
 			btnChallenges.icon(Icons.get(Icons.CHALLENGE_COLOR));
@@ -113,10 +113,34 @@ public class WndGameInProgress extends Window {
 		} else if (!info.customSeed.isEmpty()){
 			statSlot( Messages.get(this, "custom_seed"), "_" + info.customSeed + "_" );
 		} else {
-			statSlot( Messages.get(this, "dungeon_seed"), DungeonSeed.convertToCode(info.seed) );
+			long displaySeed = (GamesInProgress.isRandomizerSlot(slot) && info.randomizerSeed != 0)
+					? info.randomizerSeed : info.seed;
+			String seedStr;
+			try {
+				seedStr = (displaySeed >= 0 && displaySeed < DungeonSeed.TOTAL_SEEDS)
+						? DungeonSeed.convertToCode(displaySeed) : Long.toString(displaySeed);
+			} catch (Exception e) {
+				seedStr = Long.toString(displaySeed);
+			}
+			statSlot( Messages.get(this, "dungeon_seed"), seedStr );
 		}
 		
 		pos += GAP;
+
+		if (GamesInProgress.isRandomizerSlot(slot) || info.randomizerRun) {
+			String chaosStr = info.randomizerChaos + "%"
+					+ (info.randomizerActiveCount > 0 ? (" (" + info.randomizerActiveCount + " active)") : "");
+			statSlot("Chaos", chaosStr);
+			if (info.randomizerSummary != null && !info.randomizerSummary.trim().isEmpty()) {
+				RenderedTextBlock rndSummary = PixelScene.renderTextBlock(info.randomizerSummary, 6);
+				rndSummary.maxWidth(WIDTH);
+				rndSummary.hardlight(0xFFCC99FF);
+				rndSummary.setPos(0, pos);
+				PixelScene.align(rndSummary);
+				add(rndSummary);
+				pos = rndSummary.bottom() + GAP;
+			}
+		}
 
 		final java.util.ArrayList<String> modWarnings = new java.util.ArrayList<>();
 		if (GamesInProgress.isModdedSlot(slot)) {
@@ -168,7 +192,7 @@ public class WndGameInProgress extends Window {
 						warnBody.append("\n- ").append(w);
 					}
 					warnBody.append("\n\nResuming without matching mods may alter gameplay.");
-					ShatteredPixelDungeon.scene().addToFront(new WndOptions(
+					WndCustomizationBase.showModal(new WndOptions(
 							Icons.get(Icons.WARNING),
 							"Mod Mismatch Warning",
 							warnBody.toString(),
@@ -197,7 +221,7 @@ public class WndGameInProgress extends Window {
 			protected void onClick() {
 				super.onClick();
 				
-				ShatteredPixelDungeon.scene().add(new WndOptions(Icons.get(Icons.WARNING),
+				WndCustomizationBase.showModal(new WndOptions(Icons.get(Icons.WARNING),
 						Messages.get(WndGameInProgress.class, "erase_warn_title"),
 						Messages.get(WndGameInProgress.class, "erase_warn_body"),
 						Messages.get(WndGameInProgress.class, "erase_warn_yes"),
@@ -210,8 +234,14 @@ public class WndGameInProgress extends Window {
 								ShatteredPixelDungeon.switchNoFade(
 										com.shatteredpixel.shatteredpixeldungeon.scenes.ModificationsScene.class);
 							} else if (SPDSettings.randomizerMode() || GamesInProgress.isRandomizerSlot(slot)) {
-								ShatteredPixelDungeon.switchNoFade(
-										com.shatteredpixel.shatteredpixeldungeon.scenes.RandomizerScene.class);
+								java.util.ArrayList<GamesInProgress.Info> remaining = GamesInProgress.checkRange(
+										GamesInProgress.RANDOMIZER_SLOT_START, GamesInProgress.RANDOMIZER_SLOT_END);
+								if (remaining != null && !remaining.isEmpty()) {
+									ShatteredPixelDungeon.switchNoFade(StartScene.class);
+								} else {
+									ShatteredPixelDungeon.switchNoFade(
+											com.shatteredpixel.shatteredpixeldungeon.scenes.RandomizerScene.class);
+								}
 							} else if (SPDSettings.customMode() || GamesInProgress.isCustomSlot(slot)) {
 								ShatteredPixelDungeon.switchNoFade(CustomizerScene.class);
 							} else {

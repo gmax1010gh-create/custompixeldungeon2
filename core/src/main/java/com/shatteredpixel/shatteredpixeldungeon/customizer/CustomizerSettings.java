@@ -376,15 +376,16 @@ public class CustomizerSettings {
     public static boolean isHighContrastMode() { return getBooleanSafe(KEY_HIGH_CONTRAST, false); }
     public static int getColorblindFilter() { return getIntClamped(KEY_COLORBLIND_FILTER, 0, 0, 3); }
 
-    // ===== RANDOMIZATION GETTERS =====
+    // ===== LEGACY RANDOMIZATION GETTERS (DEPRECATED) =====
+    // Randomizer mode now uses CustomRunConfig.RandomizationModifiers and RandomizationCoordinator exclusively.
 
-    public static boolean isRandomHeroClassEnabled() { return getBooleanSafe(KEY_RANDOM_CLASS, false); }
-    public static boolean isRandomEquipmentEnabled() { return getBooleanSafe(KEY_RANDOM_EQUIPMENT, false); }
-    public static boolean isRandomTalentsEnabled() { return getBooleanSafe(KEY_RANDOM_TALENTS, false); }
-    public static boolean isRandomHeroStatsEnabled() { return getBooleanSafe(KEY_RANDOM_HERO_STATS, false); }
-    public static float getHeroStatsIntensity() { return getFloatClamped(KEY_HERO_STATS_INTENSITY, 1.0f, 0.5f, 2.0f); }
-    public static boolean isRandomEnemiesEnabled() { return getBooleanSafe(KEY_RANDOM_ENEMIES, false); }
-    public static boolean isRandomBossesEnabled() { return getBooleanSafe(KEY_RANDOM_BOSSES, false); }
+    @Deprecated public static boolean isRandomHeroClassEnabled() { return false; }
+    @Deprecated public static boolean isRandomEquipmentEnabled() { return false; }
+    @Deprecated public static boolean isRandomTalentsEnabled() { return false; }
+    @Deprecated public static boolean isRandomHeroStatsEnabled() { return false; }
+    @Deprecated public static float getHeroStatsIntensity() { return 1.0f; }
+    @Deprecated public static boolean isRandomEnemiesEnabled() { return false; }
+    @Deprecated public static boolean isRandomBossesEnabled() { return false; }
 
     // ===== QUALITY OF LIFE GETTERS =====
 
@@ -500,13 +501,9 @@ public class CustomizerSettings {
                getBooleanSafe(KEY_PERMABLIND, false);
     }
 
+    @Deprecated
     public static boolean isAnyRandomizationActive() {
-        return getBooleanSafe(KEY_RANDOM_CLASS, false) ||
-               getBooleanSafe(KEY_RANDOM_EQUIPMENT, false) ||
-               getBooleanSafe(KEY_RANDOM_TALENTS, false) ||
-               getBooleanSafe(KEY_RANDOM_ENEMIES, false) ||
-               getBooleanSafe(KEY_RANDOM_BOSSES, false) ||
-               getBooleanSafe(KEY_RANDOM_DROPS, false);
+        return false;
     }
 
     public static void resetAllSettings() {

@@ -154,6 +154,18 @@ public class HeroSelectScene extends PixelScene {
 
 				if (GamesInProgress.selectedClass == null) return;
 
+				if (SPDSettings.randomizerMode()) {
+					com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig rCfg = resolveRandomizerConfig();
+					if (rCfg != null) {
+						rCfg.isRandomizerRun = true;
+						if (rCfg.randomization != null) {
+							String curSeed = SPDSettings.customSeed();
+							rCfg.randomization.customSeedText = curSeed != null ? curSeed.trim() : "";
+						}
+						Dungeon.customRunConfig = rCfg;
+					}
+				}
+
 				Dungeon.hero = null;
 				Dungeon.daily = Dungeon.dailyReplay = false;
 				Dungeon.initSeed();
@@ -233,7 +245,15 @@ public class HeroSelectScene extends PixelScene {
 			add(btnOptions);
 		}
 
-		if (!Badges.isUnlocked(Badges.Badge.VICTORY) && !DeviceCompat.isDebug()){
+		boolean inRandomizer = SPDSettings.randomizerMode();
+		if (inRandomizer) {
+			com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig rCfg = resolveRandomizerConfig();
+			if (rCfg != null && rCfg.randomization != null
+					&& rCfg.randomization.customSeedText != null
+					&& !rCfg.randomization.customSeedText.trim().isEmpty()) {
+				SPDSettings.customSeed(DungeonSeed.formatText(rCfg.randomization.customSeedText.trim()));
+			}
+		} else if (!Badges.isUnlocked(Badges.Badge.VICTORY) && !DeviceCompat.isDebug()){
 			Dungeon.challenges = 0;
 			SPDSettings.challenges(0);
 			SPDSettings.customSeed("");
@@ -397,8 +417,70 @@ public class HeroSelectScene extends PixelScene {
 			add(new WndVictoryCongrats());
 		}
 
+		// Compact Randomizer pill showing Chaos%, Seed, and Random Class notice
+		if (inRandomizer) {
+			addRandomizerPill(insets, w);
+		}
+
 		fadeIn();
 
+	}
+
+	private com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig resolveRandomizerConfig() {
+		com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig cfg = Dungeon.customRunConfig;
+		if (cfg == null) {
+			try {
+				String draft = SPDSettings.randomizerDraft();
+				if (draft != null && !draft.trim().isEmpty()) {
+					cfg = com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig.fromJson(draft);
+				}
+			} catch (Exception ignored) {
+			}
+		}
+		return cfg;
+	}
+
+	private void addRandomizerPill(RectF insets, float safeW) {
+		com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig cfg = resolveRandomizerConfig();
+		if (cfg == null || cfg.randomization == null) return;
+
+		com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig.RandomizationModifiers rand = cfg.randomization;
+		int chaosPct = rand.getChaosPercentage();
+		int tierColor = rand.getChaosTierColor();
+
+		StringBuilder sb = new StringBuilder();
+		sb.append("RANDOMIZER \u2022 ").append(chaosPct).append("% CHAOS");
+		String seedTxt = SPDSettings.customSeed();
+		if (seedTxt != null && !seedTxt.trim().isEmpty()) {
+			sb.append(" \u2022 Seed: ").append(seedTxt.trim());
+		}
+		if (rand.randomHeroClass) {
+			sb.append("\nRandom Class on Start");
+		}
+
+		RenderedTextBlock pillTxt = PixelScene.renderTextBlock(sb.toString(), 6);
+		pillTxt.hardlight(tierColor);
+		pillTxt.align(RenderedTextBlock.CENTER_ALIGN);
+		pillTxt.maxWidth((int) Math.max(76f, safeW - 52f));
+
+		float pillW = pillTxt.width() + 10f;
+		float pillH = pillTxt.height() + 6f;
+		float pillX = insets.left + (safeW - pillW) / 2f;
+		float pillY = insets.top + 4f;
+
+		ColorBlock pillBg = new ColorBlock(pillW, pillH, 0xCC1E1430);
+		pillBg.x = pillX;
+		pillBg.y = pillY;
+		add(pillBg);
+
+		ColorBlock pillAccent = new ColorBlock(2f, pillH, tierColor);
+		pillAccent.x = pillX;
+		pillAccent.y = pillY;
+		add(pillAccent);
+
+		pillTxt.setPos(pillX + 6f, pillY + 3f);
+		PixelScene.align(pillTxt);
+		add(pillTxt);
 	}
 
 	private void updateOptionsColor(){
@@ -647,7 +729,7 @@ public class HeroSelectScene extends PixelScene {
 			StyledButton seedButton = new StyledButton(Chrome.Type.BLANK, Messages.get(HeroSelectScene.class, "custom_seed"), 6){
 				@Override
 				protected void onClick() {
-					if (!Badges.isUnlocked(Badges.Badge.VICTORY) && !DeviceCompat.isDebug()){
+					if (!Badges.isUnlocked(Badges.Badge.VICTORY) && !DeviceCompat.isDebug() && !SPDSettings.randomizerMode()){
 						ShatteredPixelDungeon.scene().addToFront( new WndTitledMessage(
 								Icons.get(Icons.SEED),
 								Messages.get(HeroSelectScene.class, "custom_seed"),
@@ -708,7 +790,7 @@ public class HeroSelectScene extends PixelScene {
 				protected void onClick() {
 					super.onClick();
 
-					if (!Badges.isUnlocked(Badges.Badge.VICTORY) && !DeviceCompat.isDebug()){
+					if (!Badges.isUnlocked(Badges.Badge.VICTORY) && !DeviceCompat.isDebug() && !SPDSettings.randomizerMode()){
 						ShatteredPixelDungeon.scene().addToFront( new WndTitledMessage(
 								Icons.get(Icons.CALENDAR),
 								Messages.get(HeroSelectScene.class, "daily"),
@@ -806,7 +888,7 @@ public class HeroSelectScene extends PixelScene {
 			challengeButton = new StyledButton(Chrome.Type.BLANK, Messages.get(WndChallenges.class, "title"), 6){
 				@Override
 				protected void onClick() {
-					if (!Badges.isUnlocked(Badges.Badge.VICTORY) && !DeviceCompat.isDebug()){
+					if (!Badges.isUnlocked(Badges.Badge.VICTORY) && !DeviceCompat.isDebug() && !SPDSettings.randomizerMode()){
 						ShatteredPixelDungeon.scene().addToFront( new WndTitledMessage(
 								Icons.get(Icons.CHALLENGE_GREY),
 								Messages.get(WndChallenges.class, "title"),
@@ -839,7 +921,7 @@ public class HeroSelectScene extends PixelScene {
 					@Override
 					protected void onClick() {
 
-						if (Badges.isUnlocked(Badges.Badge.VICTORY) || DeviceCompat.isDebug()){
+						if (Badges.isUnlocked(Badges.Badge.VICTORY) || DeviceCompat.isDebug() || SPDSettings.randomizerMode()){
 							ShatteredPixelDungeon.scene().addToFront(new WndRandomize());
 						} else {
 

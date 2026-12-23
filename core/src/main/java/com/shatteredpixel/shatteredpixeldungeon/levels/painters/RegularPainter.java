@@ -113,36 +113,8 @@ public abstract class RegularPainter extends Painter {
 			int finalWidth = rightMost + 1;
 			int finalHeight = bottomMost + 1;
 
-			// === PHASE 3.2: Apply level size randomization ===
-			// Scale level dimensions based on randomLevelSizes multiplier
-			if (Dungeon.isCustomRun() &&
-				Dungeon.customRunConfig != null &&
-				Dungeon.customRunConfig.randomization != null) {
-
-				float sizeMultiplier = Dungeon.customRunConfig.randomization.randomLevelSizes;
-
-				// Only apply if multiplier is not 1.0f (no randomization)
-				if (sizeMultiplier > 0f && sizeMultiplier != 1.0f) {
-					// Calculate scaled dimensions
-					int scaledWidth = Math.round(finalWidth * sizeMultiplier);
-					int scaledHeight = Math.round(finalHeight * sizeMultiplier);
-
-					// Enforce minimum dimensions (at least the room bounds)
-					// to ensure rooms fit properly
-					scaledWidth = Math.max(finalWidth, scaledWidth);
-					scaledHeight = Math.max(finalHeight, scaledHeight);
-
-					// Enforce reasonable upper limit to prevent excessively large levels
-					// Cap at 2.5x the original calculated dimensions
-					scaledWidth = Math.min(scaledWidth, finalWidth + (finalWidth / 2));
-					scaledHeight = Math.min(scaledHeight, finalHeight + (finalHeight / 2));
-
-					finalWidth = scaledWidth;
-					finalHeight = scaledHeight;
-				}
-			}
-			// ================================================
-
+			// Level size randomization is performed genuinely via room count scaling in RegularLevel.initRooms(),
+			// so finalWidth/finalHeight tightly wrap the placed rooms for both shrunk (<1.0x) and expanded (>1.0x) floors.
 			level.setSize(finalWidth, finalHeight);
 		} else {
 			//check if the level's size was already initialized by something else
@@ -504,10 +476,28 @@ public abstract class RegularPainter extends Painter {
 		float revealedChance = TrapMechanism.revealHiddenTrapChance();
 		float revealInc = 0;
 
+		boolean useRandomTraps = Dungeon.isRandomizerRun()
+				&& Dungeon.customRunConfig != null
+				&& Dungeon.customRunConfig.randomization != null
+				&& Dungeon.customRunConfig.randomization.randomTraps;
+		com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.DungeonRandomizer dungeonRand = useRandomTraps
+				? com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.RandomizationCoordinator.get().getDungeonRandomizer()
+				: null;
+
 		//5x traps on traps level feeling, but the extra traps are all visible
 		for (int i = 0; i < (l.feeling == Level.Feeling.TRAPS ? 5*nTraps : nTraps); i++) {
 
-			Trap trap = Reflection.newInstance(trapClasses[Random.chances( trapChances )]);
+			Class<? extends Trap> trapCls = null;
+			if (dungeonRand != null) {
+				trapCls = dungeonRand.getRandomTrapClass(Dungeon.depth);
+			}
+			if (trapCls == null) {
+				trapCls = trapClasses[Random.chances( trapChances )];
+			}
+			Trap trap = Reflection.newInstance(trapCls);
+			if (trap == null) {
+				trap = Reflection.newInstance(trapClasses[Random.chances( trapChances )]);
+			}
 
 			Integer trapPos;
 			if (trap.avoidsClosedSpaces && !validOpenSpace.isEmpty()){

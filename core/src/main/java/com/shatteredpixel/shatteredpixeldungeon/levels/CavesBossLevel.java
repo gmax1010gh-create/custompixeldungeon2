@@ -79,8 +79,11 @@ public class CavesBossLevel extends Level {
 
 	@Override
 	public void playLevelMusic() {
+		String randomTrack = getRandomizedMusicTrack();
 		if (locked){
-			if (BossHealthBar.isBleeding()){
+			if (randomTrack != null) {
+				Music.INSTANCE.play(randomTrack, true);
+			} else if (BossHealthBar.isBleeding()){
 				Music.INSTANCE.play(Assets.Music.CAVES_BOSS_FINALE, true);
 			} else {
 				Music.INSTANCE.play(Assets.Music.CAVES_BOSS, true);
@@ -88,6 +91,8 @@ public class CavesBossLevel extends Level {
 		//if wall isn't broken
 		} else if (map[14 + 13*width()] == Terrain.CUSTOM_DECO){
 			Music.INSTANCE.end();
+		} else if (randomTrack != null) {
+			Music.INSTANCE.play(randomTrack, true);
 		} else {
 			Music.INSTANCE.playTracks(CavesLevel.CAVES_TRACK_LIST, CavesLevel.CAVES_TRACK_CHANCES, false);
 		}
@@ -329,39 +334,11 @@ public class CavesBossLevel extends Level {
 		PixelScene.shake( 3, 0.7f );
 		Sample.INSTANCE.play( Assets.Sounds.ROCKS );
 
-		// Check if boss randomization is enabled
-		boolean useRandomBoss = Dungeon.isCustomRun() && Dungeon.customRunConfig != null &&
-							   Dungeon.customRunConfig.randomization.shuffledBosses;
-
-		Mob boss;
-		if (useRandomBoss) {
-			// Use RandomizationManager to get a random boss
-			com.shatteredpixel.shatteredpixeldungeon.customruns.RandomizationManager randomMgr =
-				com.shatteredpixel.shatteredpixeldungeon.customruns.RandomizationManager.get();
-			if (randomMgr != null) {
-				randomMgr.initializeFromCustomRun(Dungeon.customRunConfig);
-				Class<? extends com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob> randomBossClass = randomMgr.getRandomBoss(Dungeon.depth);
-				try {
-					boss = randomBossClass.getDeclaredConstructor().newInstance();
-				} catch (Exception e) {
-					// Fallback to DM300 if instantiation fails
-					boss = new DM300();
-				}
-			} else {
-				// Fallback to default boss
-				boss = new DM300();
-			}
-		} else {
-			// Use default boss: DM300
-			boss = new DM300();
-		}
-
-		if (boss instanceof DM300) {
-			DM300 dm300 = (DM300) boss;
-			dm300.state = dm300.WANDERING;
-		} else {
-			boss.state = boss.WANDERING;
-		}
+		// Shuffled boss arenas are handled cleanly by Dungeon.getRandomBossLevel(depth).
+		// Always spawn native DM300 for this pylon arena and scale fairly to Dungeon.depth.
+		DM300 boss = new DM300();
+		scaleBossForRandomizer(boss);
+		boss.state = boss.WANDERING;
 		do {
 			boss.pos = pointToCell(Random.element(mainArena.getPoints()));
 		} while (!openSpace[boss.pos] || map[boss.pos] == Terrain.EMPTY_SP || Actor.findChar(boss.pos) != null);

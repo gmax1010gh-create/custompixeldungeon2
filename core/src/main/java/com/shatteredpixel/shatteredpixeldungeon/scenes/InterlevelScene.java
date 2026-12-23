@@ -675,6 +675,16 @@ public class InterlevelScene extends PixelScene {
 
 	}
 
+	private void notifyRandomizerFloorChange(Level level, boolean floorChanged) {
+		if (floorChanged && Dungeon.customRunStats != null) {
+			Dungeon.customRunStats.onFloorChanged(Dungeon.depth);
+		}
+		if (Dungeon.isRandomizerRun() && level != null) {
+			com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.RandomizationCoordinator
+					.get().onNewFloor(level, Dungeon.depth);
+		}
+	}
+
 	private void descend() throws IOException {
 
 		if (Dungeon.hero == null) {
@@ -704,6 +714,7 @@ public class InterlevelScene extends PixelScene {
 			}
 
 			Level level = Dungeon.newLevel();
+			notifyRandomizerFloorChange(level, true);
 			Dungeon.switchLevel(level, -1);
 		} else {
 			if (curTransition.destBranch != Dungeon.branch && Dungeon.depth >= 16 && Dungeon.depth <= 20) {
@@ -726,6 +737,7 @@ public class InterlevelScene extends PixelScene {
 
 			LevelTransition destTransition = level.getTransition(curTransition.destType);
 			curTransition = null;
+			notifyRandomizerFloorChange(level, true);
 			Dungeon.switchLevel(level, destTransition.cell());
 		}
 
@@ -747,6 +759,7 @@ public class InterlevelScene extends PixelScene {
 		} else {
 			level = Dungeon.newLevel();
 		}
+		notifyRandomizerFloorChange(level, true);
 		Dungeon.switchLevel(level, level.fallCell(fallIntoPit));
 	}
 
@@ -771,6 +784,7 @@ public class InterlevelScene extends PixelScene {
 
 		LevelTransition destTransition = level.getTransition(curTransition.destType);
 		curTransition = null;
+		notifyRandomizerFloorChange(level, true);
 		Dungeon.switchLevel(level, destTransition.cell());
 	}
 
@@ -787,6 +801,7 @@ public class InterlevelScene extends PixelScene {
 			level = Dungeon.newLevel();
 		}
 
+		notifyRandomizerFloorChange(level, true);
 		Dungeon.switchLevel(level, returnPos);
 	}
 
@@ -799,9 +814,12 @@ public class InterlevelScene extends PixelScene {
 		Dungeon.loadGame(GamesInProgress.curSlot);
 		if (Dungeon.depth == -1) {
 			Dungeon.depth = Statistics.deepestFloor;
-			Dungeon.switchLevel(Dungeon.loadLevel(GamesInProgress.curSlot), -1);
+			Level level = Dungeon.loadLevel(GamesInProgress.curSlot);
+			notifyRandomizerFloorChange(level, false);
+			Dungeon.switchLevel(level, -1);
 		} else {
 			Level level = Dungeon.loadLevel(GamesInProgress.curSlot);
+			notifyRandomizerFloorChange(level, false);
 			Dungeon.switchLevel(level, Dungeon.hero.pos);
 		}
 	}
@@ -873,6 +891,7 @@ public class InterlevelScene extends PixelScene {
 		SpecialRoom.resetPitRoom(Dungeon.depth + 1);
 
 		Level level = Dungeon.newLevel();
+		notifyRandomizerFloorChange(level, true);
 		Dungeon.switchLevel(level, level.entrance());
 	}
 

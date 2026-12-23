@@ -254,6 +254,7 @@ public class Badges {
 	}
 	
 	private static HashSet<Badge> global;
+	private static String loadedFile = null;
 	private static HashSet<Badge> local = new HashSet<>();
 	
 	private static boolean saveNeeded = false;
@@ -269,9 +270,9 @@ public class Badges {
 	public static final String MODDED_BADGES_FILE     = "modded_badges.dat";
 
 	private static String getBadgesFile() {
-		if (SPDSettings.moddedMode()) {
+		if (Dungeon.isModdedRun() || SPDSettings.moddedMode()) {
 			return MODDED_BADGES_FILE;
-		} else if (SPDSettings.randomizerMode()) {
+		} else if (Dungeon.isRandomizerRun() || SPDSettings.randomizerMode()) {
 			return RANDOMIZER_BADGES_FILE;
 		} else if (SPDSettings.customMode()) {
 			return CUSTOM_BADGES_FILE;
@@ -344,14 +345,17 @@ public class Badges {
 	}
 	
 	public static void loadGlobal() {
-		if (global == null) {
+		String targetFile = getBadgesFile();
+		if (global == null || !targetFile.equals(loadedFile)) {
+			loadedFile = targetFile;
 			try {
-				Bundle bundle = FileUtils.bundleFromFile( getBadgesFile() );
+				Bundle bundle = FileUtils.bundleFromFile( targetFile );
 				global = restore( bundle );
 
 			} catch (IOException e) {
 				global = new HashSet<>();
 			}
+			saveNeeded = false;
 		}
 	}
 
@@ -361,12 +365,20 @@ public class Badges {
 
 	public static void saveGlobal(boolean force) {
 		if (saveNeeded || force) {
+			if (global == null) {
+				if (!force) {
+					saveNeeded = false;
+					return;
+				}
+				loadGlobal();
+			}
 			
 			Bundle bundle = new Bundle();
 			store( bundle, global );
 			
 			try {
-				FileUtils.bundleToFile(getBadgesFile(), bundle);
+				String targetFile = loadedFile != null ? loadedFile : getBadgesFile();
+				FileUtils.bundleToFile(targetFile, bundle);
 				saveNeeded = false;
 			} catch (IOException e) {
 				ShatteredPixelDungeon.reportException(e);
@@ -377,13 +389,18 @@ public class Badges {
 	//clears all loaded data
 	public static void unload(){
 		global = null;
+		loadedFile = null;
 		local.clear();
 		saveNeeded = false;
 	}
 
 	public static int totalUnlocked(boolean global){
-		if (global) return Badges.global.size();
-		else        return Badges.local.size();
+		if (global) {
+			loadGlobal();
+			return Badges.global.size();
+		} else {
+			return Badges.local.size();
+		}
 	}
 
 	public static void validateMonstersSlain() {
@@ -1230,6 +1247,7 @@ public class Badges {
 	}
 	
 	public static boolean isUnlocked( Badge badge ) {
+		loadGlobal();
 		return global.contains( badge );
 	}
 	
@@ -1245,19 +1263,23 @@ public class Badges {
 	}
 	
 	public static void unlock( Badge badge ){
+		loadGlobal();
 		// Prevent unlocking badges in:
 		// 1. Custom seed runs (seeded/daily dungeons)
 		// 2. Custom modifier runs (with gameplay modifiers)
-		// 3. But allow JOURNAL badges and LOCAL badges always
-		if (!isUnlocked(badge) && (badge.type == BadgeType.JOURNAL ||
-			(Dungeon.customSeedText.isEmpty() && !Dungeon.isCustomRun()))){
+		// 3. But allow JOURNAL badges always, and allow Randomizer runs to unlock into isolated randomizer_badges.dat
+		if (!global.contains(badge) && (badge.type == BadgeType.JOURNAL
+			|| Dungeon.isRandomizerRun()
+			|| (Dungeon.customSeedText.isEmpty() && !Dungeon.isCustomRun()))){
 			global.add( badge );
 			saveNeeded = true;
 		}
 	}
 
 	public static List<Badge> filterReplacedBadges( boolean global ) {
-
+		if (global) {
+			loadGlobal();
+		}
 		ArrayList<Badge> badges = new ArrayList<>(global ? Badges.global : Badges.local);
 
 		Iterator<Badge> iterator = badges.iterator();

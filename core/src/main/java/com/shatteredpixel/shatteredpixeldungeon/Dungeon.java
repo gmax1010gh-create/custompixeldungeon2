@@ -234,13 +234,72 @@ public class Dungeon {
 	// Custom run system
 	public static com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig customRunConfig = null;
 	public static com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunStatistics customRunStats = null;
+	public static boolean randomizerRun = false;
+	private static boolean randomizerRunRecorded = false;
 
 	/**
 	 * Check if current game is a custom run.
 	 * Always use this method instead of checking customRunConfig != null directly.
 	 */
 	public static boolean isCustomRun() {
-		return customRunConfig != null && customRunConfig.isCustomRun;
+		return customRunConfig != null && customRunConfig.isCustomRun && !moddedRun;
+	}
+
+	/**
+	 * Check if current game is a standalone Randomizer run.
+	 */
+	public static boolean isRandomizerRun() {
+		return randomizerRun && customRunConfig != null && !moddedRun;
+	}
+
+	/**
+	 * Clears all runtime randomizer state and resets all sub-randomizers so state never leaks across modes.
+	 */
+	public static void clearRandomizerState() {
+		randomizerRun = false;
+		randomizerRunRecorded = false;
+		customRunConfig = null;
+		customRunStats = null;
+		shuffledBosses = null;
+		try {
+			com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.RandomizationCoordinator.get().fullReset();
+		} catch (Throwable ignored) {}
+		try {
+			com.shatteredpixel.shatteredpixeldungeon.customruns.RandomizationManager.reset();
+		} catch (Throwable ignored) {}
+		try {
+			com.shatteredpixel.shatteredpixeldungeon.mechanics.SurpriseEvents.reset();
+		} catch (Throwable ignored) {}
+	}
+
+	/**
+	 * Records a completed Randomizer run exactly once (scoring, rewards, leaderboard, achievements).
+	 */
+	public static void recordRandomizerRunOnce(boolean won) {
+		if (!isRandomizerRun() || randomizerRunRecorded || customRunConfig == null) {
+			return;
+		}
+		if (customRunStats == null) {
+			customRunStats = new com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunStatistics();
+		}
+		customRunStats.gameWon = won;
+		customRunStats.ascended = Statistics.ascended;
+		customRunStats.deepestFloor = Math.max(customRunStats.deepestFloor, Statistics.deepestFloor);
+		customRunStats.goldCollected = Math.max(customRunStats.goldCollected, Statistics.goldCollected);
+		customRunStats.enemiesSlain = Math.max(customRunStats.enemiesSlain, Statistics.enemiesSlain);
+		customRunStats.duration = Math.max(customRunStats.duration, Statistics.duration);
+		if (customRunConfig.randomization != null) {
+			customRunStats.usedRandomHero = customRunConfig.randomization.randomHeroClass;
+			customRunStats.chaosLevel = customRunConfig.randomization.getChaosPercentage();
+		}
+
+		randomizerRunRecorded = true;
+		try {
+			com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunScoring.recordCompletedRun(
+					customRunConfig, customRunStats, won);
+		} catch (Throwable t) {
+			ShatteredPixelDungeon.reportException(t);
+		}
 	}
 
 	// Customizer system
@@ -269,6 +328,12 @@ public class Dungeon {
 		} else if (!SPDSettings.customSeed().isEmpty()) {
 			customSeedText = SPDSettings.customSeed();
 			seed = DungeonSeed.convertFromText(customSeedText);
+		} else if (SPDSettings.randomizerMode() && customRunConfig != null
+				&& customRunConfig.randomization != null
+				&& customRunConfig.randomization.customSeedText != null
+				&& !customRunConfig.randomization.customSeedText.isEmpty()) {
+			customSeedText = customRunConfig.randomization.customSeedText;
+			seed = DungeonSeed.convertFromText(customSeedText);
 		} else {
 			customSeedText = "";
 			seed = DungeonSeed.randomSeed();
@@ -284,11 +349,14 @@ public class Dungeon {
 		// Reset resurrection counter and challenge session flags for new run
 		resurrectionCount = 0;
 		noSaveViolated = false;
+		randomizerRunRecorded = false;
 
-		// Determine modded state from both mode flag and active slot range
+		// Determine modded and randomizer state from both mode flag and active slot range
+		boolean isRandSlot = GamesInProgress.isRandomizerSlot(GamesInProgress.curSlot);
 		moddedRun = GamesInProgress.isModdedSlot(GamesInProgress.curSlot) || SPDSettings.moddedMode();
 		activeModManifest.clear();
 		if (moddedRun) {
+			randomizerRun = false;
 			SPDSettings.moddedMode(true);
 			try {
 				for (com.shatteredpixel.shatteredpixeldungeon.mods.Mod m :
@@ -297,31 +365,70 @@ public class Dungeon {
 				}
 			} catch (Throwable ignored) {
 			}
+		} else {
+			randomizerRun = isRandSlot || SPDSettings.randomizerMode();
 		}
 
 		// Begin per-run snapshot ONLY in pure custom mode (never modded or randomizer)
-		if (SPDSettings.customMode() && !moddedRun && !SPDSettings.randomizerMode()
+		if (SPDSettings.customMode() && !moddedRun && !randomizerRun
 				&& !com.shatteredpixel.shatteredpixeldungeon.Customizations.hasActiveEnabledMods()) {
 			com.shatteredpixel.shatteredpixeldungeon.Customizations.beginRunFromSettings();
 		} else {
 			com.shatteredpixel.shatteredpixeldungeon.Customizations.clearActive();
 		}
 
-		// Initialize custom run system if configured
-		// Note: customRunConfig should be set externally before calling init()
-		// If a custom run is active, initialize statistics
-		if (!moddedRun && customRunConfig != null && customRunConfig.isCustomRun) {
+		// Strictly isolate Randomizer config/state from Normal, Custom, and Modded modes
+		if (randomizerRun) {
+			SPDSettings.randomizerMode(true);
+			if (customRunConfig == null) {
+				String draft = SPDSettings.randomizerDraft();
+				if (draft != null && !draft.isEmpty()) {
+					try {
+						customRunConfig = com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig.fromJson(draft);
+					} catch (Throwable ignored) {
+						customRunConfig = null;
+					}
+				}
+				if (customRunConfig == null) {
+					customRunConfig = new com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig();
+				}
+			}
+			if (customRunConfig.randomization == null) {
+				customRunConfig.randomization = new com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig.RandomizationModifiers();
+			}
+			customRunConfig.isRandomizerRun = true;
+			customRunConfig.isCustomRun = true;
+
+			// Honor randomizer customSeedText when SPDSettings.customSeed() is not set
+			if (!daily && SPDSettings.customSeed().isEmpty()
+					&& customRunConfig.randomization.customSeedText != null
+					&& !customRunConfig.randomization.customSeedText.isEmpty()) {
+				try {
+					customSeedText = customRunConfig.randomization.customSeedText;
+					seed = DungeonSeed.convertFromText(customSeedText);
+				} catch (Exception ignored) {
+				}
+			}
+
+			customRunConfig.configSeed = seed;
+			customRunStats = new com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunStatistics();
+			customRunStats.reset();
+
+			com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.RandomizationCoordinator
+					.get().initialize(customRunConfig, seed);
+			com.shatteredpixel.shatteredpixeldungeon.customruns.RandomizationManager
+					.get().initializeFromCustomRun(customRunConfig);
+		} else if (!moddedRun && GamesInProgress.isCustomSlot(GamesInProgress.curSlot)
+				&& customRunConfig != null && customRunConfig.isCustomRun && !customRunConfig.isRandomizerRun) {
 			customRunStats = new com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunStatistics();
 			customRunStats.reset();
 		} else {
-			customRunConfig = null;
-			customRunStats = null;
+			clearRandomizerState();
 		}
 
-		// Enable customizer systems whenever pure Custom Mode, challenges, or randomization are active
-		customizerActive = !moddedRun && (SPDSettings.customMode()
-				|| com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.isAnyChallengeActive()
-				|| com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.isAnyRandomizationActive());
+		// Enable customizer systems whenever pure Custom Mode or custom challenges are active
+		customizerActive = !moddedRun && !randomizerRun && (SPDSettings.customMode()
+				|| com.shatteredpixel.shatteredpixeldungeon.customizer.CustomizerSettings.isAnyChallengeActive());
 
 		turnCount = 0;
 		gameStartTime = System.currentTimeMillis();
@@ -391,169 +498,24 @@ public class Dungeon {
 
 		Badges.reset();
 
-		// === CUSTOM RUN: HERO RANDOMIZATION INTEGRATION ===
-		// Apply randomization settings from CustomRunConfig only in randomizer/custom runs (never modded or normal)
-		boolean isCustom = !moddedRun && isCustomRun() && customRunConfig != null;
-		boolean allowLegacyRand = !moddedRun && (isCustom || SPDSettings.randomizerMode());
-
-		// 1. Random Hero Class Selection
-		if (isCustom && customRunConfig.randomization.randomHeroClass) {
-			GamesInProgress.selectedClass = getRandomHeroClass();
-		} else if (allowLegacyRand && CustomizerSettings.isRandomHeroClassEnabled()) {
-			GamesInProgress.selectedClass = getRandomHeroClass();
+		// === RANDOMIZER RUN: HERO RANDOMIZATION INTEGRATION ===
+		if (isRandomizerRun() && customRunConfig.randomization.randomHeroClass) {
+			GamesInProgress.selectedClass =
+					com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.HeroRandomizer
+							.pickRandomHeroClass(seed, false);
 		}
 
 		// Initialize hero with selected (or randomized) class
 		GamesInProgress.selectedClass.initHero(hero);
 
-		// 2. Random Starting Gear
-		if (isCustom && customRunConfig.randomization.randomStartingGear) {
-			randomizeHeroEquipment(hero);
-		} else if (allowLegacyRand && CustomizerSettings.isRandomEquipmentEnabled()) {
-			randomizeHeroEquipment(hero);
+		if (isRandomizerRun()) {
+			com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.RandomizationCoordinator
+					.get().onHeroCreated(hero);
 		}
 
-		// 3. Random Talent Tree
-		if (isCustom && customRunConfig.randomization.randomTalentTree) {
-			randomizeHeroTalents(hero);
-		} else if (allowLegacyRand && CustomizerSettings.isRandomTalentsEnabled()) {
-			randomizeHeroTalents(hero);
-		}
-
-		// 4. Random Hero Stats (NEW - intensity-based)
-		if (isCustom && customRunConfig.randomization.randomHeroStats) {
-			randomizeHeroStats(hero, customRunConfig.randomization.randomHeroStatsIntensity);
-		}
-
-		// PHASE 5: Apply Challenge Mode Enforcement
-		if (!moddedRun) {
+		// PHASE 5: Apply Challenge Mode Enforcement (pure Custom Mode only)
+		if (!moddedRun && !randomizerRun) {
 			applyChallengeModifiers(hero);
-		}
-	}
-
-	/**
-	 * Randomly selects a hero class from all available classes.
-	 * Uses seeded RNG for deterministic runs.
-	 */
-	private static HeroClass getRandomHeroClass() {
-		HeroClass[] allClasses = HeroClass.values();
-		return allClasses[Random.Int(allClasses.length)];
-	}
-
-	/**
-	 * Randomizes hero starting equipment with tier-appropriate items.
-	 * Replaces starting weapon, armor, and artifacts with random equivalents.
-	 */
-	private static void randomizeHeroEquipment(Hero hero) {
-		// Generate tier 1 random weapon (tier 0 = starting tier)
-		com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon randomWeapon = com.shatteredpixel.shatteredpixeldungeon.items.Generator
-				.randomWeapon(0);
-		if (randomWeapon != null) {
-			randomWeapon.identify();
-			hero.belongings.weapon = randomWeapon;
-		}
-
-		// Generate tier 1 random armor (cloth armor is tier 1)
-		com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor randomArmor = com.shatteredpixel.shatteredpixeldungeon.items.Generator
-				.randomArmor(0);
-		if (randomArmor != null) {
-			randomArmor.identify();
-			hero.belongings.armor = randomArmor;
-		}
-
-		// 50% chance to replace artifact with a random one
-		if (Random.Int(2) == 0 && hero.belongings.artifact != null) {
-			com.shatteredpixel.shatteredpixeldungeon.items.Item randomArtifact = com.shatteredpixel.shatteredpixeldungeon.items.Generator
-					.random(
-							com.shatteredpixel.shatteredpixeldungeon.items.Generator.Category.ARTIFACT);
-			if (randomArtifact instanceof com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact) {
-				randomArtifact.identify();
-				hero.belongings.artifact = (com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact) randomArtifact;
-				hero.belongings.artifact.activate(hero);
-			}
-		}
-	}
-
-	/**
-	 * Randomizes hero talent selections.
-	 * Shuffles available talents to create varied build options.
-	 */
-	private static void randomizeHeroTalents(Hero hero) {
-		// Talent randomization would require deep integration with the talent system
-		// For now, we'll leave this as a placeholder for future implementation
-		// Full implementation would involve:
-		// 1. Collecting all available talents for the hero's class
-		// 2. Randomly shuffling which talents appear at each tier
-		// 3. Preserving talent tier structure and dependencies
-		// This is a complex feature that requires careful balancing
-	}
-
-	/**
-	 * Randomizes hero base stats based on intensity setting.
-	 * Intensity levels:
-	 * - 0 (Low): 75-100% of normal stats
-	 * - 1 (Medium): 50-150% of normal stats
-	 * - 2 (High): 25-200% of normal stats
-	 *
-	 * Ensures minimum viable stats to prevent unwinnable scenarios.
-	 */
-	private static void randomizeHeroStats(Hero hero, int intensity) {
-		float minMultiplier, maxMultiplier;
-
-		switch (intensity) {
-			case 0: // Low intensity
-				minMultiplier = 0.75f;
-				maxMultiplier = 1.00f;
-				break;
-			case 1: // Medium intensity
-				minMultiplier = 0.50f;
-				maxMultiplier = 1.50f;
-				break;
-			case 2: // High intensity
-				minMultiplier = 0.25f;
-				maxMultiplier = 2.00f;
-				break;
-			default:
-				return; // Invalid intensity, skip randomization
-		}
-
-		// Randomize Health (HT)
-		float htMultiplier = minMultiplier + Random.Float() * (maxMultiplier - minMultiplier);
-		int newHT = Math.round(hero.HT * htMultiplier);
-		newHT = Math.max(newHT, 5); // Minimum 5 HP to ensure survivability
-		hero.HT = newHT;
-		hero.HP = newHT;
-
-		// Randomize Strength (STR)
-		float strMultiplier = minMultiplier + Random.Float() * (maxMultiplier - minMultiplier);
-		int newSTR = Math.round(Hero.STARTING_STR * strMultiplier);
-		newSTR = Math.max(newSTR, 10); // Minimum 10 STR (never go below 10)
-		hero.STR = newSTR;
-
-		// Randomize accuracy (attackSkill) - reflection required for private field
-		try {
-			java.lang.reflect.Field attackField = Hero.class.getDeclaredField("attackSkill");
-			attackField.setAccessible(true);
-			int baseAttack = attackField.getInt(hero);
-			float attackMultiplier = minMultiplier + Random.Float() * (maxMultiplier - minMultiplier);
-			int newAttack = Math.round(baseAttack * attackMultiplier);
-			newAttack = Math.max(newAttack, 5); // Minimum 5 to hit enemies occasionally
-			attackField.setInt(hero, newAttack);
-		} catch (Exception e) {
-			// If reflection fails, skip attack skill randomization
-		}
-
-		// Randomize evasion (defenseSkill) - reflection required for private field
-		try {
-			java.lang.reflect.Field defenseField = Hero.class.getDeclaredField("defenseSkill");
-			defenseField.setAccessible(true);
-			int baseDefense = defenseField.getInt(hero);
-			float defenseMultiplier = minMultiplier + Random.Float() * (maxMultiplier - minMultiplier);
-			int newDefense = Math.round(baseDefense * defenseMultiplier);
-			newDefense = Math.max(newDefense, 2); // Minimum 2 to have some dodge chance
-			defenseField.setInt(hero, newDefense);
-		} catch (Exception e) {
-			// If reflection fails, skip defense skill randomization
 		}
 	}
 
@@ -585,13 +547,10 @@ public class Dungeon {
 		Dungeon.level = null;
 		Actor.clear();
 
-		// Reset randomized theme for new level
-		Level.resetRandomizedTheme();
-
 		Level level;
 		if (branch == 0) {
 			// Check if randomization is enabled for level types
-			boolean useRandomLevels = isCustomRun() && customRunConfig != null &&
+			boolean useRandomLevels = isRandomizerRun() &&
 					customRunConfig.randomization.randomLevelTypes;
 
 			if (useRandomLevels) {
@@ -709,7 +668,7 @@ public class Dungeon {
 	 */
 	private static Level getDefaultLevel(int depth) {
 		// Check if boss randomization is enabled
-		boolean randomBosses = isCustomRun() && customRunConfig != null &&
+		boolean randomBosses = isRandomizerRun() &&
 				customRunConfig.randomization.randomBossEncounters;
 
 		// Handle boss floor logic with randomization
@@ -762,18 +721,29 @@ public class Dungeon {
 
 	/**
 	 * Returns a randomized boss level for the given boss floor.
-	 * Ensures all bosses appear exactly once across the 5 boss floors.
+	 * Ensures all bosses appear exactly once across the 5 boss floors using deterministic seeded shuffle.
 	 */
 	private static Level getRandomBossLevel(int depth) {
-		// Initialize shuffled boss list if needed
+		// Initialize shuffled boss list deterministically if needed
 		if (shuffledBosses == null || shuffledBosses.isEmpty()) {
-			shuffledBosses = new java.util.ArrayList<>();
-			shuffledBosses.add(SewerBossLevel.class);
-			shuffledBosses.add(PrisonBossLevel.class);
-			shuffledBosses.add(CavesBossLevel.class);
-			shuffledBosses.add(CityBossLevel.class);
-			shuffledBosses.add(HallsBossLevel.class);
-			com.watabou.utils.Random.shuffle(shuffledBosses);
+			try {
+				java.util.List<Class<? extends Level>> fromCoord =
+						com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.RandomizationCoordinator
+								.get().getDungeonRandomizer().getShuffledBossLevels();
+				if (fromCoord != null && !fromCoord.isEmpty()) {
+					shuffledBosses = new java.util.ArrayList<>(fromCoord);
+				}
+			} catch (Throwable ignored) {
+			}
+			if (shuffledBosses == null || shuffledBosses.isEmpty()) {
+				shuffledBosses = new java.util.ArrayList<>();
+				shuffledBosses.add(SewerBossLevel.class);
+				shuffledBosses.add(PrisonBossLevel.class);
+				shuffledBosses.add(CavesBossLevel.class);
+				shuffledBosses.add(CityBossLevel.class);
+				shuffledBosses.add(HallsBossLevel.class);
+				java.util.Collections.shuffle(shuffledBosses, new java.util.Random(seed ^ 0xB055L));
+			}
 		}
 
 		// Map depth to boss index (5=0, 10=1, 15=2, 20=3, 25=4)
@@ -1091,6 +1061,9 @@ public class Dungeon {
 	// custom run system
 	private static final String CUSTOM_RUN_CONFIG = "custom_run_config";
 	private static final String CUSTOM_RUN_STATS = "custom_run_stats";
+	public static final String RANDOMIZER_RUN = "randomizer_run";
+	public static final String SHUFFLED_BOSSES = "shuffled_bosses";
+	private static final String RANDOMIZER_RUN_RECORDED = "randomizer_run_recorded";
 	// customizer system
 	private static final String CUSTOMIZER_ACTIVE = "customizer_active";
 	private static final String TURN_COUNT = "turn_count";
@@ -1121,7 +1094,9 @@ public class Dungeon {
 			bundle.put(RESURRECTION_COUNT, resurrectionCount);
 
 			boolean isModdedSave = GamesInProgress.isModdedSlot(save) || moddedRun;
+			boolean isRandomizerSave = !isModdedSave && (GamesInProgress.isRandomizerSlot(save) || isRandomizerRun());
 			bundle.put(MODDED_RUN, isModdedSave);
+			bundle.put(RANDOMIZER_RUN, isRandomizerSave);
 			if (isModdedSave) {
 				if (activeModManifest.isEmpty()) {
 					try {
@@ -1133,8 +1108,8 @@ public class Dungeon {
 					}
 				}
 				bundle.put(ACTIVE_MODS, activeModManifest.toArray(new String[0]));
-			} else {
-				// save per-run customization snapshot ONLY on non-modded saves
+			} else if (!isRandomizerSave) {
+				// save per-run customization snapshot ONLY on pure custom / non-modded, non-randomizer saves
 				Bundle cust = com.shatteredpixel.shatteredpixeldungeon.Customizations.saveActiveToBundle();
 				if (cust != null)
 					bundle.put(CUSTOMIZATIONS, cust);
@@ -1187,20 +1162,36 @@ public class Dungeon {
 			Badges.saveLocal(badges);
 			bundle.put(BADGES, badges);
 
-			// Save custom run data if active
-			if (!isModdedSave && isCustomRun()) {
-				Bundle customConfig = new Bundle();
-				customRunConfig.storeInBundle(customConfig);
-				bundle.put(CUSTOM_RUN_CONFIG, customConfig);
-
-				Bundle customStats = new Bundle();
-				customRunStats.storeInBundle(customStats);
-				bundle.put(CUSTOM_RUN_STATS, customStats);
+			// Save randomizer state strictly for randomizer saves
+			if (isRandomizerSave) {
+				if (customRunConfig != null) {
+					Bundle customConfig = new Bundle();
+					customRunConfig.storeInBundle(customConfig);
+					bundle.put(CUSTOM_RUN_CONFIG, customConfig);
+				}
+				if (customRunStats != null) {
+					Bundle customStats = new Bundle();
+					customRunStats.storeInBundle(customStats);
+					bundle.put(CUSTOM_RUN_STATS, customStats);
+				}
+				if (shuffledBosses != null && !shuffledBosses.isEmpty()) {
+					String[] bossNames = new String[shuffledBosses.size()];
+					for (int i = 0; i < shuffledBosses.size(); i++) {
+						bossNames[i] = shuffledBosses.get(i).getName();
+					}
+					bundle.put(SHUFFLED_BOSSES, bossNames);
+				}
+				bundle.put(RANDOMIZER_RUN_RECORDED, randomizerRunRecorded);
+				try {
+					com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.RandomizationCoordinator
+							.get().storeStateInBundle(bundle);
+				} catch (Throwable ignored) {
+				}
 			}
 
-			// Save customizer state if active
-			bundle.put(CUSTOMIZER_ACTIVE, !isModdedSave && customizerActive);
-			if (!isModdedSave && customizerActive) {
+			// Save customizer state if active (never in modded or randomizer saves)
+			bundle.put(CUSTOMIZER_ACTIVE, !isModdedSave && !isRandomizerSave && customizerActive);
+			if (!isModdedSave && !isRandomizerSave && customizerActive) {
 				bundle.put(TURN_COUNT, turnCount);
 				bundle.put(GAME_START_TIME, gameStartTime);
 			}
@@ -1261,10 +1252,12 @@ public class Dungeon {
 		dailyReplay = bundle.getBoolean(DAILY_REPLAY);
 
 		// Enforce mode isolation strictly by save slot range
-		moddedRun = GamesInProgress.isModdedSlot(save) || (bundle.contains(MODDED_RUN) && bundle.getBoolean(MODDED_RUN));
+		boolean isModSlot = GamesInProgress.isModdedSlot(save);
+		boolean isRandSlot = !isModSlot && GamesInProgress.isRandomizerSlot(save);
+		moddedRun = isModSlot || (bundle.contains(MODDED_RUN) && bundle.getBoolean(MODDED_RUN));
 		activeModManifest.clear();
-		if (GamesInProgress.isModdedSlot(save) || moddedRun) {
-			moddedRun = true;
+		if (moddedRun) {
+			randomizerRun = false;
 			SPDSettings.moddedMode(true);
 			com.shatteredpixel.shatteredpixeldungeon.Customizations.clearActive();
 			if (bundle.contains(ACTIVE_MODS)) {
@@ -1273,14 +1266,17 @@ public class Dungeon {
 					java.util.Collections.addAll(activeModManifest, mods);
 				}
 			}
-		} else if (GamesInProgress.isRandomizerSlot(save)) {
+		} else if (isRandSlot) {
+			randomizerRun = true;
 			SPDSettings.randomizerMode(true);
 			com.shatteredpixel.shatteredpixeldungeon.Customizations.clearActive();
 		} else if (GamesInProgress.isCustomSlot(save)) {
+			randomizerRun = false;
 			SPDSettings.customMode(true);
 			com.shatteredpixel.shatteredpixeldungeon.Customizations
 					.restoreActiveFromBundle(bundle.getBundle(CUSTOMIZATIONS));
 		} else {
+			randomizerRun = false;
 			SPDSettings.clearAllModes();
 			com.shatteredpixel.shatteredpixeldungeon.Customizations.clearActive();
 		}
@@ -1375,39 +1371,98 @@ public class Dungeon {
 		Statistics.restoreFromBundle(bundle);
 		Generator.restoreFromBundle(bundle);
 
-		// Restore custom run data if present
-		if (bundle.contains(CUSTOM_RUN_CONFIG)) {
-			try {
-				customRunConfig = new com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig();
-				customRunConfig.restoreFromBundle(bundle.getBundle(CUSTOM_RUN_CONFIG));
-			} catch (Exception e) {
-				// If restoration fails, disable custom run
-				customRunConfig = null;
-				e.printStackTrace();
-			}
-		} else {
-			customRunConfig = null;
-		}
-
-		if (bundle.contains(CUSTOM_RUN_STATS)) {
-			try {
-				customRunStats = new com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunStatistics();
-				customRunStats.restoreFromBundle(bundle.getBundle(CUSTOM_RUN_STATS));
-			} catch (Exception e) {
-				// If restoration fails, reset stats
-				if (isCustomRun()) {
-					customRunStats = new com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunStatistics();
-				} else {
-					customRunStats = null;
+		// Strictly restore randomizer state ONLY for randomizer slots; clear for all other modes
+		if (isRandSlot) {
+			randomizerRun = true;
+			if (bundle.contains(CUSTOM_RUN_CONFIG)) {
+				try {
+					customRunConfig = new com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig();
+					customRunConfig.restoreFromBundle(bundle.getBundle(CUSTOM_RUN_CONFIG));
+				} catch (Exception e) {
+					customRunConfig = null;
+					e.printStackTrace();
 				}
-				e.printStackTrace();
+			} else {
+				customRunConfig = null;
+			}
+			if (customRunConfig == null) {
+				String draft = SPDSettings.randomizerDraft();
+				if (draft != null && !draft.isEmpty()) {
+					try {
+						customRunConfig = com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig.fromJson(draft);
+					} catch (Throwable ignored) {
+						customRunConfig = null;
+					}
+				}
+			}
+			if (customRunConfig == null) {
+				customRunConfig = new com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig();
+			}
+			if (customRunConfig.randomization == null) {
+				customRunConfig.randomization = new com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig.RandomizationModifiers();
+			}
+			customRunConfig.isRandomizerRun = true;
+			customRunConfig.isCustomRun = true;
+			if (customRunConfig.configSeed == 0) {
+				customRunConfig.configSeed = seed;
+			}
+
+			if (bundle.contains(CUSTOM_RUN_STATS)) {
+				try {
+					customRunStats = new com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunStatistics();
+					customRunStats.restoreFromBundle(bundle.getBundle(CUSTOM_RUN_STATS));
+				} catch (Exception e) {
+					customRunStats = new com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunStatistics();
+					e.printStackTrace();
+				}
+			} else {
+				customRunStats = new com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunStatistics();
+			}
+
+			randomizerRunRecorded = bundle.contains(RANDOMIZER_RUN_RECORDED)
+					&& bundle.getBoolean(RANDOMIZER_RUN_RECORDED);
+
+			// Restore persisted boss shuffle so reloads never duplicate or drop bosses
+			shuffledBosses = null;
+			if (bundle.contains(SHUFFLED_BOSSES)) {
+				String[] bossNames = bundle.getStringArray(SHUFFLED_BOSSES);
+				if (bossNames != null && bossNames.length > 0) {
+					ArrayList<Class<? extends Level>> restored = new ArrayList<>();
+					for (String className : bossNames) {
+						try {
+							Class<?> cls = Class.forName(className);
+							if (Level.class.isAssignableFrom(cls)) {
+								@SuppressWarnings("unchecked")
+								Class<? extends Level> lvlCls = (Class<? extends Level>) cls;
+								restored.add(lvlCls);
+							}
+						} catch (Exception ignored) {
+						}
+					}
+					if (!restored.isEmpty()) {
+						shuffledBosses = restored;
+					}
+				}
+			}
+
+			try {
+				com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.RandomizationCoordinator
+						.get().restoreStateFromBundle(bundle, customRunConfig, seed);
+			} catch (Throwable t) {
+				ShatteredPixelDungeon.reportException(t);
+			}
+			try {
+				com.shatteredpixel.shatteredpixeldungeon.customruns.RandomizationManager
+						.get().initializeFromCustomRun(customRunConfig);
+			} catch (Throwable ignored) {
 			}
 		} else {
-			customRunStats = null;
+			clearRandomizerState();
 		}
 
 		// Restore customizer state (with backward compatibility for old saves)
-		customizerActive = bundle.contains(CUSTOMIZER_ACTIVE) ? bundle.getBoolean(CUSTOMIZER_ACTIVE) : false;
+		customizerActive = !moddedRun && !randomizerRun && bundle.contains(CUSTOMIZER_ACTIVE)
+				&& bundle.getBoolean(CUSTOMIZER_ACTIVE);
 		if (customizerActive) {
 			turnCount = bundle.contains(TURN_COUNT) ? bundle.getInt(TURN_COUNT) : 0;
 			gameStartTime = bundle.contains(GAME_START_TIME) ? bundle.getLong(GAME_START_TIME) : 0;
@@ -1482,6 +1537,30 @@ public class Dungeon {
 			}
 		}
 
+		info.randomizerRun = GamesInProgress.isRandomizerSlot(info.slot)
+				|| (bundle.contains(RANDOMIZER_RUN) && bundle.getBoolean(RANDOMIZER_RUN));
+		if (info.randomizerRun && bundle.contains(CUSTOM_RUN_CONFIG)) {
+			try {
+				com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig cfg =
+						new com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig();
+				cfg.restoreFromBundle(bundle.getBundle(CUSTOM_RUN_CONFIG));
+				info.randomizerChaos = cfg.randomization.getChaosPercentage();
+				info.randomizerActiveCount = cfg.randomization.getActiveCount();
+				info.randomizerSeed = info.seed;
+				info.randomizerSummary = cfg.randomization.getShortSummary();
+			} catch (Exception ignored) {
+				info.randomizerChaos = 0;
+				info.randomizerActiveCount = 0;
+				info.randomizerSeed = info.seed;
+				info.randomizerSummary = "";
+			}
+		} else {
+			info.randomizerChaos = 0;
+			info.randomizerActiveCount = 0;
+			info.randomizerSeed = 0L;
+			info.randomizerSummary = "";
+		}
+
 		Hero.preview(info, bundle.getBundle(HERO));
 		Statistics.preview(info, bundle);
 	}
@@ -1491,6 +1570,10 @@ public class Dungeon {
 			updateLevelExplored();
 			Statistics.gameWon = false;
 			Rankings.INSTANCE.submit(false, cause);
+
+			if (isRandomizerRun()) {
+				recordRandomizerRunOnce(false);
+			}
 
 			// PHASE 5: Delete save from disk if Ironman Mode is enabled in pure custom mode
 			if (com.shatteredpixel.shatteredpixeldungeon.Customizations.isActiveCustomGameplay()
@@ -1519,6 +1602,10 @@ public class Dungeon {
 		}
 
 		Rankings.INSTANCE.submit(true, cause);
+
+		if (isRandomizerRun()) {
+			recordRandomizerRunOnce(true);
+		}
 	}
 
 	public static void updateLevelExplored() {
@@ -1656,9 +1743,6 @@ public class Dungeon {
 		}
 
 		GameScene.afterObserve();
-
-		// RANDOMIZATION: Check for surprise events after observation
-		com.shatteredpixel.shatteredpixeldungeon.mechanics.SurpriseEvents.checkForSurpriseEvent();
 	}
 
 	// we store this to avoid having to re-allocate the array with each pathfind

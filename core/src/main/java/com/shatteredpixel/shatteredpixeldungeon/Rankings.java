@@ -73,18 +73,18 @@ public enum Rankings {
 	private String loadedFile = null;
 
 	public static String getRankingsFile() {
-		if (Dungeon.isModdedRun()) {
+		if (Dungeon.isModdedRun() || SPDSettings.moddedMode()) {
 			return MODDED_RANKINGS_FILE;
-		} else if (SPDSettings.randomizerMode() || Dungeon.isCustomRun()) {
+		} else if (Dungeon.isRandomizerRun() || SPDSettings.randomizerMode()) {
 			return RANDOMIZER_RANKINGS_FILE;
-		} else if (SPDSettings.customMode() || Customizations.isActiveCustomGameplay()) {
+		} else if (Dungeon.isCustomRun() || SPDSettings.customMode() || Customizations.isActiveCustomGameplay()) {
 			return CUSTOM_RANKINGS_FILE;
 		}
 		return RANKINGS_FILE;
 	}
 
 	private static boolean isSpecialRun() {
-		return Dungeon.isModdedRun() || Dungeon.isCustomRun()
+		return Dungeon.isModdedRun() || Dungeon.isRandomizerRun() || Dungeon.isCustomRun()
 				|| SPDSettings.moddedMode() || SPDSettings.randomizerMode() || SPDSettings.customMode();
 	}
 
@@ -282,10 +282,12 @@ public enum Rankings {
 	public static final String HANDLERS     = "handlers";
 	public static final String CHALLENGES   = "challenges";
 	public static final String GAME_VERSION = "game_version";
-	public static final String SEED         = "seed";
-	public static final String CUSTOM_SEED	= "custom_seed";
-	public static final String DAILY	    = "daily";
-	public static final String DAILY_REPLAY	= "daily_replay";
+	public static final String SEED              = "seed";
+	public static final String CUSTOM_SEED       = "custom_seed";
+	public static final String DAILY             = "daily";
+	public static final String DAILY_REPLAY      = "daily_replay";
+	public static final String RANDOMIZER_RUN    = "randomizer_run";
+	public static final String CUSTOM_RUN_CONFIG = "custom_run_config";
 
 	public void saveGameData(Record rec){
 		if (Dungeon.hero == null){
@@ -358,6 +360,13 @@ public enum Rankings {
 		rec.gameData.put( CUSTOM_SEED, Dungeon.customSeedText );
 		rec.gameData.put( DAILY, Dungeon.daily );
 		rec.gameData.put( DAILY_REPLAY, Dungeon.dailyReplay );
+
+		rec.gameData.put( RANDOMIZER_RUN, Dungeon.isRandomizerRun() );
+		if (Dungeon.isRandomizerRun() && Dungeon.customRunConfig != null) {
+			Bundle cfgBundle = new Bundle();
+			Dungeon.customRunConfig.storeInBundle(cfgBundle);
+			rec.gameData.put( CUSTOM_RUN_CONFIG, cfgBundle );
+		}
 	}
 
 	public void loadGameData(Record rec){
@@ -405,6 +414,23 @@ public enum Rankings {
 			Dungeon.customSeedText = "";
 			Dungeon.daily = Dungeon.dailyReplay = false;
 		}
+
+		if (data.contains(RANDOMIZER_RUN) && data.getBoolean(RANDOMIZER_RUN) && data.contains(CUSTOM_RUN_CONFIG)) {
+			try {
+				com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig cfg =
+						new com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig();
+				cfg.restoreFromBundle(data.getBundle(CUSTOM_RUN_CONFIG));
+				cfg.isRandomizerRun = true;
+				Dungeon.customRunConfig = cfg;
+				Dungeon.randomizerRun = true;
+			} catch (Exception ignored) {
+				Dungeon.randomizerRun = false;
+				Dungeon.customRunConfig = null;
+			}
+		} else {
+			Dungeon.randomizerRun = false;
+			Dungeon.customRunConfig = null;
+		}
 	}
 	
 	private static final String RECORDS	= "records";
@@ -437,7 +463,8 @@ public enum Rankings {
 		bundle.put(DAILY_HISTORY_SCORES, scores);
 
 		try {
-			FileUtils.bundleToFile( getRankingsFile(), bundle);
+			String targetFile = loadedFile != null ? loadedFile : getRankingsFile();
+			FileUtils.bundleToFile( targetFile, bundle);
 		} catch (IOException e) {
 			ShatteredPixelDungeon.reportException(e);
 		}

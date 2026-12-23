@@ -94,9 +94,15 @@ public class PrisonBossLevel extends Level {
 		if (state == State.START){
 			Music.INSTANCE.end();
 		} else if (state == State.WON) {
-			Music.INSTANCE.playTracks(PrisonLevel.PRISON_TRACK_LIST, PrisonLevel.PRISON_TRACK_CHANCES, false);
+			String randomTrack = getRandomizedMusicTrack();
+			if (randomTrack != null) {
+				Music.INSTANCE.play(randomTrack, true);
+			} else {
+				Music.INSTANCE.playTracks(PrisonLevel.PRISON_TRACK_LIST, PrisonLevel.PRISON_TRACK_CHANCES, false);
+			}
 		} else {
-			Music.INSTANCE.play(Assets.Music.PRISON_BOSS, true);
+			String randomTrack = getRandomizedMusicTrack();
+			Music.INSTANCE.play(randomTrack != null ? randomTrack : Assets.Music.PRISON_BOSS, true);
 		}
 	}
 
@@ -135,11 +141,17 @@ public class PrisonBossLevel extends Level {
 		
 		//in some states tengu won't be in the world, in others he will be.
 		if (state == State.START || state == State.FIGHT_PAUSE) {
-			tengu = (Tengu)bundle.get( TENGU );
+			Bundlable restored = bundle.get( TENGU );
+			if (restored instanceof Mob) {
+				tengu = (Mob) restored;
+			} else {
+				tengu = new Tengu();
+				scaleBossForRandomizer(tengu);
+			}
 		} else {
 			for (Mob mob : mobs){
 				if (mob instanceof Tengu) {
-					tengu = (Tengu) mob;
+					tengu = mob;
 					break;
 				}
 			}
@@ -596,32 +608,10 @@ public class PrisonBossLevel extends Level {
 	
 	@Override
 	protected void createMobs() {
-		// Check if boss randomization is enabled
-		boolean useRandomBoss = Dungeon.isCustomRun() && Dungeon.customRunConfig != null &&
-							   Dungeon.customRunConfig.randomization.shuffledBosses;
-
-		if (useRandomBoss) {
-			// Use RandomizationManager to get a random boss
-			com.shatteredpixel.shatteredpixeldungeon.customruns.RandomizationManager randomMgr =
-				com.shatteredpixel.shatteredpixeldungeon.customruns.RandomizationManager.get();
-			if (randomMgr != null) {
-				randomMgr.initializeFromCustomRun(Dungeon.customRunConfig);
-				Class<? extends Mob> randomBossClass = randomMgr.getRandomBoss(Dungeon.depth);
-				try {
-					Mob randomBoss = randomBossClass.getDeclaredConstructor().newInstance();
-					tengu = randomBoss;  // Store as tengu field for compatibility
-				} catch (Exception e) {
-					// Fallback to Tengu if instantiation fails
-					tengu = new Tengu();
-				}
-			} else {
-				// Fallback to default boss
-				tengu = new Tengu();
-			}
-		} else {
-			// Use default boss: Tengu
-			tengu = new Tengu(); //We want to keep track of tengu independently of other mobs, he's not always in the level.
-		}
+		// Shuffled boss arenas are handled cleanly by Dungeon.getRandomBossLevel(depth).
+		// Always spawn native Tengu for this arena and scale fairly to Dungeon.depth.
+		tengu = new Tengu(); //We want to keep track of tengu independently of other mobs, he's not always in the level.
+		scaleBossForRandomizer(tengu);
 	}
 	
 	public Actor addRespawner() {

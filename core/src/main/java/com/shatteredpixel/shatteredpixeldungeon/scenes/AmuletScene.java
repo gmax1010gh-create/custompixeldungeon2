@@ -61,6 +61,7 @@ public class AmuletScene extends PixelScene {
 
 	StyledButton btnExit = null;
 	StyledButton btnStay = null;
+	StyledButton btnResults = null;
 	
 	@Override
 	public void create() {
@@ -81,8 +82,12 @@ public class AmuletScene extends PixelScene {
 				Dungeon.win( Amulet.class );
 				Dungeon.deleteGame( GamesInProgress.curSlot, true );
 				Badges.saveGlobal();
+				if (Dungeon.isRandomizerRun()) {
+					Dungeon.recordRandomizerRunOnce(true);
+				}
 				btnExit.enable(false);
 				btnStay.enable(false);
+				if (btnResults != null) btnResults.enable(false);
 
 				AmuletScene.this.add(new Delayer(0.1f){
 					@Override
@@ -115,19 +120,37 @@ public class AmuletScene extends PixelScene {
 				onBackPressed();
 				btnExit.enable(false);
 				btnStay.enable(false);
+				if (btnResults != null) btnResults.enable(false);
 			}
 		};
 		btnStay.icon(Icons.CLOSE.get());
 		btnStay.setSize( WIDTH, BTN_HEIGHT );
 		add( btnStay );
 
+		if (Dungeon.isRandomizerRun() && Dungeon.customRunConfig != null && Dungeon.customRunStats != null) {
+			btnResults = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Randomizer Results") {
+				@Override
+				protected void onClick() {
+					Dungeon.recordRandomizerRunOnce(true);
+					com.shatteredpixel.shatteredpixeldungeon.windows.WndCustomizationBase.showModal(
+							new com.shatteredpixel.shatteredpixeldungeon.windows.WndCustomRunResults(
+									Dungeon.customRunConfig, Dungeon.customRunStats, true));
+				}
+			};
+			btnResults.icon(Icons.RANKINGS.get());
+			btnResults.textColor(0xFFD060);
+			btnResults.setSize( WIDTH, BTN_HEIGHT );
+			add( btnResults );
+		}
+
 		RectF insets = getCommonInsets();
 		int w = (int) (Camera.main.width - insets.left + insets.right);
 		int h = (int) (Camera.main.height - insets.top + insets.bottom);
 
+		float extraBtn = btnResults != null ? SMALL_GAP + btnResults.height() : 0f;
 		float height;
 		if (noText) {
-			height = amulet.height + LARGE_GAP + btnExit.height() + SMALL_GAP + btnStay.height();
+			height = amulet.height + LARGE_GAP + btnExit.height() + SMALL_GAP + btnStay.height() + extraBtn;
 			
 			amulet.x = insets.left + (w - amulet.width) / 2;
 			amulet.y = insets.top + (h - height) / 2;
@@ -137,7 +160,7 @@ public class AmuletScene extends PixelScene {
 			btnStay.setPos( btnExit.left(), btnExit.bottom() + SMALL_GAP );
 			
 		} else {
-			height = amulet.height + LARGE_GAP + text.height() + LARGE_GAP + btnExit.height() + SMALL_GAP + btnStay.height();
+			height = amulet.height + LARGE_GAP + text.height() + LARGE_GAP + btnExit.height() + SMALL_GAP + btnStay.height() + extraBtn;
 
 			amulet.x = insets.left + (w - amulet.width) / 2;
 			amulet.y = insets.top + (h - height) / 2;
@@ -149,6 +172,9 @@ public class AmuletScene extends PixelScene {
 
 			btnExit.setPos( insets.left + (w - btnExit.width()) / 2, text.top() + text.height() + LARGE_GAP );
 			btnStay.setPos( btnExit.left(), btnExit.bottom() + SMALL_GAP );
+		}
+		if (btnResults != null) {
+			btnResults.setPos( btnStay.left(), btnStay.bottom() + SMALL_GAP );
 		}
 
 		new Flare( 8, 48 ).color( 0xFFDDBB, true ).show( amulet, 0 ).angularSpeed = +30;

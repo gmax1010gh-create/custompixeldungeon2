@@ -228,6 +228,52 @@ public class ShopRoom extends SpecialRoom {
 
 		ArrayList<Item> itemsToSpawn = new ArrayList<>();
 
+		if (Dungeon.isRandomizerRun() && Dungeon.customRunConfig != null
+				&& Dungeon.customRunConfig.randomization != null
+				&& Dungeon.customRunConfig.randomization.randomShopInventory) {
+			com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.ItemRandomizer itemRand =
+					com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.RandomizationCoordinator.get().getItemRandomizer();
+			if (itemRand != null) {
+				ArrayList<Item> randItems = itemRand.generateRandomShopInventory(
+						Dungeon.depth, new java.util.Random(Dungeon.seedCurDepth() ^ 0x5409L));
+				if (randItems != null && !randItems.isEmpty()) {
+					boolean hasAnkh = false;
+					for (Item it : randItems) {
+						if (it == null || it instanceof com.shatteredpixel.shatteredpixeldungeon.items.Gold) continue;
+						itemsToSpawn.add(it);
+						if (it instanceof Ankh) hasAnkh = true;
+					}
+					if (!itemsToSpawn.isEmpty()) {
+						if (!hasAnkh) {
+							itemsToSpawn.add(new Ankh());
+						}
+						Bag bag = ChooseBag(Dungeon.hero.belongings);
+						if (bag != null) {
+							itemsToSpawn.add(bag);
+						}
+						TimekeepersHourglass hourglass = Dungeon.hero.belongings.getItem(TimekeepersHourglass.class);
+						if (hourglass != null && hourglass.isIdentified() && !hourglass.cursed) {
+							int bags = 0;
+							switch (Dungeon.depth) {
+								case 6: bags = (int)Math.ceil((5 - hourglass.sandBags) * 0.20f); break;
+								case 11: bags = (int)Math.ceil((5 - hourglass.sandBags) * 0.25f); break;
+								case 16: bags = (int)Math.ceil((5 - hourglass.sandBags) * 0.50f); break;
+								case 20: case 21: bags = (int)Math.ceil((5 - hourglass.sandBags) * 0.80f); break;
+							}
+							for (int i = 1; i <= bags; i++) {
+								itemsToSpawn.add(new TimekeepersHourglass.sandBag());
+								hourglass.sandBags++;
+							}
+						}
+						Random.pushGenerator(Random.Long());
+							Random.shuffle(itemsToSpawn);
+						Random.popGenerator();
+						return itemsToSpawn;
+					}
+				}
+			}
+		}
+
 		MeleeWeapon w;
 		MissileWeapon m;
 		switch (Dungeon.depth) {

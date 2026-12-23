@@ -120,8 +120,8 @@ public class Hunger extends Buff implements Hero.Doom {
 
 			if (isStarving()) {
 
-				// Get hunger effect mode from customizer (canonical key, guarded by customMode)
-				int hungerEffect = SPDSettings.getInt(
+				// Get hunger effect mode from customizer (never applies in Randomizer mode)
+				int hungerEffect = Dungeon.isRandomizerRun() ? 0 : SPDSettings.getInt(
 						com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.MECH_HUNGER_EFFECT, 0);
 
 				switch(hungerEffect) {
@@ -165,20 +165,26 @@ public class Hunger extends Buff implements Hero.Doom {
 				}
 				hungerDelay /= SaltCube.hungerGainMultiplier();
 
-				// Apply custom hunger rate multiplier (0.0x = no drain, 3.0x = 3x drain)
-				float hungerRate = SPDSettings.getFloat(
-						com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.HUNGER_RATE_MULTIPLIER, 1.0f);
-				if (hungerRate <= 0f) {
-					spend(TICK);
-					return true;
-				}
-
-				// RANDOMIZATION: Apply randomHungerRate multiplier
-				float hungerGain = (1f / hungerDelay) * hungerRate;
-				if (Dungeon.isCustomRun() && Dungeon.customRunConfig != null
-						&& Dungeon.customRunConfig.randomization != null
-						&& Dungeon.customRunConfig.randomization.randomHungerRate > 0.0f) {
-					hungerGain *= Dungeon.customRunConfig.randomization.randomHungerRate;
+				float hungerGain = 1f / hungerDelay;
+				if (Dungeon.isRandomizerRun()) {
+					if (Dungeon.customRunConfig != null && Dungeon.customRunConfig.randomization != null) {
+						float randHungerRate = Dungeon.customRunConfig.randomization.randomHungerRate;
+						if (randHungerRate <= 0.01f) {
+							// 0.0x = No Hunger
+							spend(TICK);
+							return true;
+						}
+						hungerGain *= randHungerRate;
+					}
+				} else {
+					// Apply custom hunger rate multiplier (0.0x = no drain, 3.0x = 3x drain)
+					float hungerRate = SPDSettings.getFloat(
+							com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.HUNGER_RATE_MULTIPLIER, 1.0f);
+					if (hungerRate <= 0f) {
+						spend(TICK);
+						return true;
+					}
+					hungerGain *= hungerRate;
 				}
 
 				float newLevel = level + hungerGain;
@@ -186,7 +192,7 @@ public class Hunger extends Buff implements Hero.Doom {
 
 					GLog.n( Messages.get(this, "onstarving") );
 					int starvationDamage = (com.shatteredpixel.shatteredpixeldungeon.Customizations.isActiveCustomGameplay()
-							|| Dungeon.isCustomRun())
+							|| (Dungeon.isCustomRun() && !Dungeon.isRandomizerRun()))
 							? calculateStarvationDamage(hero)
 							: 1;
 					hero.damage( starvationDamage, this );

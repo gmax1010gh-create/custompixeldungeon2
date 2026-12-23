@@ -739,11 +739,18 @@ public class Generator {
 				}
 
 				int i;
+				boolean isRandRun = Dungeon.isRandomizerRun() && Dungeon.customRunConfig != null
+						&& Dungeon.customRunConfig.randomization != null;
 				// Apply shuffleRings modifier for RING category - randomize ring selection
-				if (cat == Category.RING && Dungeon.customRunConfig != null
+				if (isRandRun && cat == Category.RING
 						&& Dungeon.customRunConfig.randomization.shuffleRings) {
-					// Randomly select from all rings with equal probability, ignoring the deck
-					// probs
+					// Randomly select from all rings with equal probability, ignoring the deck probs
+					i = Random.Int(cat.classes.length);
+				} else if (isRandRun && Dungeon.customRunConfig.randomization.randomDropTables
+						&& (cat == Category.WAND || cat == Category.RING || cat == Category.POTION
+								|| cat == Category.SCROLL || cat == Category.SEED || cat == Category.STONE)
+						&& Random.Float() < 0.25f) {
+					// Mildly vary non-weapon drop pools when randomDropTables is enabled
 					i = Random.Int(cat.classes.length);
 				} else {
 					i = Random.chances(cat.probs);
@@ -761,7 +768,7 @@ public class Generator {
 					cat.dropped++;
 				}
 
-				if (Dungeon.customRunConfig != null && Dungeon.customRunConfig.randomization.shuffleConsumableEffects) {
+				if (isRandRun && Dungeon.customRunConfig.randomization.shuffleConsumableEffects) {
 					if (cat == Category.POTION) {
 						itemCls = ItemRandomizer.getMappedPotion((Class<? extends Potion>) itemCls);
 					} else if (cat == Category.SCROLL) {
@@ -795,9 +802,19 @@ public class Generator {
 		} else if (cat.defaultProbsTotal != null) {
 			return ((Item) Reflection.newInstance(cat.classes[Random.chances(cat.defaultProbsTotal)])).random();
 		} else {
-			Class<?> itemCls = cat.classes[Random.chances(cat.defaultProbs)];
+			boolean isRandRun = Dungeon.isRandomizerRun() && Dungeon.customRunConfig != null
+					&& Dungeon.customRunConfig.randomization != null;
+			Class<?> itemCls;
+			if (isRandRun && Dungeon.customRunConfig.randomization.randomDropTables
+					&& (cat == Category.POTION || cat == Category.SCROLL
+							|| cat == Category.SEED || cat == Category.STONE)
+					&& Random.Float() < 0.25f) {
+				itemCls = cat.classes[Random.Int(cat.classes.length)];
+			} else {
+				itemCls = cat.classes[Random.chances(cat.defaultProbs)];
+			}
 
-			if (Dungeon.customRunConfig != null && Dungeon.customRunConfig.randomization.shuffleConsumableEffects) {
+			if (isRandRun && Dungeon.customRunConfig.randomization.shuffleConsumableEffects) {
 				if (cat == Category.POTION) {
 					itemCls = ItemRandomizer.getMappedPotion((Class<? extends Potion>) itemCls);
 				} else if (cat == Category.SCROLL) {
@@ -830,11 +847,12 @@ public class Generator {
 	public static Armor randomArmor(int floorSet) {
 
 		floorSet = (int) GameMath.gate(0, floorSet, floorSetTierProbs.length - 1);
+		boolean isRandRun = Dungeon.isRandomizerRun() && Dungeon.customRunConfig != null
+				&& Dungeon.customRunConfig.randomization != null;
 
 		// Apply randomDropTables modifier - allow items from any tier
-		if (Dungeon.customRunConfig != null && Dungeon.customRunConfig.randomization.randomDropTables) {
-			// Mix between requested tier and random tiers (70% requested, 30% random for
-			// balance)
+		if (isRandRun && Dungeon.customRunConfig.randomization.randomDropTables) {
+			// Mix between requested tier and random tiers (70% requested, 30% random for balance)
 			if (Random.Float() < 0.3f) {
 				floorSet = Random.Int(floorSetTierProbs.length);
 			}
@@ -844,7 +862,7 @@ public class Generator {
 		a.random();
 
 		// Apply randomEnchantsGlyphs modifier - randomly apply glyphs to armor
-		if (Dungeon.customRunConfig != null && Dungeon.customRunConfig.randomization.randomEnchantsGlyphs) {
+		if (isRandRun && Dungeon.customRunConfig.randomization.randomEnchantsGlyphs) {
 			applyRandomEnchantOrGlyph(a);
 		}
 
@@ -874,34 +892,47 @@ public class Generator {
 	public static MeleeWeapon randomWeapon(int floorSet, boolean useDefaults) {
 
 		floorSet = (int) GameMath.gate(0, floorSet, floorSetTierProbs.length - 1);
+		boolean isRandRun = Dungeon.isRandomizerRun() && Dungeon.customRunConfig != null
+				&& Dungeon.customRunConfig.randomization != null;
 
 		// Apply randomDropTables modifier - allow items from any tier
-		if (Dungeon.customRunConfig != null && Dungeon.customRunConfig.randomization.randomDropTables) {
-			// Mix between requested tier and random tiers (70% requested, 30% random for
-			// balance)
+		if (isRandRun && Dungeon.customRunConfig.randomization.randomDropTables) {
+			// Mix between requested tier and random tiers (70% requested, 30% random for balance)
 			if (Random.Float() < 0.3f) {
 				floorSet = Random.Int(floorSetTierProbs.length);
 			}
 		}
 
-		// Apply shuffleWeaponTypes modifier - randomize within weapon pool
+		// Apply shuffleWeaponTypes modifier - randomize within weapon pool fairly
 		int tierIndex = Random.chances(floorSetTierProbs[floorSet]);
-		if (Dungeon.customRunConfig != null && Dungeon.customRunConfig.randomization.shuffleWeaponTypes) {
-			// Override the depth-based tier selection with random selection from all tiers
-			if (Random.Float() < 0.5f) { // 50% chance to pull from a different tier entirely
-				tierIndex = Random.Int(wepTiers.length);
+		if (isRandRun && Dungeon.customRunConfig.randomization.shuffleWeaponTypes) {
+			if (Random.Float() < 0.5f) {
+				int chaos = Dungeon.customRunConfig.randomization.getChaosPercentage();
+				if (chaos >= 80) {
+					tierIndex = Random.Int(wepTiers.length);
+				} else {
+					int minTier = Math.max(0, floorSet - 2);
+					int maxTier = Math.min(wepTiers.length - 1, floorSet + 2);
+					tierIndex = Random.IntRange(minTier, maxTier);
+				}
 			}
 		}
 
 		MeleeWeapon w;
-		if (useDefaults) {
-			w = (MeleeWeapon) randomUsingDefaults(wepTiers[tierIndex]);
-		} else {
-			w = (MeleeWeapon) random(wepTiers[tierIndex]);
-		}
+		int attempts = 0;
+		do {
+			if (useDefaults) {
+				w = (MeleeWeapon) randomUsingDefaults(wepTiers[tierIndex]);
+			} else {
+				w = (MeleeWeapon) random(wepTiers[tierIndex]);
+			}
+			attempts++;
+		} while (isRandRun && attempts < 10
+				&& (w instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff
+						|| w instanceof com.shatteredpixel.shatteredpixeldungeon.items.quest.Pickaxe));
 
 		// Apply randomEnchantsGlyphs modifier - randomly apply enchantments to weapons
-		if (Dungeon.customRunConfig != null && Dungeon.customRunConfig.randomization.randomEnchantsGlyphs) {
+		if (isRandRun && Dungeon.customRunConfig.randomization.randomEnchantsGlyphs) {
 			applyRandomEnchantOrGlyph(w);
 		}
 
@@ -931,11 +962,12 @@ public class Generator {
 	public static MissileWeapon randomMissile(int floorSet, boolean useDefaults) {
 
 		floorSet = (int) GameMath.gate(0, floorSet, floorSetTierProbs.length - 1);
+		boolean isRandRun = Dungeon.isRandomizerRun() && Dungeon.customRunConfig != null
+				&& Dungeon.customRunConfig.randomization != null;
 
 		// Apply randomDropTables modifier - allow items from any tier
-		if (Dungeon.customRunConfig != null && Dungeon.customRunConfig.randomization.randomDropTables) {
-			// Mix between requested tier and random tiers (70% requested, 30% random for
-			// balance)
+		if (isRandRun && Dungeon.customRunConfig.randomization.randomDropTables) {
+			// Mix between requested tier and random tiers (70% requested, 30% random for balance)
 			if (Random.Float() < 0.3f) {
 				floorSet = Random.Int(floorSetTierProbs.length);
 			}
@@ -947,6 +979,12 @@ public class Generator {
 		} else {
 			w = (MissileWeapon) random(misTiers[Random.chances(floorSetTierProbs[floorSet])]);
 		}
+
+		// Apply randomEnchantsGlyphs modifier to missile/thrown weapons where valid
+		if (isRandRun && Dungeon.customRunConfig.randomization.randomEnchantsGlyphs && w != null) {
+			applyRandomEnchantOrGlyph(w);
+		}
+
 		return w;
 	}
 
@@ -962,8 +1000,10 @@ public class Generator {
 		}
 
 		int i;
+		boolean isRandRun = Dungeon.isRandomizerRun() && Dungeon.customRunConfig != null
+				&& Dungeon.customRunConfig.randomization != null;
 		// Apply shuffleArtifacts modifier - select from entire pool ignoring depth
-		if (Dungeon.customRunConfig != null && Dungeon.customRunConfig.randomization.shuffleArtifacts) {
+		if (isRandRun && Dungeon.customRunConfig.randomization.shuffleArtifacts) {
 			// Create a list of available artifacts (prob > 0)
 			ArrayList<Integer> availableIndices = new ArrayList<>();
 			for (int j = 0; j < cat.probs.length; j++) {

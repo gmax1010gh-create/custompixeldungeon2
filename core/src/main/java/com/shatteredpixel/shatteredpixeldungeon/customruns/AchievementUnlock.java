@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.customruns;
 
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.Bundlable;
 import com.watabou.utils.FileUtils;
@@ -30,13 +32,15 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Tracks which achievements have been unlocked across all custom runs.
- * Persistent data saved to disk separate from regular game saves.
- * This is account-wide progression tracking.
+ * Tracks which achievements have been unlocked across custom or randomizer runs.
+ * Persistent data saved to disk separate from regular game saves and isolated per mode.
  */
 public class AchievementUnlock implements Bundlable {
 
-	private static final String ACHIEVEMENTS_FILE = "custom_achievements.dat";
+	private static final String CUSTOM_ACHIEVEMENTS_FILE = "custom_achievements.dat";
+	private static final String RANDOMIZER_ACHIEVEMENTS_FILE = "randomizer_achievements.dat";
+
+	private static String loadedFile = null;
 
 	// Set of unlocked achievement IDs (persistent across runs)
 	private static Set<String> unlockedAchievements = new HashSet<>();
@@ -50,10 +54,36 @@ public class AchievementUnlock implements Bundlable {
 	// Flag to track if data needs saving
 	private static boolean needsSave = false;
 
+	private static String getAchievementsFile() {
+		try {
+			if (SPDSettings.randomizerMode() || Dungeon.isRandomizerRun()) {
+				return RANDOMIZER_ACHIEVEMENTS_FILE;
+			}
+		} catch (Throwable ignored) {
+			// Safe in unit tests without GDX preferences initialized
+		}
+		return CUSTOM_ACHIEVEMENTS_FILE;
+	}
+
+	private static void ensureLoaded() {
+		String target = getAchievementsFile();
+		if (loadedFile == null || !target.equals(loadedFile)) {
+			load();
+		}
+	}
+
+	public static void unload() {
+		unlockedAchievements.clear();
+		totalAchievementPoints = 0;
+		loadedFile = null;
+		needsSave = false;
+	}
+
 	/**
 	 * Check if a specific achievement is permanently unlocked
 	 */
 	public static boolean isUnlocked(String achievementId) {
+		ensureLoaded();
 		return unlockedAchievements.contains(achievementId);
 	}
 
@@ -68,6 +98,7 @@ public class AchievementUnlock implements Bundlable {
 	 * Unlock an achievement permanently with proper point calculation
 	 */
 	public static void unlock(String achievementId) {
+		ensureLoaded();
 		if (!unlockedAchievements.contains(achievementId)) {
 			unlockedAchievements.add(achievementId);
 
@@ -110,13 +141,9 @@ public class AchievementUnlock implements Bundlable {
 	 * Mark an achievement as earned in this run (and unlock it permanently)
 	 */
 	public void earnInThisRun(String achievementId) {
-		boolean wasNew = !isUnlocked(achievementId);
+		ensureLoaded();
 		achievementsEarnedThisRun.add(achievementId);
 		unlock(achievementId);
-
-		if (wasNew) {
-			// Could trigger notification here
-		}
 	}
 
 	/**
@@ -133,6 +160,7 @@ public class AchievementUnlock implements Bundlable {
 	 * Call this at the end of each run
 	 */
 	public void checkAndUnlockAll(CustomRunStatistics stats, CustomRunConfig config, float score) {
+		ensureLoaded();
 		for (Achievement achievement : Achievement.values()) {
 			if (!isUnlocked(achievement) && achievement.isEarned(stats, config, score)) {
 				earnInThisRun(achievement);
@@ -156,6 +184,7 @@ public class AchievementUnlock implements Bundlable {
 	 * Get total number of unlocked achievements
 	 */
 	public static int getUnlockedCount() {
+		ensureLoaded();
 		return unlockedAchievements.size();
 	}
 
@@ -180,6 +209,7 @@ public class AchievementUnlock implements Bundlable {
 	 * Get total achievement points earned
 	 */
 	public static int getTotalPoints() {
+		ensureLoaded();
 		return totalAchievementPoints;
 	}
 
@@ -207,6 +237,7 @@ public class AchievementUnlock implements Bundlable {
 	 * Clear all achievements (for debug/reset)
 	 */
 	public static void clearAll() {
+		ensureLoaded();
 		unlockedAchievements.clear();
 		totalAchievementPoints = 0;
 		needsSave = true;
@@ -217,6 +248,7 @@ public class AchievementUnlock implements Bundlable {
 	 * Get all unlocked achievement IDs
 	 */
 	public static Set<String> getUnlockedIds() {
+		ensureLoaded();
 		return new HashSet<>(unlockedAchievements);
 	}
 
@@ -236,18 +268,7 @@ public class AchievementUnlock implements Bundlable {
 
 	@Override
 	public void restoreFromBundle(Bundle bundle) {
-		// Restore global unlocked achievements
-		if (bundle.contains("unlocked")) {
-			String[] unlockedArray = bundle.getStringArray("unlocked");
-			unlockedAchievements.clear();
-			for (String id : unlockedArray) {
-				unlockedAchievements.add(id);
-			}
-		}
-
-		totalAchievementPoints = bundle.contains("points") ? bundle.getInt("points") : 0;
-
-		// Restore this run's earned achievements
+		// Restore this run's earned achievements without clobbering global cache of another mode
 		if (bundle.contains("earned_this_run")) {
 			String[] earnedArray = bundle.getStringArray("earned_this_run");
 			achievementsEarnedThisRun.clear();
@@ -255,44 +276,41 @@ public class AchievementUnlock implements Bundlable {
 				achievementsEarnedThisRun.add(id);
 			}
 		}
-
-		// Recalculate points to ensure consistency
-		recalculatePoints();
 	}
 
 	/**
-	 * Load achievements from persistent storage
-	 * Should be called once at game startup
+	 * Load achievements from persistent storage for the active mode.
 	 */
 	public static void load() {
+		String file = getAchievementsFile();
+		unlockedAchievements.clear();
+		totalAchievementPoints = 0;
+		loadedFile = file;
 		try {
-			if (FileUtils.getFileHandle(ACHIEVEMENTS_FILE).exists()) {
-				Bundle bundle = FileUtils.bundleFromFile(ACHIEVEMENTS_FILE);
+			if (FileUtils.fileExists(file)) {
+				Bundle bundle = FileUtils.bundleFromFile(file);
 
 				if (bundle.contains("unlocked")) {
 					String[] unlockedArray = bundle.getStringArray("unlocked");
-					unlockedAchievements.clear();
 					for (String id : unlockedArray) {
 						unlockedAchievements.add(id);
 					}
 				}
 
-				// Recalculate points based on current achievement definitions
 				recalculatePoints();
 				needsSave = false;
 			}
 		} catch (Exception e) {
-			// If loading fails, just use defaults (empty set)
 			unlockedAchievements.clear();
 			totalAchievementPoints = 0;
 		}
 	}
 
 	/**
-	 * Save achievements to persistent storage
-	 * Should be called after each run completes
+	 * Save achievements to persistent storage for the active mode.
 	 */
 	public static void save() {
+		String file = loadedFile != null ? loadedFile : getAchievementsFile();
 		try {
 			Bundle bundle = new Bundle();
 
@@ -300,10 +318,10 @@ public class AchievementUnlock implements Bundlable {
 			bundle.put("unlocked", unlockedArray);
 			bundle.put("points", totalAchievementPoints);
 
-			FileUtils.bundleToFile(ACHIEVEMENTS_FILE, bundle);
+			FileUtils.bundleToFile(file, bundle);
+			loadedFile = file;
 			needsSave = false;
 		} catch (IOException e) {
-			// If saving fails, log error but don't crash
 			System.err.println("Failed to save achievements: " + e.getMessage());
 		}
 	}
@@ -312,6 +330,7 @@ public class AchievementUnlock implements Bundlable {
 	 * Get achievement reward tier based on points
 	 */
 	public static String getRewardTier() {
+		ensureLoaded();
 		if (totalAchievementPoints >= 2000)
 			return "Legendary";
 		if (totalAchievementPoints >= 1000)
@@ -329,6 +348,7 @@ public class AchievementUnlock implements Bundlable {
 	 * Get color for current reward tier
 	 */
 	public static int getRewardTierColor() {
+		ensureLoaded();
 		if (totalAchievementPoints >= 2000)
 			return 0xFF44FF; // Purple
 		if (totalAchievementPoints >= 1000)

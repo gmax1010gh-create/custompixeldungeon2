@@ -4,6 +4,23 @@ All notable changes to Custom Pixel Dungeon 2 will be documented in this file.
 
 ## [Unreleased]
 
+### Randomization Menu Audit & Overhaul
+
+- **Backend & Engine**:
+  - Unified randomization lifecycle into seed-deterministic `RandomizationCoordinator` with full save/reload bundle persistence and safe cleanup on mode switch (`CustomRunConfig.isRandomizerRun`, `toJson`/`fromJson`, `RND1:` share codes, 8 curated presets).
+  - Replaced abstract `Shaman`/`Elemental` mob pool entries with concrete SPD v4.0.4 subclasses, added variant/champion pools and `RipperDemon`/`Necromancer`/`DM100`/`Slime`/`Snake` coverage, excluded `Mimic`/non-aquatic `Piranha`, and fixed `PrisonBossLevel` `ClassCastException` on save/load.
+  - Implemented real tier-preserving talent tree shuffling, safe starting-gear randomization with `Preserve Class Identity`, cohesive biome/water/painter/looping-music `ThemeBundle` shuffling (covering Vault & Mining levels), trap randomization, randomized shop inventories and pricing (`0.6x–1.6x`, min 10g), true room-count level scaling (`0.6x–2.0x`), turn-based `SurpriseEvents`, and direct scoring multiplier (fixing 7th-root dilution) with `CHAOS_CURIOUS` and hunger (`1.0f` default) fixes.
+  - Protected `PotionOfStrength`/`ScrollOfUpgrade` from consumable shuffling and `MagesStaff`/`Pickaxe` from weapon shuffling; removed unseeded `Collections.shuffle` and global RNG stack leaks.
+- **UI & UX Overhaul**:
+  - Rebuilt `RandomizerScene` to match `CustomizationScene`/`ModificationsScene` with a pinned Chaos Summary Card, quick action bar (`Presets`/`Seed`/`Reset`), secondary pills (`Board`/`Rewards`/`Ranks`), `ScrollPane` right gutter (zero overlap on 135px portrait), 4 responsive category cards (1-col portrait / 2-col desktop), dependent control dimming, instant `SPDSettings.randomizerDraft()` persistence, and sticky launch CTA.
+  - Added `WndRandomizerPresets` (8 curated presets + `RND1:` share code copy/import) and `WndActiveRandomizations` (in-run viewer with seed copy and modifier list); deleted dead legacy `WndRandomizations` and `WndCustomRunConfig`.
+  - Rebuilt `WndCustomRunResults` (display-only, wired on victory in `AmuletScene` and death in `WndGame`), `WndLeaderboard` (working config filter, responsive rows), and `WndRewards` (dynamic card heights, centered points); polished and mounted `CustomRunScoreIndicator` in `StatusPane` during Randomizer runs only.
+  - Updated `StartScene`, `WndGameInProgress`, `HeroSelectScene`, `RankingsScene`, and `CustomizerScene` with Randomizer badges/tints, smart erase redirects, unlocked seed/daily/challenge options, mode-aware rankings back routing, and standalone mode clarity when mods are active.
+  - Re-encoded `randomizer_bg.png` from a 1.1 MB disguised JPEG into a real 512×512 PNG (487 KB).
+- **Save & Profile Isolation**:
+  - Isolated Randomizer saves (`201–205`), `Badges`, `Journal`, `Rankings`, `CustomRunRewards`, `CustomRunLeaderboard`, and `AchievementUnlock` into dedicated `randomizer_*` files with `loadedFile` reload tracking and strict `!randomizerMode()` guards across `SPDSettings`, `Customizations`, and `ThemeManager`.
+  - Added `RandomizerSystemTests` (17 unit tests; 104/104 total `:core:test` passing) covering config round-trips, presets, concrete mob/trap pools, seed determinism, scoring, and save-slot isolation.
+
 ### Changed
 
 - Updated Shattered Pixel Dungeon base from v3.2.4 (`875`) to v4.0.4 (`937`)

@@ -1196,13 +1196,18 @@ public abstract class Mob extends Char {
 	@Override
 	public void die(Object cause) {
 
-		// Track kill for custom run statistics
-		if (Dungeon.isCustomRun() && alignment == Alignment.ENEMY) {
+		// Track kill for custom/randomizer run statistics
+		if ((Dungeon.isRandomizerRun() || Dungeon.isCustomRun())
+				&& Dungeon.customRunStats != null
+				&& alignment == Alignment.ENEMY) {
 			boolean killedByHero = (cause == Dungeon.hero || cause instanceof Weapon
 					|| cause instanceof Weapon.Enchantment);
 			boolean killedByTrap = (buff(Trap.HazardAssistTracker.class) != null);
 			boolean killedByEnvironment = (cause == Chasm.class) || (cause instanceof Level);
 			Dungeon.customRunStats.onMobKilled(killedByHero, killedByTrap, killedByEnvironment);
+			if (properties().contains(Property.BOSS)) {
+				Dungeon.customRunStats.onBossDefeated();
+			}
 		}
 
 		if (cause == Chasm.class) {

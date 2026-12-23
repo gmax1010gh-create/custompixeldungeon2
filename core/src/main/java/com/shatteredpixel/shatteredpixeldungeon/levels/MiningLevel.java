@@ -84,7 +84,12 @@ public class MiningLevel extends CavesLevel {
 
 	@Override
 	public void playLevelMusic() {
-		Music.INSTANCE.play(Assets.Music.CAVES_TENSE, true);
+		String randomTrack = getRandomizedMusicTrack();
+		if (randomTrack != null) {
+			Music.INSTANCE.play(randomTrack, true);
+		} else {
+			Music.INSTANCE.play(Assets.Music.CAVES_TENSE, true);
+		}
 	}
 
 	@Override

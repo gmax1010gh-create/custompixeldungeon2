@@ -73,6 +73,33 @@ public class WndGame extends Window {
 			curBtn.icon(Icons.get(Icons.CHALLENGE_COLOR));
 		}
 
+		// Active Randomizations viewer & post-death Run Results
+		if (Dungeon.isRandomizerRun()) {
+			addButton( curBtn = new RedButton( "Active Randomizations" ) {
+				@Override
+				protected void onClick() {
+					hide();
+					WndCustomizationBase.showModal( new WndActiveRandomizations() );
+				}
+			} );
+			curBtn.icon(Icons.get(Icons.SHUFFLE));
+			curBtn.textColor(0xFFBB77FF);
+
+			if ((Dungeon.hero == null || !Dungeon.hero.isAlive())
+					&& Dungeon.customRunConfig != null && Dungeon.customRunStats != null) {
+				addButton( curBtn = new RedButton( "Run Results" ) {
+					@Override
+					protected void onClick() {
+						hide();
+						WndCustomizationBase.showModal(
+								new WndCustomRunResults(Dungeon.customRunConfig, Dungeon.customRunStats, false) );
+					}
+				} );
+				curBtn.icon(Icons.get(Icons.STATS));
+				curBtn.textColor(0xFFFFCC44);
+			}
+		}
+
 		// Restart
 		if (Dungeon.hero == null || !Dungeon.hero.isAlive()) {
 

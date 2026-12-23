@@ -83,16 +83,14 @@ public class PrisonLevel extends RegularLevel {
 		if (Wandmaker.Quest.active() || Statistics.amuletObtained) {
 			Music.INSTANCE.play(Assets.Music.PRISON_TENSE, true);
 		} else {
-			// === PHASE 3.6: Check if music randomization is enabled ===
-			String randomTrack = Level.getRandomizedMusicTrack(ALL_PRISON_TRACKS);
+			// Check if music randomization is enabled (all-biome, looping)
+			String randomTrack = getRandomizedMusicTrack();
 			if (randomTrack != null) {
-				// Randomization enabled: play single random prison track
-				Music.INSTANCE.play(randomTrack, false);
+				Music.INSTANCE.play(randomTrack, true);
 			} else {
 				// Randomization disabled: use default weighted track list
 				Music.INSTANCE.playTracks(PRISON_TRACK_LIST, PRISON_TRACK_CHANCES, false);
 			}
-			// ============================================================
 		}
 		wandmakerQuestWasActive = Wandmaker.Quest.active();
 	}
@@ -126,8 +124,8 @@ public class PrisonLevel extends RegularLevel {
 
 	@Override
 	protected Painter painter() {
-		// === PHASE 3.2: Support randomized painter selection ===
-		Class<?> randomPainterClass = Level.getRandomizedPainterClass();
+		// Support cohesive instance-based randomized painter selection
+		Class<?> randomPainterClass = getRandomizedPainterClassInstance();
 		Painter painterInstance;
 
 		if (randomPainterClass != null) {

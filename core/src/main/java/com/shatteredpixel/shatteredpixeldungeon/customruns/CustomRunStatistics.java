@@ -43,6 +43,7 @@ public class CustomRunStatistics implements Bundlable {
 
 	public boolean gameWon = false;
 	public boolean ascended = false;
+	public boolean resultRecorded = false;
 
 	// Combat stats
 	public int damageTaken = 0;
@@ -164,6 +165,7 @@ public class CustomRunStatistics implements Bundlable {
 		turnsTaken = 0;
 		gameWon = false;
 		ascended = false;
+		resultRecorded = false;
 
 		damageTaken = 0;
 		damageDealt = 0;
@@ -424,6 +426,7 @@ public class CustomRunStatistics implements Bundlable {
 		bundle.put("turns", turnsTaken);
 		bundle.put("won", gameWon);
 		bundle.put("ascended", ascended);
+		bundle.put("resultRecorded", resultRecorded);
 
 		bundle.put("dmgTaken", damageTaken);
 		bundle.put("dmgDealt", damageDealt);
@@ -477,7 +480,6 @@ public class CustomRunStatistics implements Bundlable {
 
 	@Override
 	public void restoreFromBundle(Bundle bundle) {
-		// FIX Bug #9: Add contains() checks for backwards compatibility
 		deepestFloor = bundle.contains("deepest") ? bundle.getInt("deepest") : 0;
 		enemiesSlain = bundle.contains("slain") ? bundle.getInt("slain") : 0;
 		bossesDefeated = bundle.contains("bosses") ? bundle.getInt("bosses") : 0;
@@ -486,41 +488,42 @@ public class CustomRunStatistics implements Bundlable {
 		upgradesUsed = bundle.contains("upgrades") ? bundle.getInt("upgrades") : 0;
 		duration = bundle.contains("duration") ? bundle.getFloat("duration") : 0f;
 		turnsTaken = bundle.contains("turns") ? bundle.getInt("turns") : 0;
-		gameWon = bundle.contains("won") ? bundle.getBoolean("won") : false;
-		ascended = bundle.contains("ascended") ? bundle.getBoolean("ascended") : false;
+		gameWon = bundle.contains("won") && bundle.getBoolean("won");
+		ascended = bundle.contains("ascended") && bundle.getBoolean("ascended");
+		resultRecorded = bundle.contains("resultRecorded") && bundle.getBoolean("resultRecorded");
 
-		damageTaken = bundle.getInt("dmgTaken");
-		damageDealt = bundle.getInt("dmgDealt");
-		healthHealed = bundle.getInt("healed");
-		attacksMade = bundle.getInt("atksMade");
-		attacksReceived = bundle.getInt("atksRecv");
+		damageTaken = bundle.contains("dmgTaken") ? bundle.getInt("dmgTaken") : 0;
+		damageDealt = bundle.contains("dmgDealt") ? bundle.getInt("dmgDealt") : 0;
+		healthHealed = bundle.contains("healed") ? bundle.getInt("healed") : 0;
+		attacksMade = bundle.contains("atksMade") ? bundle.getInt("atksMade") : 0;
+		attacksReceived = bundle.contains("atksRecv") ? bundle.getInt("atksRecv") : 0;
 
-		consumablesUsed = bundle.getInt("consumables");
-		potionsUsed = bundle.getInt("potions");
-		scrollsUsed = bundle.getInt("scrolls");
-		wandsUsed = bundle.getInt("wands");
-		foodEaten = bundle.getInt("food");
+		consumablesUsed = bundle.contains("consumables") ? bundle.getInt("consumables") : 0;
+		potionsUsed = bundle.contains("potions") ? bundle.getInt("potions") : 0;
+		scrollsUsed = bundle.contains("scrolls") ? bundle.getInt("scrolls") : 0;
+		wandsUsed = bundle.contains("wands") ? bundle.getInt("wands") : 0;
+		foodEaten = bundle.contains("food") ? bundle.getInt("food") : 0;
 
-		trapsTriggered = bundle.getInt("traps");
-		secretsFound = bundle.getInt("secrets");
-		chestsOpened = bundle.getInt("chests");
-		doorsOpened = bundle.getInt("doors");
-		roomsExplored = bundle.getInt("rooms");
+		trapsTriggered = bundle.contains("traps") ? bundle.getInt("traps") : 0;
+		secretsFound = bundle.contains("secrets") ? bundle.getInt("secrets") : 0;
+		chestsOpened = bundle.contains("chests") ? bundle.getInt("chests") : 0;
+		doorsOpened = bundle.contains("doors") ? bundle.getInt("doors") : 0;
+		roomsExplored = bundle.contains("rooms") ? bundle.getInt("rooms") : 0;
 
-		deathsCount = bundle.getInt("deaths");
-		ankhsUsed = bundle.getInt("ankhs");
-		timesRevived = bundle.getInt("revived");
+		deathsCount = bundle.contains("deaths") ? bundle.getInt("deaths") : 0;
+		ankhsUsed = bundle.contains("ankhs") ? bundle.getInt("ankhs") : 0;
+		timesRevived = bundle.contains("revived") ? bundle.getInt("revived") : 0;
 
-		noMobsKilled = bundle.getBoolean("noMobs");
-		noDamageTaken = bundle.getBoolean("noDmg");
-		noUpgradesUsed = bundle.getBoolean("noUpg");
-		noConsumablesUsed = bundle.getBoolean("noConsume");
-		noGoldSpent = bundle.getBoolean("noGold");
+		noMobsKilled = !bundle.contains("noMobs") || bundle.getBoolean("noMobs");
+		noDamageTaken = !bundle.contains("noDmg") || bundle.getBoolean("noDmg");
+		noUpgradesUsed = !bundle.contains("noUpg") || bundle.getBoolean("noUpg");
+		noConsumablesUsed = !bundle.contains("noConsume") || bundle.getBoolean("noConsume");
+		noGoldSpent = !bundle.contains("noGold") || bundle.getBoolean("noGold");
 
-		consecutiveTurnsWithoutDamage = bundle.getInt("conseqNoDmg");
-		maxConsecutiveTurnsWithoutDamage = bundle.getInt("maxConseqNoDmg");
-		mobsKilledWithTraps = bundle.getInt("trapKills");
-		mobsKilledWithEnvironment = bundle.getInt("envKills");
+		consecutiveTurnsWithoutDamage = bundle.contains("conseqNoDmg") ? bundle.getInt("conseqNoDmg") : 0;
+		maxConsecutiveTurnsWithoutDamage = bundle.contains("maxConseqNoDmg") ? bundle.getInt("maxConseqNoDmg") : 0;
+		mobsKilledWithTraps = bundle.contains("trapKills") ? bundle.getInt("trapKills") : 0;
+		mobsKilledWithEnvironment = bundle.contains("envKills") ? bundle.getInt("envKills") : 0;
 
 		// Restore floor stats
 		if (bundle.contains("floorKeys")) {

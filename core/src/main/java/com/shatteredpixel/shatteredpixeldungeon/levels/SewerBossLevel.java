@@ -62,7 +62,8 @@ public class SewerBossLevel extends SewerLevel {
 	@Override
 	public void playLevelMusic() {
 		if (locked){
-			Music.INSTANCE.play(Assets.Music.SEWERS_BOSS, true);
+			String randomTrack = getRandomizedMusicTrack();
+			Music.INSTANCE.play(randomTrack != null ? randomTrack : Assets.Music.SEWERS_BOSS, true);
 			return;
 		}
 
@@ -77,7 +78,12 @@ public class SewerBossLevel extends SewerLevel {
 		if (gooAlive){
 			Music.INSTANCE.end();
 		} else {
-			Music.INSTANCE.playTracks(SewerLevel.SEWER_TRACK_LIST, SewerLevel.SEWER_TRACK_CHANCES, false);
+			String randomTrack = getRandomizedMusicTrack();
+			if (randomTrack != null) {
+				Music.INSTANCE.play(randomTrack, true);
+			} else {
+				Music.INSTANCE.playTracks(SewerLevel.SEWER_TRACK_LIST, SewerLevel.SEWER_TRACK_CHANCES, false);
+			}
 		}
 
 	}
@@ -132,17 +138,7 @@ public class SewerBossLevel extends SewerLevel {
 
 	@Override
 	protected void createMobs() {
-		// Boss spawning for SewerBossLevel is handled by GooBossRoom
-		// But we can add randomization support here if needed for custom runs
-		if (Dungeon.isCustomRun() && Dungeon.customRunConfig != null &&
-			Dungeon.customRunConfig.randomization.shuffledBosses) {
-			com.shatteredpixel.shatteredpixeldungeon.customruns.RandomizationManager randomMgr =
-				com.shatteredpixel.shatteredpixeldungeon.customruns.RandomizationManager.get();
-			if (randomMgr != null) {
-				randomMgr.initializeFromCustomRun(Dungeon.customRunConfig);
-				// Boss will be spawned by GooBossRoom, but RandomizationManager is initialized
-			}
-		}
+		// Goo is spawned by GooBossRoom; shuffled boss arenas are handled by Dungeon.getRandomBossLevel(depth)
 	}
 	
 	public Actor addRespawner() {
@@ -193,14 +189,21 @@ public class SewerBossLevel extends SewerLevel {
 
 			Statistics.qualifiedForBossChallengeBadge = true;
 
+			for (Mob m : mobs) {
+				if (m instanceof Goo && m.HP == m.HT) {
+					scaleBossForRandomizer(m);
+				}
+			}
+
 			set( entrance(), Terrain.WATER );
 			GameScene.updateMap( entrance() );
 			GameScene.ripple( entrance() );
 
+			final String bossMusic = getRandomizedMusicTrack();
 			Game.runOnRenderThread(new Callback() {
 				@Override
 				public void call() {
-					Music.INSTANCE.play(Assets.Music.SEWERS_BOSS, true);
+					Music.INSTANCE.play(bossMusic != null ? bossMusic : Assets.Music.SEWERS_BOSS, true);
 				}
 			});
 		}

@@ -22,82 +22,66 @@
 package com.shatteredpixel.shatteredpixeldungeon.customruns.randomization;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig;
+import com.shatteredpixel.shatteredpixeldungeon.items.BrokenSeal;
 import com.shatteredpixel.shatteredpixeldungeon.items.Generator;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.Waterskin;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.ClothArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.LeatherArmor;
-import com.shatteredpixel.shatteredpixeldungeon.items.armor.MailArmor;
-import com.shatteredpixel.shatteredpixeldungeon.items.armor.PlateArmor;
-import com.shatteredpixel.shatteredpixeldungeon.items.armor.ScaleArmor;
-import com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon;
-import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.*;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.CloakOfShadows;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
+import com.shatteredpixel.shatteredpixeldungeon.items.bags.Bag;
+import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
 import com.shatteredpixel.shatteredpixeldungeon.items.keys.Key;
-import com.watabou.utils.Random;
+import com.shatteredpixel.shatteredpixeldungeon.items.quest.Pickaxe;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.SpiritBow;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.WornShortsword;
+import com.watabou.utils.Reflection;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Random;
 
 /**
- * HeroRandomizer - Backend for Hero Randomization Options
- * 
- * Handles:
- * 1. Random Starting Class - Assigns a random hero class at game start
- * 2. Random Starting Equipment - Generates random starting gear
- * 3. Random Talent Tree - Shuffles talent availability
- * 4. Random Hero Stats - Randomizes base stats per floor
- * 
- * This is a stateless utility class - all state is stored in CustomRunConfig
+ * HeroRandomizer - Deterministic Backend for Hero Randomization Options.
+ *
+ * Handles (across all 6 SPD v4.0.4 classes including DUELIST & CLERIC):
+ * 1. Random Starting Class (respects optional unlockedOnly filter)
+ * 2. Random Starting Gear (preserves class identity items when requested, keeps quickslots clean)
+ * 3. Real Talent Tree Shuffle (swaps Talent definitions across all 6 classes per tier)
+ * 4. Fair Random Hero Stats (HP, STR, ATK/DEF skill, speed)
  */
 public class HeroRandomizer {
 
-    // Tier weights for starting gear randomization
-    // Lower tier = more common at start
-    private static final float[] TIER_WEIGHTS = { 0.40f, 0.30f, 0.18f, 0.08f, 0.04f };
+    private long seed;
 
-    /**
-     * Apply all hero randomization at game start.
-     * Called from Dungeon.init() after hero is created.
-     */
-    public static void applyInitialRandomization(Hero hero, CustomRunConfig.RandomizationModifiers rand) {
-        if (hero == null || rand == null)
-            return;
-
-        // Apply randomizations in order of dependency
-        if (rand.randomHeroClass) {
-            applyRandomHeroClass(hero);
-        }
-
-        if (rand.randomStartingGear) {
-            applyRandomStartingGear(hero);
-        }
-
-        if (rand.randomTalentTree) {
-            applyRandomTalentTree(hero);
-        }
-
-        if (rand.randomHeroStats) {
-            applyRandomHeroStats(hero, rand.randomHeroStatsIntensity, 0);
-        }
+    public HeroRandomizer() {
+        this(0L);
     }
 
-    /**
-     * Apply per-floor hero stat randomization.
-     * Called from Dungeon.switchLevel() on floor transitions.
-     */
-    public static void applyFloorRandomization(Hero hero, CustomRunConfig.RandomizationModifiers rand, int depth) {
-        if (hero == null || rand == null)
-            return;
+    public HeroRandomizer(long seed) {
+        this.seed = seed;
+    }
 
-        if (rand.randomHeroStats) {
-            applyRandomHeroStats(hero, rand.randomHeroStatsIntensity, depth);
-        }
+    public void reset() {
+        this.seed = 0L;
+    }
+
+    public void setSeed(long seed) {
+        this.seed = seed;
     }
 
     // ========================================================================
@@ -105,272 +89,377 @@ public class HeroRandomizer {
     // ========================================================================
 
     /**
-     * Assigns a random hero class at game start.
-     * Completely resets class-specific features including subclass and talents.
+     * Deterministically pick a hero class from SPD v4.0.4's 6 classes (including CLERIC).
+     * Falls back to all classes if {@code unlockedOnly} is true and none appear unlocked.
      */
+    public static HeroClass pickRandomHeroClass(long seed, boolean unlockedOnly) {
+        HeroClass[] all = HeroClass.values();
+        List<HeroClass> candidates = new ArrayList<>();
+        if (unlockedOnly) {
+            for (HeroClass cls : all) {
+                try {
+                    if (cls.isUnlocked()) {
+                        candidates.add(cls);
+                    }
+                } catch (Throwable ignored) {
+                    // Badges may not be initialized in tests
+                }
+            }
+        }
+        if (candidates.isEmpty()) {
+            Collections.addAll(candidates, all);
+        }
+        Random rng = new Random(seed ^ 0x4E10C1A5L);
+        return candidates.get(rng.nextInt(candidates.size()));
+    }
+
     public static void applyRandomHeroClass(Hero hero) {
-        HeroClass[] classes = HeroClass.values();
-        HeroClass originalClass = hero.heroClass;
-
-        // Select a different class
-        HeroClass newClass;
-        do {
-            newClass = Random.element(classes);
-        } while (newClass == originalClass && classes.length > 1);
-
-        // Apply the new class
+        if (hero == null) return;
+        HeroClass newClass = pickRandomHeroClass(Dungeon.seed ^ System.nanoTime(), false);
         hero.heroClass = newClass;
-
-        // Reset subclass if present (will be chosen again later)
-        hero.subClass = null;
-
-        // Clear and reinitialize talents for new class
+        hero.subClass = HeroSubClass.NONE;
         hero.talents.clear();
         Talent.initClassTalents(hero);
-
-        // Log the change for debugging
-        if (Dungeon.customRunConfig != null) {
-            // Could add a message to the game log here
-        }
     }
 
     // ========================================================================
-    // RANDOM STARTING GEAR
+    // INSTANCE API (Coordinator Contract)
     // ========================================================================
 
-    /**
-     * Generates random starting equipment.
-     * Clears existing gear (except keys) and provides randomized alternatives.
-     */
-    public static void applyRandomStartingGear(Hero hero) {
-        // Clear existing gear (preserve keys)
-        clearNonKeyItems(hero);
+    public void applyStartingGear(Hero hero, CustomRunConfig.RandomizationModifiers rand, Random rng) {
+        if (hero == null || rand == null || rng == null) return;
+        boolean preserveIdentity = rand.preserveClassIdentity;
 
-        // Generate random weapon (tier 1-2 most common)
-        Weapon startWeapon = generateRandomWeapon();
-        if (startWeapon != null) {
+        // Preserve BrokenSeal on Warrior armor if keeping identity
+        BrokenSeal savedSeal = null;
+        if (preserveIdentity && hero.belongings.armor != null) {
+            savedSeal = hero.belongings.armor.checkSeal();
+        }
+
+        // Collect signature items to preserve
+        List<Item> preserved = new ArrayList<>();
+        if (preserveIdentity) {
+            if (hero.belongings.weapon instanceof MagesStaff) {
+                preserved.add(hero.belongings.weapon);
+            }
+            if (hero.belongings.artifact instanceof CloakOfShadows
+                    || hero.belongings.artifact instanceof HolyTome) {
+                preserved.add(hero.belongings.artifact);
+            }
+            for (Item item : hero.belongings.backpack.items) {
+                if (item instanceof SpiritBow
+                        || item instanceof CloakOfShadows
+                        || item instanceof HolyTome
+                        || item instanceof MagesStaff) {
+                    if (!preserved.contains(item)) {
+                        preserved.add(item);
+                    }
+                }
+            }
+        }
+
+        // Clear non-essential items from backpack (always preserve Keys, Bags, Waterskin, Food)
+        ArrayList<Item> toRemove = new ArrayList<>();
+        for (Item item : hero.belongings.backpack.items) {
+            if (item instanceof Key || item instanceof Bag || item instanceof Waterskin || item instanceof Food) {
+                continue;
+            }
+            if (preserved.contains(item)) {
+                continue;
+            }
+            toRemove.add(item);
+        }
+        for (Item item : toRemove) {
+            clearQuickslotIfPresent(item);
+            item.detachAll(hero.belongings.backpack);
+        }
+
+        // Clear equipped slots unless preserved
+        if (hero.belongings.weapon != null && !preserved.contains(hero.belongings.weapon)) {
+            clearQuickslotIfPresent(hero.belongings.weapon);
+            hero.belongings.weapon = null;
+        }
+        if (hero.belongings.armor != null) {
+            clearQuickslotIfPresent(hero.belongings.armor);
+            hero.belongings.armor = null;
+        }
+        if (hero.belongings.artifact != null && !preserved.contains(hero.belongings.artifact)) {
+            clearQuickslotIfPresent(hero.belongings.artifact);
+            hero.belongings.artifact = null;
+        }
+        if (hero.belongings.misc != null && !preserved.contains(hero.belongings.misc)) {
+            clearQuickslotIfPresent(hero.belongings.misc);
+            hero.belongings.misc = null;
+        }
+        if (hero.belongings.ring != null && !preserved.contains(hero.belongings.ring)) {
+            clearQuickslotIfPresent(hero.belongings.ring);
+            hero.belongings.ring = null;
+        }
+
+        // Ensure hero has a usable melee weapon (tier <= 2, excludes MagesStaff & Pickaxe)
+        if (hero.belongings.weapon == null) {
+            MeleeWeapon startWeapon = generateUsableStartingWeapon(rng);
             startWeapon.identify();
-            startWeapon.collect();
+            hero.belongings.weapon = startWeapon;
         }
 
-        // Generate random armor (tier 1-2 most common)
-        Armor startArmor = generateRandomArmor();
-        if (startArmor != null) {
-            startArmor.identify();
-            startArmor.collect();
+        // Assign random usable starting armor (Cloth or Leather) and re-affix Warrior's seal
+        Armor startArmor = rng.nextFloat() < 0.65f ? new ClothArmor() : new LeatherArmor();
+        startArmor.identify();
+        if (savedSeal != null) {
+            startArmor.affixSeal(savedSeal);
         }
+        hero.belongings.armor = startArmor;
 
-        // Generate 2-4 random consumables
-        int consumableCount = Random.IntRange(2, 4);
+        // Provide 2-4 deterministic random consumables (safe: potions/scrolls from Generator)
+        int consumableCount = 2 + rng.nextInt(3);
         for (int i = 0; i < consumableCount; i++) {
-            Generator.Category category = Random.Int(2) == 0 ? Generator.Category.POTION : Generator.Category.SCROLL;
-            Item consumable = Generator.random(category);
+            Generator.Category cat = rng.nextBoolean() ? Generator.Category.POTION : Generator.Category.SCROLL;
+            Item consumable = Generator.random(cat);
             if (consumable != null) {
                 consumable.collect();
             }
         }
 
-        // Small chance for a bonus item (ring, artifact, or wand)
-        if (Random.Float() < 0.15f) {
-            Generator.Category bonusCategory = Random.element(new Generator.Category[] {
-                    Generator.Category.RING,
-                    Generator.Category.ARTIFACT,
-                    Generator.Category.WAND
-            });
-            Item bonusItem = Generator.random(bonusCategory);
-            if (bonusItem != null) {
-                bonusItem.collect();
+        // Small chance for a bonus wand/ring/artifact (25% if identity off, 15% if kept)
+        float bonusChance = preserveIdentity ? 0.15f : 0.25f;
+        if (rng.nextFloat() < bonusChance) {
+            int pick = rng.nextInt(3);
+            Item bonus = null;
+            if (pick == 0) {
+                bonus = Generator.random(Generator.Category.WAND);
+            } else if (pick == 1) {
+                bonus = Generator.random(Generator.Category.RING);
+            } else {
+                bonus = ItemRandomizer.getRandomArtifact();
+            }
+            if (bonus != null) {
+                bonus.collect();
             }
         }
-    }
 
-    private static void clearNonKeyItems(Hero hero) {
-        ArrayList<Item> toRemove = new ArrayList<>();
-        for (Item item : hero.belongings.backpack.items) {
-            if (!(item instanceof Key)) {
-                toRemove.add(item);
-            }
-        }
-        for (Item item : toRemove) {
-            item.detach(hero.belongings.backpack);
-        }
-
-        // Also clear equipped items
-        if (hero.belongings.weapon != null) {
-            hero.belongings.weapon.detach(hero.belongings.backpack);
-            hero.belongings.weapon = null;
-        }
-        if (hero.belongings.armor != null) {
-            hero.belongings.armor.detach(hero.belongings.backpack);
-            hero.belongings.armor = null;
-        }
-        if (hero.belongings.artifact != null) {
-            hero.belongings.artifact.detach(hero.belongings.backpack);
-            hero.belongings.artifact = null;
-        }
-        if (hero.belongings.misc != null) {
-            hero.belongings.misc.detach(hero.belongings.backpack);
-            hero.belongings.misc = null;
-        }
-        if (hero.belongings.ring != null) {
-            hero.belongings.ring.detach(hero.belongings.backpack);
-            hero.belongings.ring = null;
-        }
-    }
-
-    private static Weapon generateRandomWeapon() {
-        // Weapons by tier
-        Class<?>[][] weaponTiers = {
-                // Tier 1
-                { WornShortsword.class, Gloves.class, Dagger.class, MagesStaff.class },
-                // Tier 2
-                { Shortsword.class, HandAxe.class, Spear.class, Quarterstaff.class, Dirk.class },
-                // Tier 3
-                { Sword.class, Mace.class, Scimitar.class, RoundShield.class, Sai.class, Whip.class },
-                // Tier 4
-                { Longsword.class, BattleAxe.class, Flail.class, RunicBlade.class, AssassinsBlade.class,
-                        Crossbow.class },
-                // Tier 5
-                { Greatsword.class, WarHammer.class, Glaive.class, Greataxe.class, Greatshield.class, Gauntlet.class }
-        };
-
-        // Select tier based on weights
-        int tier = selectTier();
-        Class<?>[] tierWeapons = weaponTiers[tier];
-
-        try {
-            Class<?> weaponClass = Random.element(tierWeapons);
-            return (Weapon) weaponClass.newInstance();
-        } catch (Exception e) {
-            // Fallback to basic weapon
-            return new WornShortsword();
-        }
-    }
-
-    private static Armor generateRandomArmor() {
-        // Armors by tier
-        Class<?>[] armorTiers = {
-                ClothArmor.class,
-                LeatherArmor.class,
-                MailArmor.class,
-                ScaleArmor.class,
-                PlateArmor.class
-        };
-
-        // Select tier based on weights
-        int tier = selectTier();
-
-        try {
-            return (Armor) armorTiers[tier].newInstance();
-        } catch (Exception e) {
-            return new ClothArmor();
-        }
-    }
-
-    private static int selectTier() {
-        float roll = Random.Float();
-        float cumulative = 0f;
-
-        for (int i = 0; i < TIER_WEIGHTS.length; i++) {
-            cumulative += TIER_WEIGHTS[i];
-            if (roll < cumulative) {
-                return i;
-            }
-        }
-        return 0; // Default to tier 1
-    }
-
-    // ========================================================================
-    // RANDOM TALENT TREE
-    // ========================================================================
-
-    /**
-     * Shuffles the talent tree to create unpredictable builds.
-     * Talents are randomly reassigned within their tiers.
-     */
-    public static void applyRandomTalentTree(Hero hero) {
-        if (hero.talents.isEmpty()) {
-            Talent.initClassTalents(hero);
-        }
-
-        // For each talent tier, shuffle the talents
-        for (LinkedHashMap<Talent, Integer> tierTalents : hero.talents) {
-            if (tierTalents != null && tierTalents.size() > 1) {
-                // Get all talents in this tier
-                List<Talent> talents = new ArrayList<>(tierTalents.keySet());
-                List<Integer> points = new ArrayList<>(tierTalents.values());
-
-                // Shuffle the point assignments
-                Collections.shuffle(points);
-
-                // Reassign points in shuffled order
-                tierTalents.clear();
-                for (int i = 0; i < talents.size(); i++) {
-                    tierTalents.put(talents.get(i), points.get(i));
+        // Refresh quickslots cleanly for signature items
+        if (Dungeon.quickslot != null) {
+            int slot = 0;
+            for (Item sig : preserved) {
+                if (slot < com.shatteredpixel.shatteredpixeldungeon.QuickSlot.SIZE && sig != hero.belongings.weapon) {
+                    Dungeon.quickslot.setSlot(slot++, sig);
                 }
             }
         }
     }
 
-    // ========================================================================
-    // RANDOM HERO STATS
-    // ========================================================================
-
     /**
-     * Randomizes hero base stats.
-     * Intensity: 0=Low, 1=Medium, 2=High
-     * Depth affects scaling of variance.
+     * REAL talent tree randomizer: swaps Talent definitions across ALL 6 SPD v4.0.4
+     * hero classes within each tier (0..3), preserving exact tier slot counts so
+     * talent windows and initClassTalents remain 100% crash-free.
      */
-    public static void applyRandomHeroStats(Hero hero, int intensity, int depth) {
-        // Calculate variance based on intensity
-        // Low: ±1 STR, ±5 HP
-        // Medium: ±2 STR, ±10 HP
-        // High: ±3 STR, ±15 HP
-        int strVariance = intensity + 1;
-        int hpVariance = (intensity + 1) * 5;
-
-        // Store original values
-        int baseSTR = 10 + (depth / 5); // Approximate expected STR at this depth
-        int baseHP = 20 + (depth * 5); // Approximate expected HP at this depth
-
-        // Apply variance
-        int strDelta = Random.IntRange(-strVariance, strVariance);
-        int hpDelta = Random.IntRange(-hpVariance, hpVariance);
-
-        // For initial randomization (depth 0), use hero's current values as base
-        if (depth == 0) {
-            hero.STR = hero.STR + strDelta;
-            hero.HP = hero.HP + hpDelta;
-            hero.HT = hero.HP;
-        } else {
-            // For per-floor, apply delta to expected values
-            hero.STR = baseSTR + strDelta;
-            hero.HP = Math.min(hero.HT, hero.HP); // Don't exceed max HP
+    public void applyTalentTreeShuffle(Hero hero, Random rng) {
+        if (hero == null || rng == null) return;
+        if (hero.subClass == null) {
+            hero.subClass = HeroSubClass.NONE;
+        }
+        if (hero.talents == null || hero.talents.isEmpty()) {
+            Talent.initClassTalents(hero);
         }
 
-        // Clamp to safe ranges
-        hero.STR = Math.max(8, Math.min(25, hero.STR));
-        hero.HP = Math.max(1, Math.min(hero.HT, hero.HP));
+        // Build per-tier talent pools dynamically across all 6 SPD v4.0.4 classes
+        ArrayList<ArrayList<Talent>> poolsByTier = new ArrayList<>();
+        for (int t = 0; t < Talent.MAX_TALENT_TIERS; t++) {
+            poolsByTier.add(new ArrayList<Talent>());
+        }
 
-        // Ensure HT is at least HP (for initial randomization)
-        if (hero.HT < hero.HP) {
-            hero.HT = hero.HP;
+        for (HeroClass cls : HeroClass.values()) {
+            ArrayList<LinkedHashMap<Talent, Integer>> clsTalents = new ArrayList<>();
+            Talent.initClassTalents(cls, clsTalents);
+            for (int t = 0; t < clsTalents.size() && t < poolsByTier.size(); t++) {
+                for (Talent talent : clsTalents.get(t).keySet()) {
+                    if (!poolsByTier.get(t).contains(talent)) {
+                        poolsByTier.get(t).add(talent);
+                    }
+                }
+            }
+        }
+
+        // Replace each tier's talent keys with a shuffled draw of the exact same count
+        for (int t = 0; t < hero.talents.size() && t < poolsByTier.size(); t++) {
+            LinkedHashMap<Talent, Integer> tierMap = hero.talents.get(t);
+            ArrayList<Talent> pool = poolsByTier.get(t);
+            if (tierMap == null || tierMap.isEmpty() || pool.size() < tierMap.size()) {
+                continue;
+            }
+
+            List<Integer> existingPoints = new ArrayList<>(tierMap.values());
+            ArrayList<Talent> shuffledPool = new ArrayList<>(pool);
+            Collections.shuffle(shuffledPool, rng);
+
+            LinkedHashMap<Talent, Integer> newTier = new LinkedHashMap<>();
+            for (int i = 0; i < existingPoints.size(); i++) {
+                newTier.put(shuffledPool.get(i), existingPoints.get(i));
+            }
+            hero.talents.set(t, newTier);
         }
     }
 
     /**
-     * Get stat variance description for UI display.
+     * Applies fair random multipliers to Hero stats based on intensity:
+     * 1 (Low):  0.85x .. 1.25x
+     * 2 (Med):  0.65x .. 1.50x
+     * 3 (High): 0.45x .. 1.85x
      */
+    public void applyHeroStats(Hero hero, int intensity, Random rng) {
+        if (hero == null || rng == null) return;
+        if (hero.subClass == null) {
+            hero.subClass = HeroSubClass.NONE;
+        }
+
+        int clamped = Math.max(1, Math.min(3, intensity));
+        float minMult;
+        float maxMult;
+        if (clamped == 1) {
+            minMult = 0.85f;
+            maxMult = 1.25f;
+        } else if (clamped == 2) {
+            minMult = 0.65f;
+            maxMult = 1.50f;
+        } else {
+            minMult = 0.45f;
+            maxMult = 1.85f;
+        }
+
+        // HP / HT
+        float hpMult = nextRange(rng, minMult, maxMult);
+        int newHT = Math.max(10, Math.round(hero.HT * hpMult));
+        hero.HT = newHT;
+        hero.HP = newHT;
+
+        // Strength (always safe >= 8)
+        int strDelta;
+        if (clamped == 1) {
+            strDelta = rng.nextInt(3) - 1; // -1..+1
+        } else if (clamped == 2) {
+            strDelta = rng.nextInt(5) - 2; // -2..+2
+        } else {
+            strDelta = rng.nextInt(7) - 3; // -3..+3
+        }
+        hero.STR = Math.max(8, Math.min(25, hero.STR + strDelta));
+
+        // Attack skill & Defense skill (private int fields on Hero)
+        scalePrivateIntField(hero, Hero.class, "attackSkill", nextRange(rng, minMult, maxMult), 5, 60);
+        scalePrivateIntField(hero, Hero.class, "defenseSkill", nextRange(rng, minMult, maxMult), 2, 60);
+
+        // Base movement/action speed (protected float on Char)
+        scaleProtectedFloatField(hero, Char.class, "baseSpeed", nextRange(rng,
+                clamped == 1 ? 0.90f : (clamped == 2 ? 0.80f : 0.70f),
+                clamped == 1 ? 1.15f : (clamped == 2 ? 1.30f : 1.50f)),
+                0.65f, 1.8f);
+    }
+
+    // ========================================================================
+    // STATIC BACKWARD-COMPATIBILITY WRAPPERS
+    // ========================================================================
+
+    public static void applyInitialRandomization(Hero hero, CustomRunConfig.RandomizationModifiers rand) {
+        if (hero == null || rand == null) return;
+        long s = RandomizationCoordinator.get().getSeed();
+        HeroRandomizer hr = new HeroRandomizer(s);
+        Random rng = new Random(s ^ 0x4E20L);
+        if (rand.randomStartingGear) {
+            hr.applyStartingGear(hero, rand, rng);
+        }
+        if (rand.randomTalentTree) {
+            hr.applyTalentTreeShuffle(hero, rng);
+        }
+        if (rand.randomHeroStats) {
+            hr.applyHeroStats(hero, rand.randomHeroStatsIntensity, rng);
+        }
+    }
+
+    public static void applyFloorRandomization(Hero hero, CustomRunConfig.RandomizationModifiers rand, int depth) {
+        // Per-floor hero stat re-rolls are intentionally handled at run creation
+        // so builds remain coherent. Kept as no-op for API compatibility.
+    }
+
+    public static void applyRandomStartingGear(Hero hero) {
+        CustomRunConfig.RandomizationModifiers rand = new CustomRunConfig.RandomizationModifiers();
+        rand.randomStartingGear = true;
+        new HeroRandomizer(Dungeon.seed).applyStartingGear(hero, rand, new Random(Dungeon.seed ^ 0x4E21L));
+    }
+
+    public static void applyRandomTalentTree(Hero hero) {
+        new HeroRandomizer(Dungeon.seed).applyTalentTreeShuffle(hero, new Random(Dungeon.seed ^ 0x4E22L));
+    }
+
+    public static void applyRandomHeroStats(Hero hero, int intensity, int depth) {
+        new HeroRandomizer(Dungeon.seed).applyHeroStats(hero, intensity, new Random(Dungeon.seed ^ 0x4E23L ^ depth));
+    }
+
     public static String getIntensityDescription(int intensity) {
         switch (intensity) {
-            case 0:
-                return "Low (±1 STR, ±5 HP)";
             case 1:
-                return "Medium (±2 STR, ±10 HP)";
+                return "Low (0.85x-1.25x)";
             case 2:
-                return "High (±3 STR, ±15 HP)";
+                return "Medium (0.65x-1.50x)";
+            case 3:
+                return "High (0.45x-1.85x)";
             default:
-                return "Unknown";
+                return "Low (0.85x-1.25x)";
+        }
+    }
+
+    // ========================================================================
+    // HELPERS
+    // ========================================================================
+
+    private static MeleeWeapon generateUsableStartingWeapon(Random rng) {
+        List<Class<? extends MeleeWeapon>> pool = new ArrayList<>();
+        // Only tier 1 and tier 2 melee weapons so the hero can actually wield them early
+        int maxTierIndex = Math.min(1, Generator.wepTiers.length - 1);
+        for (int t = 0; t <= maxTierIndex; t++) {
+            for (Class<?> c : Generator.wepTiers[t].classes) {
+                if (c == MagesStaff.class || c == Pickaxe.class) continue;
+                pool.add((Class<? extends MeleeWeapon>) c);
+            }
+        }
+        if (pool.isEmpty()) {
+            return new WornShortsword();
+        }
+        Weapon w = Reflection.newInstance(pool.get(rng.nextInt(pool.size())));
+        return (w instanceof MeleeWeapon) ? (MeleeWeapon) w : new WornShortsword();
+    }
+
+    private static void clearQuickslotIfPresent(Item item) {
+        if (item != null && Dungeon.quickslot != null) {
+            Dungeon.quickslot.clearItem(item);
+        }
+    }
+
+    private static float nextRange(Random rng, float min, float max) {
+        return min + rng.nextFloat() * (max - min);
+    }
+
+    private static void scalePrivateIntField(Object target, Class<?> owner, String fieldName,
+                                             float mult, int minVal, int maxVal) {
+        try {
+            Field f = owner.getDeclaredField(fieldName);
+            f.setAccessible(true);
+            int cur = f.getInt(target);
+            int next = Math.max(minVal, Math.min(maxVal, Math.round(cur * mult)));
+            f.setInt(target, next);
+        } catch (Throwable ignored) {
+            // Safe fallback if field signature ever changes
+        }
+    }
+
+    private static void scaleProtectedFloatField(Object target, Class<?> owner, String fieldName,
+                                                 float mult, float minVal, float maxVal) {
+        try {
+            Field f = owner.getDeclaredField(fieldName);
+            f.setAccessible(true);
+            float cur = f.getFloat(target);
+            float next = Math.max(minVal, Math.min(maxVal, cur * mult));
+            f.setFloat(target, next);
+        } catch (Throwable ignored) {
         }
     }
 }

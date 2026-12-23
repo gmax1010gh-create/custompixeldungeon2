@@ -84,6 +84,7 @@ public class StatusPane extends Component {
 
 	// Phase 2.6 - Customizer HUD indicators
 	private TurnTimerIndicator turnTimer;
+	private CustomRunScoreIndicator randomizerScore;
 
 	private boolean large;
 
@@ -221,6 +222,12 @@ public class StatusPane extends Component {
 		turnTimer = new TurnTimerIndicator();
 		add( turnTimer );
 
+		// Randomizer HUD indicator (only mounted during active Randomizer runs)
+		if (Dungeon.isRandomizerRun()) {
+			randomizerScore = new CustomRunScoreIndicator();
+			add( randomizerScore );
+		}
+
 		// Apply theme colors & HUD opacity after all elements are created
 		lastThemeId = ThemeManager.getTheme().themeId;
 		applyThemeColors();
@@ -273,6 +280,9 @@ public class StatusPane extends Component {
 
 			// Dock turn timer cleanly beside the status bar above busy indicator (never overlaps buffs/HP)
 			turnTimer.setRect(x + bg.width + 2, y + 4, 58, 10);
+			if (randomizerScore != null) {
+				randomizerScore.setPos(x + bg.width + 2, y + 16);
+			}
 		} else {
 			exp.x = x+2;
 			exp.y = y+30;
@@ -329,6 +339,9 @@ public class StatusPane extends Component {
 
 			// Dock turn timer below status pane next to busy indicator (never overlaps HP bar or buffs)
 			turnTimer.setRect(x + 14, y + 39, 60, 10);
+			if (randomizerScore != null) {
+				randomizerScore.setPos(x + 14, y + 51);
+			}
 		}
 
 		counter.point(busy.center());
@@ -491,6 +504,7 @@ public class StatusPane extends Component {
 		compass.alpha(value);
 		busy.alpha(value);
 		counter.alpha(value);
+		if (randomizerScore != null) randomizerScore.alpha(value);
 	}
 
 	public void showStarParticles(){

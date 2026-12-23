@@ -160,8 +160,9 @@ public class TitleScene extends PixelScene {
 		btnPlay = new StyledButton(GREY_TR, Messages.get(this, "enter")){
 			@Override
 			protected void onClick() {
-				// Ensure all special modes are disabled for regular play
+				// Ensure all special modes and randomizer runtime state are disabled for regular play
 				SPDSettings.clearAllModes();
+				Dungeon.clearRandomizerState();
 				GamesInProgress.clearCache();
 
 				// Check only regular game slots (1..MAX_SLOTS)

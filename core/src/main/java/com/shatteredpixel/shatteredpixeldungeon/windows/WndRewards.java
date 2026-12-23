@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,305 +21,276 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.windows;
 
-import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunRewards;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
-import com.shatteredpixel.shatteredpixeldungeon.ui.AccessibilityConstants;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
-import com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane;
-import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.Image;
 import com.watabou.noosa.ui.Component;
 
 import java.util.ArrayList;
+import java.util.Locale;
 
 /**
- * Shop window for purchasing unlockable rewards with earned points.
- * Features tabs for Available, Locked, and Unlocked items.
+ * Responsive Rewards Shop built on WndCustomizationBase.
+ * Fixes title/cost overlap, dynamic card heights for wrapped descriptions + prerequisites,
+ * and properly re-centered points display updates after unlocking.
  */
-public class WndRewards extends WndTabbed {
-
-	private static final int WIDTH = 130;
-	private static final int HEIGHT = 160;
-	private static final int ITEM_HEIGHT = 44;
-
-	private ArrayList<CustomRunRewards.Unlockable> currentUnlockables;
-	private ScrollPane scrollPane;
-	private Component listContent;
-	private RenderedTextBlock pointsDisplay;
-
-	private FilterMode currentFilter = FilterMode.AVAILABLE;
+public class WndRewards extends WndCustomizationBase {
 
 	private enum FilterMode {
 		AVAILABLE, LOCKED, UNLOCKED
 	}
 
 	public WndRewards() {
-		super();
+		super("REWARDS SHOP", Icons.GOLD);
 
-		resize(WIDTH, HEIGHT);
+		addTab("Available", (content, width) -> buildFilterTab(content, FilterMode.AVAILABLE));
+		addTab("Locked", (content, width) -> buildFilterTab(content, FilterMode.LOCKED));
+		addTab("Owned", (content, width) -> buildFilterTab(content, FilterMode.UNLOCKED));
 
-		float pos = 0;
+		initUI();
+	}
 
-		// === TITLE ===
-		RenderedTextBlock title = PixelScene.renderTextBlock("REWARDS SHOP", 10);
-		title.hardlight(TITLE_COLOR);
-		title.setPos((WIDTH - title.width()) / 2, pos);
-		PixelScene.align(title);
-		add(title);
-		pos = title.bottom() + 2;
+	@Override
+	protected boolean requiresCustomMode() {
+		return false;
+	}
 
-		// === POINTS DISPLAY ===
+	@Override
+	protected boolean showResetButton() {
+		return false;
+	}
+
+	@Override
+	protected int getPreferredMaxWidth() {
+		return 320;
+	}
+
+	@Override
+	protected int getPreferredMaxHeight() {
+		return 260;
+	}
+
+	@Override
+	protected int getModifiedCount() {
+		int owned = 0;
+		for (CustomRunRewards.Unlockable u : CustomRunRewards.getAllUnlockables()) {
+			if (CustomRunRewards.isUnlocked(u.id)) owned++;
+		}
+		return owned;
+	}
+
+	private float buildFilterTab(Component content, FilterMode mode) {
+		float px = padX();
+		float cw = contentWidth();
+		float y = 4f;
+
 		int earned = CustomRunRewards.getTotalPointsEarned();
 		int available = CustomRunRewards.getAvailablePoints();
 
-		pointsDisplay = PixelScene.renderTextBlock(
-			String.format("Points: %d available / %d total", available, earned), 7
-		);
-		pointsDisplay.hardlight(0xFFD700);
-		pointsDisplay.setPos((WIDTH - pointsDisplay.width()) / 2, pos);
-		add(pointsDisplay);
-		pos = pointsDisplay.bottom() + 4;
+		// Centered points card (re-built on every refresh so it is ALWAYS perfectly centered)
+		String ptsStr = String.format(Locale.ROOT, "Points: %d available / %d total", available, earned);
+		RenderedTextBlock ptsTxt = PixelScene.renderTextBlock(ptsStr, isCompact() ? 6 : 7);
+		ptsTxt.hardlight(0xFFFFD700);
+		float bannerH = ptsTxt.height() + 8f;
+		ColorBlock ptsBg = new ColorBlock(cw, bannerH, 0xCC1E1430);
+		ptsBg.x = px;
+		ptsBg.y = y;
+		content.add(ptsBg);
 
-		// === TABS ===
-		add(new FilterTab(Icons.get(Icons.GOLD), FilterMode.AVAILABLE));
-		add(new FilterTab(Icons.get(Icons.CLOSE), FilterMode.LOCKED));
-		add(new FilterTab(Icons.get(Icons.CHECKED), FilterMode.UNLOCKED));
+		ColorBlock ptsAccent = new ColorBlock(3f, bannerH, 0xFFFFD700);
+		ptsAccent.x = px;
+		ptsAccent.y = y;
+		content.add(ptsAccent);
 
-		layoutTabs();
+		ptsTxt.setPos(px + (cw - ptsTxt.width()) / 2f, y + 4f);
+		PixelScene.align(ptsTxt);
+		content.add(ptsTxt);
+		y += bannerH + 5f;
 
-		// === SCROLLABLE LIST ===
-		listContent = new Component();
-		refreshList();
-
-		int btnHeight = AccessibilityConstants.getButtonHeight();
-		scrollPane = new ScrollPane(listContent);
-		add(scrollPane);
-		scrollPane.setRect(0, pos, WIDTH, HEIGHT - pos - btnHeight - 2);
-		pos = scrollPane.bottom() + 2;
-
-		// === CLOSE BUTTON ===
-		RedButton btnClose = new RedButton("Close") {
-			@Override
-			protected void onClick() {
-				hide();
-			}
-		};
-		btnClose.setRect(0, pos, WIDTH, btnHeight);
-		add(btnClose);
-
-		select(0);
-	}
-
-	private class FilterTab extends IconTab {
-		private FilterMode mode;
-
-		public FilterTab(Image icon, FilterMode mode) {
-			super(icon);
-			this.mode = mode;
-		}
-
-		@Override
-		protected void select(boolean value) {
-			super.select(value);
-			if (value) {
-				currentFilter = mode;
-				refreshList();
-			}
-		}
-	}
-
-	private void refreshList() {
-		// Filter unlockables
-		ArrayList<CustomRunRewards.Unlockable> allUnlockables = CustomRunRewards.getAllUnlockables();
-		currentUnlockables = new ArrayList<>();
-
-		for (CustomRunRewards.Unlockable unlock : allUnlockables) {
+		ArrayList<CustomRunRewards.Unlockable> filtered = new ArrayList<>();
+		for (CustomRunRewards.Unlockable unlock : CustomRunRewards.getAllUnlockables()) {
 			boolean isUnlocked = CustomRunRewards.isUnlocked(unlock.id);
-			boolean canAfford = CustomRunRewards.getAvailablePoints() >= unlock.cost;
-			boolean hasPrereq = unlock.prerequisite == null ||
-				CustomRunRewards.isUnlocked(unlock.prerequisite);
+			boolean canAfford = available >= unlock.cost;
+			boolean hasPrereq = unlock.prerequisite == null || CustomRunRewards.isUnlocked(unlock.prerequisite);
 
-			switch (currentFilter) {
+			switch (mode) {
 				case AVAILABLE:
-					if (!isUnlocked && canAfford && hasPrereq) {
-						currentUnlockables.add(unlock);
-					}
+					if (!isUnlocked && canAfford && hasPrereq) filtered.add(unlock);
 					break;
 				case LOCKED:
-					if (!isUnlocked && (!canAfford || !hasPrereq)) {
-						currentUnlockables.add(unlock);
-					}
+					if (!isUnlocked && (!canAfford || !hasPrereq)) filtered.add(unlock);
 					break;
 				case UNLOCKED:
-					if (isUnlocked) {
-						currentUnlockables.add(unlock);
-					}
+					if (isUnlocked) filtered.add(unlock);
 					break;
 			}
 		}
 
-		// Clear existing content
-		listContent.clear();
-
-		float h = 0;
-
-		if (currentUnlockables.isEmpty()) {
-			String emptyText = "";
-			switch (currentFilter) {
+		if (filtered.isEmpty()) {
+			String emptyMsg;
+			switch (mode) {
 				case AVAILABLE:
-					emptyText = "No unlocks available\nEarn more points!";
+					emptyMsg = "No unlocks available right now.\nComplete runs to earn more points!";
 					break;
 				case LOCKED:
-					emptyText = "No locked items";
+					emptyMsg = "No locked items remaining.";
 					break;
-				case UNLOCKED:
-					emptyText = "No unlocks yet\nComplete runs to earn points!";
+				default:
+					emptyMsg = "No rewards unlocked yet.";
 					break;
 			}
-
-			RenderedTextBlock empty = PixelScene.renderTextBlock(emptyText, 8);
-			empty.hardlight(0x888888);
-			empty.setPos((WIDTH - empty.width()) / 2, 20);
-			listContent.add(empty);
-			h = empty.bottom() + 20;
-		} else {
-			// Add entries
-			for (CustomRunRewards.Unlockable unlock : currentUnlockables) {
-				h = addUnlockableEntry(unlock, h);
-			}
+			return addInfoBanner(content, y + 6f, emptyMsg, COLOR_MUTED) + 6f;
 		}
 
-		listContent.setSize(WIDTH, h);
+		for (CustomRunRewards.Unlockable unlock : filtered) {
+			y = addUnlockCard(content, y, px, cw, unlock, mode);
+		}
 
-		// Update points display
-		int earned = CustomRunRewards.getTotalPointsEarned();
-		int available = CustomRunRewards.getAvailablePoints();
-		pointsDisplay.text(String.format("Points: %d available / %d total", available, earned));
+		return y + 4f;
 	}
 
-	private float addUnlockableEntry(CustomRunRewards.Unlockable unlock, float pos) {
+	private float addUnlockCard(Component content, float y, float px, float cw,
+			CustomRunRewards.Unlockable unlock, FilterMode mode) {
+
 		boolean isUnlocked = CustomRunRewards.isUnlocked(unlock.id);
 		boolean canAfford = CustomRunRewards.getAvailablePoints() >= unlock.cost;
-		boolean hasPrereq = unlock.prerequisite == null ||
-			CustomRunRewards.isUnlocked(unlock.prerequisite);
+		boolean hasPrereq = unlock.prerequisite == null || CustomRunRewards.isUnlocked(unlock.prerequisite);
 
-		// Background
-		ColorBlock bg = new ColorBlock(WIDTH - 4, ITEM_HEIGHT, isUnlocked ? 0xFF1A3A1A : 0xFF1A1A1A);
-		bg.x = 2;
-		bg.y = pos;
-		listContent.add(bg);
-
-		// Icon based on type
-		Image icon = null;
-		switch (unlock.type) {
-			case COSMETIC:
-				icon = Icons.get(Icons.PREFS);
-				icon.hardlight(0xFF00FF);
-				break;
-			case MODIFIER:
-				icon = Icons.get(Icons.CHALLENGE_COLOR);
-				icon.hardlight(0xFF0000);
-				break;
-			case PRESET:
-				icon = Icons.get(Icons.RANKINGS);
-				icon.hardlight(0x00FFFF);
-				break;
-			case TITLE:
-				icon = Icons.get(Icons.TALENT);
-				icon.hardlight(0xFFD700);
-				break;
-			case ACHIEVEMENT:
-				icon = Icons.get(Icons.CHECKED);
-				icon.hardlight(0x00FF00);
-				break;
-		}
+		int accentColor = typeColor(unlock.type);
+		Image icon = typeIcon(unlock.type);
 		if (icon != null) {
-			icon.x = 6;
-			icon.y = pos + 4;
-			listContent.add(icon);
+			if (icon.height() > 12f) icon.scale.set(12f / icon.height());
+			icon.hardlight(accentColor);
 		}
 
-		// Name
-		RenderedTextBlock nameText = PixelScene.renderTextBlock(unlock.displayName, 8);
-		if (isUnlocked) {
-			nameText.hardlight(0x00FF00);
-		} else if (!canAfford || !hasPrereq) {
-			nameText.hardlight(0x888888);
-		} else {
-			nameText.hardlight(0xFFFFFF);
+		// Right-aligned cost badge
+		String costStr = isUnlocked ? "OWNED" : (unlock.cost == 0 ? "FREE" : (unlock.cost + " pts"));
+		RenderedTextBlock costTxt = PixelScene.renderTextBlock(costStr, 6);
+		if (isUnlocked) costTxt.hardlight(0xFF55FF88);
+		else if (canAfford) costTxt.hardlight(0xFFFFD700);
+		else costTxt.hardlight(0xFFFF5555);
+
+		float iconReserve = icon != null ? (icon.width() + 4f) : 0f;
+		float costReserve = costTxt.width() + 8f;
+		float nameMaxW = Math.max(40f, cw - 12f - iconReserve - costReserve);
+
+		RenderedTextBlock nameTxt = PixelScene.renderTextBlock(unlock.displayName, isCompact() ? 7 : 8);
+		nameTxt.hardlight(isUnlocked ? 0xFF55FF88 : ((canAfford && hasPrereq) ? 0xFFFFFFFF : 0xFF999999));
+		if (nameTxt.width() > nameMaxW) {
+			nameTxt.maxWidth((int) nameMaxW);
 		}
-		nameText.setPos(icon != null ? icon.x + icon.width() + 4 : 6, pos + 2);
-		nameText.maxWidth(WIDTH - 30);
-		listContent.add(nameText);
 
-		// Cost
-		String costStr = unlock.cost == 0 ? "FREE" : unlock.cost + "pts";
-		RenderedTextBlock costText = PixelScene.renderTextBlock(costStr, 7);
-		if (isUnlocked) {
-			costText.hardlight(0x00FF00);
-		} else if (canAfford) {
-			costText.hardlight(0xFFD700);
-		} else {
-			costText.hardlight(0xFF4444);
-		}
-		costText.setPos(WIDTH - costText.width() - 6, pos + 2);
-		listContent.add(costText);
+		RenderedTextBlock descTxt = PixelScene.renderTextBlock(unlock.description, 6);
+		descTxt.hardlight(0xFFCCCCCC);
+		descTxt.maxWidth((int) Math.max(40f, cw - 12f));
 
-		// Description
-		RenderedTextBlock descText = PixelScene.renderTextBlock(unlock.description, 6);
-		descText.hardlight(0xCCCCCC);
-		descText.maxWidth(WIDTH - 12);
-		descText.setPos(6, nameText.bottom() + 1);
-		listContent.add(descText);
-
-		// Prerequisite warning
-		if (!hasPrereq && unlock.prerequisite != null) {
+		RenderedTextBlock prereqTxt = null;
+		if (!isUnlocked && !hasPrereq && unlock.prerequisite != null) {
 			CustomRunRewards.Unlockable prereq = CustomRunRewards.getUnlockable(unlock.prerequisite);
 			if (prereq != null) {
-				RenderedTextBlock prereqText = PixelScene.renderTextBlock(
-					"Requires: " + prereq.displayName, 5
-				);
-				prereqText.hardlight(0xFF8800);
-				prereqText.setPos(6, descText.bottom() + 1);
-				listContent.add(prereqText);
+				prereqTxt = PixelScene.renderTextBlock("Requires: " + prereq.displayName, 5);
+				prereqTxt.hardlight(0xFFFFAA44);
+				prereqTxt.maxWidth((int) Math.max(40f, cw - 12f));
 			}
 		}
 
-		// Purchase button (only if not unlocked and in available tab)
-		if (!isUnlocked && currentFilter == FilterMode.AVAILABLE) {
-			int purchaseBtnHeight = Math.min(AccessibilityConstants.getButtonHeight(), 18); // Cap at 18px to fit in item row
-			RedButton btnPurchase = new RedButton("Unlock", 7) {
+		boolean showBuyBtn = (!isUnlocked && mode == FilterMode.AVAILABLE);
+		float buyBtnH = 16f;
+
+		float topRowH = Math.max(Math.max(nameTxt.height(), costTxt.height()), icon != null ? icon.height() : 0f);
+		float cardH = 5f + topRowH + 3f + descTxt.height() + 4f;
+		if (prereqTxt != null) {
+			cardH += prereqTxt.height() + 3f;
+		}
+		if (showBuyBtn) {
+			cardH += buyBtnH + 3f;
+		}
+
+		ColorBlock bg = new ColorBlock(cw, cardH, isUnlocked ? 0x88143020 : 0xCC1E1430);
+		bg.x = px;
+		bg.y = y;
+		content.add(bg);
+
+		ColorBlock accent = new ColorBlock(3f, cardH, isUnlocked ? 0xFF55FF88 : accentColor);
+		accent.x = px;
+		accent.y = y;
+		content.add(accent);
+
+		float curX = px + 6f;
+		float topY = y + 4f;
+		if (icon != null) {
+			icon.x = curX;
+			icon.y = topY + (topRowH - icon.height()) / 2f;
+			PixelScene.align(icon);
+			content.add(icon);
+			curX = icon.x + icon.width() + 4f;
+		}
+
+		nameTxt.setPos(curX, topY + (topRowH - nameTxt.height()) / 2f);
+		PixelScene.align(nameTxt);
+		content.add(nameTxt);
+
+		costTxt.setPos(px + cw - costTxt.width() - 5f, topY + (topRowH - costTxt.height()) / 2f);
+		PixelScene.align(costTxt);
+		content.add(costTxt);
+
+		float innerY = topY + topRowH + 3f;
+		descTxt.setPos(px + 6f, innerY);
+		PixelScene.align(descTxt);
+		content.add(descTxt);
+		innerY = descTxt.bottom() + 3f;
+
+		if (prereqTxt != null) {
+			prereqTxt.setPos(px + 6f, innerY);
+			PixelScene.align(prereqTxt);
+			content.add(prereqTxt);
+			innerY = prereqTxt.bottom() + 3f;
+		}
+
+		if (showBuyBtn) {
+			RedButton btnUnlock = new RedButton("Unlock", 7) {
 				@Override
 				protected void onClick() {
+					super.onClick();
 					if (CustomRunRewards.purchaseUnlock(unlock.id)) {
-						ShatteredPixelDungeon.scene().add(new WndMessage(
-							"Unlocked: " + unlock.displayName + "!"
-						));
-						refreshList();
+						rebuildContent();
+						showModal(new WndMessage("Unlocked: " + unlock.displayName + "!"));
 					} else {
-						ShatteredPixelDungeon.scene().add(new WndMessage(
-							"Cannot unlock: insufficient points or missing prerequisite."
-						));
+						showModal(new WndMessage("Cannot unlock: insufficient points or missing prerequisite."));
 					}
 				}
 			};
-			btnPurchase.setRect(WIDTH - 46, pos + ITEM_HEIGHT - purchaseBtnHeight - 2, 40, purchaseBtnHeight);
-			btnPurchase.enable(canAfford && hasPrereq);
-			listContent.add(btnPurchase);
+			btnUnlock.enable(canAfford && hasPrereq);
+			btnUnlock.setRect(px + 6f, innerY, cw - 12f, buyBtnH);
+			content.add(btnUnlock);
 		}
 
-		// Status badge
-		if (isUnlocked) {
-			RenderedTextBlock statusText = PixelScene.renderTextBlock("OWNED", 6);
-			statusText.hardlight(0x00FF00);
-			statusText.setPos(WIDTH - 46, pos + ITEM_HEIGHT - 12);
-			listContent.add(statusText);
-		}
+		return y + cardH + 3f;
+	}
 
-		return pos + ITEM_HEIGHT + 2;
+	private static int typeColor(CustomRunRewards.UnlockableType type) {
+		switch (type) {
+			case COSMETIC: return 0xFFFF77FF;
+			case MODIFIER: return 0xFFFF6666;
+			case PRESET: return 0xFF44DDDD;
+			case TITLE: return 0xFFFFD700;
+			case ACHIEVEMENT: return 0xFF55FF88;
+			default: return 0xFFCCCCCC;
+		}
+	}
+
+	private static Image typeIcon(CustomRunRewards.UnlockableType type) {
+		switch (type) {
+			case COSMETIC: return Icons.get(Icons.PREFS);
+			case MODIFIER: return Icons.get(Icons.CHALLENGE_COLOR);
+			case PRESET: return Icons.get(Icons.RANKINGS);
+			case TITLE: return Icons.get(Icons.TALENT);
+			case ACHIEVEMENT: return Icons.get(Icons.CHECKED);
+			default: return Icons.get(Icons.INFO);
+		}
 	}
 }

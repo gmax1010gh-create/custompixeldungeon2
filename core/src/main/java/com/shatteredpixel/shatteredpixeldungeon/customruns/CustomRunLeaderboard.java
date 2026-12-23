@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.customruns;
 
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.Bundlable;
 import com.watabou.utils.FileUtils;
@@ -31,16 +33,42 @@ import java.util.Collections;
 import java.util.Comparator;
 
 /**
- * Local leaderboard system for custom runs.
- * Stores top 50 runs with filtering by config hash for fair comparison.
+ * Local leaderboard system for custom and randomizer runs.
+ * Stores top 50 runs per mode with filtering by config hash for fair comparison.
  */
 public class CustomRunLeaderboard {
 
-	private static final String LEADERBOARD_FILE = "customrun_leaderboard.dat";
+	private static final String CUSTOM_LEADERBOARD_FILE = "customrun_leaderboard.dat";
+	private static final String RANDOMIZER_LEADERBOARD_FILE = "randomizer_leaderboard.dat";
 	private static final int MAX_ENTRIES = 50;
+
+	private static String loadedFile = null;
 
 	// All leaderboard entries (sorted by score descending)
 	private static ArrayList<LeaderboardEntry> allEntries = new ArrayList<>();
+
+	private static String getLeaderboardFile() {
+		try {
+			if (SPDSettings.randomizerMode() || Dungeon.isRandomizerRun()) {
+				return RANDOMIZER_LEADERBOARD_FILE;
+			}
+		} catch (Throwable ignored) {
+			// Safe in unit tests without GDX preferences initialized
+		}
+		return CUSTOM_LEADERBOARD_FILE;
+	}
+
+	private static void ensureLoaded() {
+		String target = getLeaderboardFile();
+		if (loadedFile == null || !target.equals(loadedFile)) {
+			load();
+		}
+	}
+
+	public static void unload() {
+		allEntries.clear();
+		loadedFile = null;
+	}
 
 	// === LEADERBOARD ENTRY ===
 
@@ -97,18 +125,18 @@ public class CustomRunLeaderboard {
 
 		@Override
 		public void restoreFromBundle(Bundle bundle) {
-			score = bundle.getInt("score");
-			depth = bundle.getInt("depth");
-			won = bundle.getBoolean("won");
-			ascended = bundle.getBoolean("ascended");
-			timestamp = bundle.getLong("timestamp");
-			configHash = bundle.getString("configHash");
-			heroClass = bundle.getString("heroClass");
-			enemiesSlain = bundle.getInt("slain");
-			turnsPlayed = bundle.getInt("turns");
-			duration = bundle.getFloat("duration");
-			damageTaken = bundle.getInt("dmgTaken");
-			damageDealt = bundle.getInt("dmgDealt");
+			score = bundle.contains("score") ? bundle.getInt("score") : 0;
+			depth = bundle.contains("depth") ? bundle.getInt("depth") : 0;
+			won = bundle.contains("won") && bundle.getBoolean("won");
+			ascended = bundle.contains("ascended") && bundle.getBoolean("ascended");
+			timestamp = bundle.contains("timestamp") ? bundle.getLong("timestamp") : 0L;
+			configHash = bundle.contains("configHash") ? bundle.getString("configHash") : "";
+			heroClass = bundle.contains("heroClass") ? bundle.getString("heroClass") : "WARRIOR";
+			enemiesSlain = bundle.contains("slain") ? bundle.getInt("slain") : 0;
+			turnsPlayed = bundle.contains("turns") ? bundle.getInt("turns") : 0;
+			duration = bundle.contains("duration") ? bundle.getFloat("duration") : 0f;
+			damageTaken = bundle.contains("dmgTaken") ? bundle.getInt("dmgTaken") : 0;
+			damageDealt = bundle.contains("dmgDealt") ? bundle.getInt("dmgDealt") : 0;
 		}
 
 		/**
@@ -157,6 +185,7 @@ public class CustomRunLeaderboard {
 	 * @return true if score made it into top 50, false otherwise
 	 */
 	public static boolean submitScore(int score, CustomRunConfig config, CustomRunStatistics stats, String heroClass) {
+		ensureLoaded();
 		LeaderboardEntry entry = new LeaderboardEntry(score, config, stats, heroClass);
 
 		allEntries.add(entry);
@@ -177,6 +206,7 @@ public class CustomRunLeaderboard {
 	 * Get all leaderboard entries (sorted by score).
 	 */
 	public static ArrayList<LeaderboardEntry> getAllEntries() {
+		ensureLoaded();
 		return new ArrayList<>(allEntries);
 	}
 
@@ -185,9 +215,11 @@ public class CustomRunLeaderboard {
 	 * Allows comparing runs with identical settings.
 	 */
 	public static ArrayList<LeaderboardEntry> getEntriesByConfig(String configHash) {
+		ensureLoaded();
 		ArrayList<LeaderboardEntry> filtered = new ArrayList<>();
+		if (configHash == null) return filtered;
 		for (LeaderboardEntry entry : allEntries) {
-			if (entry.configHash.equals(configHash)) {
+			if (configHash.equals(entry.configHash)) {
 				filtered.add(entry);
 			}
 		}
@@ -198,6 +230,7 @@ public class CustomRunLeaderboard {
 	 * Get only winning runs.
 	 */
 	public static ArrayList<LeaderboardEntry> getWinningEntries() {
+		ensureLoaded();
 		ArrayList<LeaderboardEntry> filtered = new ArrayList<>();
 		for (LeaderboardEntry entry : allEntries) {
 			if (entry.won) {
@@ -211,6 +244,7 @@ public class CustomRunLeaderboard {
 	 * Get only ascended runs.
 	 */
 	public static ArrayList<LeaderboardEntry> getAscendedEntries() {
+		ensureLoaded();
 		ArrayList<LeaderboardEntry> filtered = new ArrayList<>();
 		for (LeaderboardEntry entry : allEntries) {
 			if (entry.ascended) {
@@ -224,9 +258,11 @@ public class CustomRunLeaderboard {
 	 * Get entries for a specific hero class.
 	 */
 	public static ArrayList<LeaderboardEntry> getEntriesByClass(String heroClass) {
+		ensureLoaded();
 		ArrayList<LeaderboardEntry> filtered = new ArrayList<>();
+		if (heroClass == null) return filtered;
 		for (LeaderboardEntry entry : allEntries) {
-			if (entry.heroClass.equals(heroClass)) {
+			if (heroClass.equals(entry.heroClass)) {
 				filtered.add(entry);
 			}
 		}
@@ -238,6 +274,7 @@ public class CustomRunLeaderboard {
 	 * @return 1-based rank, or -1 if not found
 	 */
 	public static int getRank(int score) {
+		ensureLoaded();
 		for (int i = 0; i < allEntries.size(); i++) {
 			if (allEntries.get(i).score == score) {
 				return i + 1;
@@ -250,6 +287,7 @@ public class CustomRunLeaderboard {
 	 * Get the highest score on the leaderboard.
 	 */
 	public static int getHighestScore() {
+		ensureLoaded();
 		if (allEntries.isEmpty()) {
 			return 0;
 		}
@@ -260,6 +298,7 @@ public class CustomRunLeaderboard {
 	 * Get the lowest score in top 50.
 	 */
 	public static int getLowestTopScore() {
+		ensureLoaded();
 		if (allEntries.isEmpty()) {
 			return 0;
 		}
@@ -270,6 +309,7 @@ public class CustomRunLeaderboard {
 	 * Check if a score would make it into the top 50.
 	 */
 	public static boolean wouldQualify(int score) {
+		ensureLoaded();
 		if (allEntries.size() < MAX_ENTRIES) {
 			return true;
 		}
@@ -280,6 +320,7 @@ public class CustomRunLeaderboard {
 	 * Get statistics about the leaderboard.
 	 */
 	public static LeaderboardStats getStats() {
+		ensureLoaded();
 		return new LeaderboardStats();
 	}
 
@@ -330,6 +371,7 @@ public class CustomRunLeaderboard {
 	 * Clear all leaderboard entries (for testing or reset).
 	 */
 	public static void clear() {
+		ensureLoaded();
 		allEntries.clear();
 		save();
 	}
@@ -338,6 +380,7 @@ public class CustomRunLeaderboard {
 	 * Remove entries older than a certain timestamp.
 	 */
 	public static void pruneOldEntries(long cutoffTimestamp) {
+		ensureLoaded();
 		ArrayList<LeaderboardEntry> pruned = new ArrayList<>();
 		for (LeaderboardEntry entry : allEntries) {
 			if (entry.timestamp >= cutoffTimestamp) {
@@ -351,9 +394,10 @@ public class CustomRunLeaderboard {
 	// === PERSISTENCE ===
 
 	/**
-	 * Save leaderboard to file.
+	 * Save leaderboard to file for the active mode.
 	 */
 	public static void save() {
+		String file = loadedFile != null ? loadedFile : getLeaderboardFile();
 		try {
 			Bundle bundle = new Bundle();
 
@@ -364,7 +408,8 @@ public class CustomRunLeaderboard {
 				bundle.put("entry_" + i, entryBundle);
 			}
 
-			FileUtils.bundleToFile(LEADERBOARD_FILE, bundle);
+			FileUtils.bundleToFile(file, bundle);
+			loadedFile = file;
 
 		} catch (IOException e) {
 			e.printStackTrace();
@@ -372,18 +417,20 @@ public class CustomRunLeaderboard {
 	}
 
 	/**
-	 * Load leaderboard from file.
+	 * Load leaderboard from file for the active mode.
 	 */
 	public static void load() {
+		String file = getLeaderboardFile();
+		loadedFile = file;
 		try {
-			if (!FileUtils.fileExists(LEADERBOARD_FILE)) {
+			if (!FileUtils.fileExists(file)) {
 				allEntries.clear();
 				return;
 			}
 
-			Bundle bundle = FileUtils.bundleFromFile(LEADERBOARD_FILE);
+			Bundle bundle = FileUtils.bundleFromFile(file);
 
-			int count = bundle.getInt("entry_count");
+			int count = bundle.contains("entry_count") ? bundle.getInt("entry_count") : 0;
 			allEntries.clear();
 
 			for (int i = 0; i < count; i++) {
@@ -409,12 +456,10 @@ public class CustomRunLeaderboard {
 		Collections.sort(allEntries, new Comparator<LeaderboardEntry>() {
 			@Override
 			public int compare(LeaderboardEntry a, LeaderboardEntry b) {
-				// Sort by score descending
 				int scoreCompare = Integer.compare(b.score, a.score);
 				if (scoreCompare != 0) {
 					return scoreCompare;
 				}
-				// Tiebreaker: more recent first
 				return Long.compare(b.timestamp, a.timestamp);
 			}
 		});
@@ -424,8 +469,9 @@ public class CustomRunLeaderboard {
 	 * Get formatted leaderboard as string (for debug/console).
 	 */
 	public static String getFormattedLeaderboard(int topN) {
+		ensureLoaded();
 		StringBuilder sb = new StringBuilder();
-		sb.append("=== CUSTOM RUN LEADERBOARD ===\n");
+		sb.append("=== LEADERBOARD ===\n");
 		sb.append(String.format("%-4s %-10s %-12s %-15s %-10s\n",
 			"Rank", "Score", "Hero", "Status", "Date"));
 		sb.append("================================================\n");

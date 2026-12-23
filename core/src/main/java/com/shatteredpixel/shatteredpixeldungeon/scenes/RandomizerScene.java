@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -24,713 +24,1044 @@ package com.shatteredpixel.shatteredpixeldungeon.scenes;
 import com.shatteredpixel.shatteredpixeldungeon.Chrome;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
-import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
-import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig;
-import com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.RandomizationCoordinator;
+import com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunScoring;
 import com.shatteredpixel.shatteredpixeldungeon.ui.CheckBox;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ExitButton;
+import com.shatteredpixel.shatteredpixeldungeon.ui.IconButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
 import com.shatteredpixel.shatteredpixeldungeon.ui.OptionSlider;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane;
 import com.shatteredpixel.shatteredpixeldungeon.ui.StyledButton;
+import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
+import com.shatteredpixel.shatteredpixeldungeon.utils.DungeonSeed;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndCustomizationBase;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndLeaderboard;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndMessage;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndRandomizerPresets;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndRewards;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndTextInput;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndTitledMessage;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.Image;
 import com.watabou.noosa.ui.Component;
+import com.watabou.utils.RectF;
+
+import java.util.ArrayList;
+import java.util.Locale;
 
 /**
- * Full-screen scene for configuring randomization options.
- * 
- * Features:
- * - Scrollable list of all randomization options (no tabs)
- * - Chaos meter showing randomization level
- * - Working preset buttons (Mild/Moderate/Wild/Maximum)
- * - "Start Randomized Game" button
+ * Full-screen Randomizer Hub scene.
+ *
+ * Matches the modern CustomizationScene / ModificationsScene aesthetic:
+ * - Dark scrim over optimized randomizer_bg.png
+ * - Pinned Chaos Summary Card (accent bar, progress bar, tier label, multiplier pill, active count)
+ * - Compact Action Bar (Presets, Seed, Reset) + secondary pills (Board, Rewards, Ranks)
+ * - Responsive ScrollPane with SCROLL_GUTTER so scrollbars never overlap controls on 135px portrait
+ * - 4 styled category cards (1-col portrait, 2-col desktop >= 280px)
+ * - Instant draft persistence in SPDSettings.randomizerDraft()
+ * - Sticky bottom launch CTA routing cleanly into Randomizer slots 201-205
  */
 public class RandomizerScene extends PixelScene {
 
-    // The config being edited
-    private CustomRunConfig config;
-
-    // UI Elements
-    private RenderedTextBlock chaosLabel;
-    private float contentRight;
-    private ColorBlock chaosMeterBg;
-    private ColorBlock chaosMeterFill;
-
-    // Checkboxes for all options
-    private CheckBox cbRandomHeroClass;
-    private CheckBox cbRandomStartingGear;
-    private CheckBox cbRandomTalentTree;
-    private CheckBox cbRandomHeroStats;
-    private OptionSlider sliderHeroStatsIntensity;
-
-    private CheckBox cbRandomFloorThemes;
-    private CheckBox cbRandomEnemySpawns;
-    private CheckBox cbRandomBossEncounters;
-    private OptionSlider sliderLevelSizes;
-
-    private CheckBox cbRandomDropTables;
-    private CheckBox cbRandomEnchantsGlyphs;
-    private CheckBox cbShuffleConsumableEffects;
-    private CheckBox cbShuffleArtifacts;
-    private CheckBox cbShuffleRings;
-    private CheckBox cbShuffleWeaponTypes;
-
-    private CheckBox cbRandomMusicTracks;
-    private OptionSlider sliderHungerRate;
-    private OptionSlider sliderSurpriseEvents;
-
-    private ScrollPane scrollPane;
-    private Component content;
-
-    @Override
-    public void create() {
-        super.create();
-
-        // Initialize or get config
-        config = Dungeon.customRunConfig;
-        if (config == null) {
-            config = new CustomRunConfig();
-        }
-        if (config.randomization == null) {
-            config.randomization = new CustomRunConfig.RandomizationModifiers();
-        }
-
-        // Use uiCamera if Camera.main is null
-        Camera cam = Camera.main != null ? Camera.main : uiCamera;
-        int w = cam.width;
-        int h = cam.height;
-
-        com.watabou.utils.RectF insets = getCommonInsets();
-        float safeX = insets.left;
-        float safeY = insets.top;
-        float safeW = w - insets.left - insets.right;
-        float safeH = h - insets.top - insets.bottom;
-
-        // Try to load background image
-        try {
-            Image background = new Image("interfaces/randomizer_bg.png");
-            background.scale.set(
-                    Math.max((float) w / background.width, (float) h / background.height));
-            background.x = (w - background.width * background.scale.x) / 2f;
-            background.y = (h - background.height * background.scale.y) / 2f;
-            background.alpha(0.25f);
-            add(background);
-        } catch (Exception e) {
-            // Background not found - use color fallback
-            ColorBlock bg = new ColorBlock(w, h, 0xFF2a1a3e);
-            add(bg);
-        }
-
-        boolean portrait = safeW < 220;
-        int margin = portrait ? 6 : 12;
-        int contentWidth = (int) Math.min(safeW - margin * 2, 340);
-        float startX = safeX + (safeW - contentWidth) / 2f;
-        contentRight = startX + contentWidth;
-
-        // === EXIT BUTTON (compact 20x20, inset-safe) ===
-        ExitButton btnExit = new ExitButton() {
-            @Override
-            protected void onClick() {
-                onBackPressed();
-            }
-        };
-        btnExit.setRect(safeX + safeW - 22f, safeY + 2f, 20f, 20f);
-        add(btnExit);
-
-        // === TITLE ===
-        float pos = safeY + (portrait ? 4 : 8);
-
-        Image titleIcon = Icons.get(Icons.CHALLENGE_COLOR);
-        if (portrait && titleIcon.height() > 12) {
-            titleIcon.scale.set(12f / titleIcon.height());
-        }
-        titleIcon.x = startX;
-        titleIcon.y = pos + 1;
-        align(titleIcon);
-        add(titleIcon);
-
-        RenderedTextBlock title = renderTextBlock("RANDOMIZER", portrait ? 9 : 12);
-        title.hardlight(0xFFCC00);
-        float titleMaxW = Math.max(60f, btnExit.left() - (titleIcon.x + titleIcon.width() + 5f) - 2f);
-        if (title.width() > titleMaxW) {
-            title.maxWidth((int) titleMaxW);
-        }
-        title.setPos(titleIcon.x + titleIcon.width() + 4, pos + (portrait ? 2 : 1));
-        align(title);
-        add(title);
-        pos = Math.max(title.bottom(), titleIcon.y + titleIcon.height()) + 6;
-
-        // === CHAOS METER ===
-        RenderedTextBlock chaosTitle = renderTextBlock("Chaos Level:", portrait ? 7 : 8);
-        chaosTitle.hardlight(0xCCCCCC);
-        chaosTitle.setPos(startX, pos);
-        add(chaosTitle);
-
-        chaosLabel = renderTextBlock("0%", portrait ? 7 : 8);
-        chaosLabel.hardlight(0x44FF44);
-        chaosLabel.setPos(contentRight - chaosLabel.width(), pos);
-        add(chaosLabel);
-        pos = Math.max(chaosTitle.bottom(), chaosLabel.bottom()) + 2;
-
-        int meterWidth = contentWidth;
-        int meterHeight = 7;
-        chaosMeterBg = new ColorBlock(meterWidth, meterHeight, 0xFF333333);
-        chaosMeterBg.x = startX;
-        chaosMeterBg.y = pos;
-        add(chaosMeterBg);
-
-        chaosMeterFill = new ColorBlock(1, meterHeight, 0xFF44FF44);
-        chaosMeterFill.x = startX;
-        chaosMeterFill.y = pos;
-        add(chaosMeterFill);
-        pos += meterHeight + 6;
-
-        // === PRESET BUTTONS (2x2 on portrait, 4x1 on landscape/desktop) ===
-        String[] presetLabels = { "Mild", "Moderate", "Wild", "Maximum" };
-        int presetCols = portrait ? 2 : 4;
-        float presetGap = 3f;
-        float presetBtnWidth = (contentWidth - presetGap * (presetCols - 1)) / presetCols;
-        int presetBtnHeight = portrait ? 16 : 18;
-        int presetTextSize = portrait ? 7 : 8;
-
-        for (int i = 0; i < presetLabels.length; i++) {
-            final int level = i;
-            int col = i % presetCols;
-            int row = i / presetCols;
-            StyledButton btnPreset = new StyledButton(Chrome.Type.GREY_BUTTON_TR, presetLabels[i], presetTextSize) {
-                @Override
-                protected void onClick() {
-                    applyPreset(level);
-                }
-            };
-            btnPreset.setRect(
-                    startX + col * (presetBtnWidth + presetGap),
-                    pos + row * (presetBtnHeight + presetGap),
-                    presetBtnWidth,
-                    presetBtnHeight);
-            add(btnPreset);
-        }
-        int presetRows = (presetLabels.length + presetCols - 1) / presetCols;
-        pos += presetRows * presetBtnHeight + (presetRows - 1) * presetGap + 6;
-
-        // === SCROLLABLE OPTIONS AREA ===
-        float scrollStartY = pos;
-        int bottomHeight = portrait ? 20 : 22;
-        int bottomSpacing = portrait ? 4 : 8;
-        float bottomY = safeY + safeH - bottomHeight - bottomSpacing;
-        float scrollHeight = Math.max(40f, bottomY - scrollStartY - 4);
-
-        content = new Component();
-        buildOptions(contentWidth);
-
-        scrollPane = new ScrollPane(content);
-        add(scrollPane);
-        scrollPane.setRect(startX, scrollStartY, contentWidth, scrollHeight);
-
-        // === BOTTOM BUTTON ===
-        RedButton btnStart = new RedButton(portrait ? "START RANDOM RUN" : "START RANDOMIZED GAME", portrait ? 7 : 9) {
-            @Override
-            protected void onClick() {
-                startRandomizedGame();
-            }
-        };
-        btnStart.icon(Icons.get(Icons.ENTER));
-        btnStart.setRect(startX, bottomY, contentWidth, bottomHeight);
-        add(btnStart);
-
-        // Initial chaos meter update
-        updateChaosMeter();
-
-        fadeIn();
-    }
-
-    @Override
-    protected void onBackPressed() {
-        SPDSettings.randomizerMode(false);
-        ShatteredPixelDungeon.switchNoFade(CustomizerScene.class);
-    }
-
-    private void buildOptions(int width) {
-        content.clear();
-        float pos = 0;
-        int checkHeight = 16;
-        int sliderHeight = 24;
-        int sectionGap = 12;
-        int itemGap = 4;
-
-        CustomRunConfig.RandomizationModifiers rand = config.randomization;
-
-        // === HERO SECTION ===
-        pos = addSectionHeader("HERO", pos, width);
-
-        cbRandomHeroClass = new CheckBox("Random Starting Class") {
-            @Override
-            protected void onClick() {
-                super.onClick();
-                config.randomization.randomHeroClass = checked();
-                updateChaosMeter();
-            }
-        };
-        cbRandomHeroClass.checked(rand.randomHeroClass);
-        cbRandomHeroClass.setRect(0, pos, width, checkHeight);
-        content.add(cbRandomHeroClass);
-        pos += checkHeight + itemGap;
-
-        cbRandomStartingGear = new CheckBox("Random Starting Gear") {
-            @Override
-            protected void onClick() {
-                super.onClick();
-                config.randomization.randomStartingGear = checked();
-                updateChaosMeter();
-            }
-        };
-        cbRandomStartingGear.checked(rand.randomStartingGear);
-        cbRandomStartingGear.setRect(0, pos, width, checkHeight);
-        content.add(cbRandomStartingGear);
-        pos += checkHeight + itemGap;
-
-        cbRandomTalentTree = new CheckBox("Random Talent Tree") {
-            @Override
-            protected void onClick() {
-                super.onClick();
-                config.randomization.randomTalentTree = checked();
-                updateChaosMeter();
-            }
-        };
-        cbRandomTalentTree.checked(rand.randomTalentTree);
-        cbRandomTalentTree.setRect(0, pos, width, checkHeight);
-        content.add(cbRandomTalentTree);
-        pos += checkHeight + itemGap;
-
-        cbRandomHeroStats = new CheckBox("Per-Floor Stat Variance") {
-            @Override
-            protected void onClick() {
-                super.onClick();
-                config.randomization.randomHeroStats = checked();
-                updateChaosMeter();
-            }
-        };
-        cbRandomHeroStats.checked(rand.randomHeroStats);
-        cbRandomHeroStats.setRect(0, pos, width, checkHeight);
-        content.add(cbRandomHeroStats);
-        pos += checkHeight + itemGap;
-
-        sliderHeroStatsIntensity = new OptionSlider("Stat Intensity", "Low", "High", 0, 2,
-                v -> v == 0 ? "Low" : (v == 1 ? "Medium" : "High")) {
-            @Override
-            protected void onChange() {
-                config.randomization.randomHeroStatsIntensity = getSelectedValue();
-                updateChaosMeter();
-            }
-        };
-        sliderHeroStatsIntensity.setSelectedValue(rand.randomHeroStatsIntensity);
-        sliderHeroStatsIntensity.setRect(0, pos, width, sliderHeight);
-        content.add(sliderHeroStatsIntensity);
-        pos += sliderHeight + sectionGap;
-
-        // === DUNGEON SECTION ===
-        pos = addSectionHeader("DUNGEON", pos, width);
-
-        cbRandomFloorThemes = new CheckBox("Random Floor Themes") {
-            @Override
-            protected void onClick() {
-                super.onClick();
-                config.randomization.randomFloorThemes = checked();
-                updateChaosMeter();
-            }
-        };
-        cbRandomFloorThemes.checked(rand.randomFloorThemes);
-        cbRandomFloorThemes.setRect(0, pos, width, checkHeight);
-        content.add(cbRandomFloorThemes);
-        pos += checkHeight + itemGap;
-
-        cbRandomEnemySpawns = new CheckBox("Random Enemy Spawns") {
-            @Override
-            protected void onClick() {
-                super.onClick();
-                config.randomization.randomEnemySpawns = checked();
-                updateChaosMeter();
-            }
-        };
-        cbRandomEnemySpawns.checked(rand.randomEnemySpawns);
-        cbRandomEnemySpawns.setRect(0, pos, width, checkHeight);
-        content.add(cbRandomEnemySpawns);
-        pos += checkHeight + itemGap;
-
-        cbRandomBossEncounters = new CheckBox("Random Boss Encounters") {
-            @Override
-            protected void onClick() {
-                super.onClick();
-                config.randomization.randomBossEncounters = checked();
-                updateChaosMeter();
-            }
-        };
-        cbRandomBossEncounters.checked(rand.randomBossEncounters);
-        cbRandomBossEncounters.setRect(0, pos, width, checkHeight);
-        content.add(cbRandomBossEncounters);
-        pos += checkHeight + itemGap;
-
-        sliderLevelSizes = new OptionSlider("Level Size Range", "0.5x", "3.0x", 5, 30, OptionSlider.SliderType.MULTIPLIER) {
-            @Override
-            protected void onChange() {
-                config.randomization.randomLevelSizes = getSelectedValue() / 10f;
-                updateChaosMeter();
-            }
-        };
-        sliderLevelSizes.setSelectedValue((int) (rand.randomLevelSizes * 10));
-        sliderLevelSizes.setRect(0, pos, width, sliderHeight);
-        content.add(sliderLevelSizes);
-        pos += sliderHeight + sectionGap;
-
-        // === ITEMS SECTION ===
-        pos = addSectionHeader("ITEMS", pos, width);
-
-        cbRandomDropTables = new CheckBox("Random Drop Tables") {
-            @Override
-            protected void onClick() {
-                super.onClick();
-                config.randomization.randomDropTables = checked();
-                updateChaosMeter();
-            }
-        };
-        cbRandomDropTables.checked(rand.randomDropTables);
-        cbRandomDropTables.setRect(0, pos, width, checkHeight);
-        content.add(cbRandomDropTables);
-        pos += checkHeight + itemGap;
-
-        cbRandomEnchantsGlyphs = new CheckBox("Random Enchants/Glyphs") {
-            @Override
-            protected void onClick() {
-                super.onClick();
-                config.randomization.randomEnchantsGlyphs = checked();
-                updateChaosMeter();
-            }
-        };
-        cbRandomEnchantsGlyphs.checked(rand.randomEnchantsGlyphs);
-        cbRandomEnchantsGlyphs.setRect(0, pos, width, checkHeight);
-        content.add(cbRandomEnchantsGlyphs);
-        pos += checkHeight + itemGap;
-
-        cbShuffleConsumableEffects = new CheckBox("Shuffle Consumable Effects") {
-            @Override
-            protected void onClick() {
-                super.onClick();
-                config.randomization.shuffleConsumableEffects = checked();
-                updateChaosMeter();
-            }
-        };
-        cbShuffleConsumableEffects.checked(rand.shuffleConsumableEffects);
-        cbShuffleConsumableEffects.setRect(0, pos, width, checkHeight);
-        content.add(cbShuffleConsumableEffects);
-        pos += checkHeight + itemGap;
-
-        cbShuffleArtifacts = new CheckBox("Shuffle Artifact Pool") {
-            @Override
-            protected void onClick() {
-                super.onClick();
-                config.randomization.shuffleArtifacts = checked();
-                updateChaosMeter();
-            }
-        };
-        cbShuffleArtifacts.checked(rand.shuffleArtifacts);
-        cbShuffleArtifacts.setRect(0, pos, width, checkHeight);
-        content.add(cbShuffleArtifacts);
-        pos += checkHeight + itemGap;
-
-        cbShuffleRings = new CheckBox("Shuffle Ring Pool") {
-            @Override
-            protected void onClick() {
-                super.onClick();
-                config.randomization.shuffleRings = checked();
-                updateChaosMeter();
-            }
-        };
-        cbShuffleRings.checked(rand.shuffleRings);
-        cbShuffleRings.setRect(0, pos, width, checkHeight);
-        content.add(cbShuffleRings);
-        pos += checkHeight + itemGap;
-
-        cbShuffleWeaponTypes = new CheckBox("Shuffle Weapon Types") {
-            @Override
-            protected void onClick() {
-                super.onClick();
-                config.randomization.shuffleWeaponTypes = checked();
-                updateChaosMeter();
-            }
-        };
-        cbShuffleWeaponTypes.checked(rand.shuffleWeaponTypes);
-        cbShuffleWeaponTypes.setRect(0, pos, width, checkHeight);
-        content.add(cbShuffleWeaponTypes);
-        pos += checkHeight + sectionGap;
-
-        // === MECHANICAL SECTION ===
-        pos = addSectionHeader("MECHANICAL", pos, width);
-
-        cbRandomMusicTracks = new CheckBox("Random Music Tracks") {
-            @Override
-            protected void onClick() {
-                super.onClick();
-                config.randomization.randomMusicTracks = checked();
-                updateChaosMeter();
-            }
-        };
-        cbRandomMusicTracks.checked(rand.randomMusicTracks);
-        cbRandomMusicTracks.setRect(0, pos, width, checkHeight);
-        content.add(cbRandomMusicTracks);
-        pos += checkHeight + itemGap;
-
-        sliderHungerRate = new OptionSlider("Hunger Rate", "0.5x", "3.0x", 5, 30, OptionSlider.SliderType.MULTIPLIER) {
-            @Override
-            protected void onChange() {
-                config.randomization.randomHungerRate = getSelectedValue() / 10f;
-                updateChaosMeter();
-            }
-        };
-        sliderHungerRate.setSelectedValue((int) (rand.randomHungerRate * 10));
-        sliderHungerRate.setRect(0, pos, width, sliderHeight);
-        content.add(sliderHungerRate);
-        pos += sliderHeight + itemGap;
-
-        sliderSurpriseEvents = new OptionSlider("Surprise Events", "None", "Constant", 0, 3,
-                v -> v == 0 ? "None" : (v == 1 ? "Rare" : (v == 2 ? "Often" : "Constant"))) {
-            @Override
-            protected void onChange() {
-                config.randomization.randomSurpriseEvents = getSelectedValue();
-                updateChaosMeter();
-            }
-        };
-        sliderSurpriseEvents.setSelectedValue(rand.randomSurpriseEvents);
-        sliderSurpriseEvents.setRect(0, pos, width, sliderHeight);
-        content.add(sliderSurpriseEvents);
-        pos += sliderHeight + sectionGap;
-
-        content.setSize(width, pos);
-    }
-
-    private float addSectionHeader(String title, float pos, int width) {
-        ColorBlock separator = new ColorBlock(width, 1, 0xFF666666);
-        separator.x = 0;
-        separator.y = pos;
-        content.add(separator);
-        pos += 4;
-
-        RenderedTextBlock header = renderTextBlock(title, 9);
-        header.hardlight(0xFFCC00);
-        header.setPos(0, pos);
-        content.add(header);
-
-        return header.bottom() + 6;
-    }
-
-    private void applyPreset(int level) {
-        CustomRunConfig.RandomizationModifiers rand = config.randomization;
-
-        // Reset all to false first
-        rand.randomHeroClass = false;
-        rand.randomStartingGear = false;
-        rand.randomTalentTree = false;
-        rand.randomHeroStats = false;
-        rand.randomHeroStatsIntensity = 0;
-        rand.randomFloorThemes = false;
-        rand.randomEnemySpawns = false;
-        rand.randomBossEncounters = false;
-        rand.randomLevelSizes = 1.0f;
-        rand.randomDropTables = false;
-        rand.randomEnchantsGlyphs = false;
-        rand.shuffleConsumableEffects = false;
-        rand.shuffleArtifacts = false;
-        rand.shuffleRings = false;
-        rand.shuffleWeaponTypes = false;
-        rand.randomMusicTracks = false;
-        rand.randomHungerRate = 1.0f;
-        rand.randomSurpriseEvents = 0;
-
-        switch (level) {
-            case 0: // Mild - low impact options only
-                rand.randomStartingGear = true;
-                rand.randomMusicTracks = true;
-                break;
-
-            case 1: // Moderate - ~50% of options
-                rand.randomHeroClass = true;
-                rand.randomStartingGear = true;
-                rand.randomHeroStats = true;
-                rand.randomHeroStatsIntensity = 1;
-                rand.randomFloorThemes = true;
-                rand.randomEnemySpawns = true;
-                rand.randomEnchantsGlyphs = true;
-                rand.shuffleRings = true;
-                rand.randomMusicTracks = true;
-                rand.randomSurpriseEvents = 1;
-                break;
-
-            case 2: // Wild - ~75% of options
-                rand.randomHeroClass = true;
-                rand.randomStartingGear = true;
-                rand.randomTalentTree = true;
-                rand.randomHeroStats = true;
-                rand.randomHeroStatsIntensity = 2;
-                rand.randomFloorThemes = true;
-                rand.randomEnemySpawns = true;
-                rand.randomBossEncounters = true;
-                rand.randomLevelSizes = 1.5f;
-                rand.randomDropTables = true;
-                rand.randomEnchantsGlyphs = true;
-                rand.shuffleArtifacts = true;
-                rand.shuffleRings = true;
-                rand.shuffleWeaponTypes = true;
-                rand.randomMusicTracks = true;
-                rand.randomHungerRate = 1.5f;
-                rand.randomSurpriseEvents = 2;
-                break;
-
-            case 3: // Maximum - ALL options enabled
-                rand.randomHeroClass = true;
-                rand.randomStartingGear = true;
-                rand.randomTalentTree = true;
-                rand.randomHeroStats = true;
-                rand.randomHeroStatsIntensity = 2;
-                rand.randomFloorThemes = true;
-                rand.randomEnemySpawns = true;
-                rand.randomBossEncounters = true;
-                rand.randomLevelSizes = 2.0f;
-                rand.randomDropTables = true;
-                rand.randomEnchantsGlyphs = true;
-                rand.shuffleConsumableEffects = true;
-                rand.shuffleArtifacts = true;
-                rand.shuffleRings = true;
-                rand.shuffleWeaponTypes = true;
-                rand.randomMusicTracks = true;
-                rand.randomHungerRate = 2.0f;
-                rand.randomSurpriseEvents = 3;
-                break;
-        }
-
-        // Rebuild UI to reflect changes
-        buildOptions(scrollPane != null ? (int) scrollPane.width() : Camera.main.width - 20);
-        if (scrollPane != null) {
-            scrollPane.scrollTo(0, 0);
-            scrollPane.giveScrollPriority();
-        }
-        updateChaosMeter();
-    }
-
-    private void updateChaosMeter() {
-        int totalOptions = 18;
-        int enabledOptions = 0;
-
-        CustomRunConfig.RandomizationModifiers rand = config.randomization;
-
-        if (rand.randomHeroClass)
-            enabledOptions++;
-        if (rand.randomStartingGear)
-            enabledOptions++;
-        if (rand.randomTalentTree)
-            enabledOptions++;
-        if (rand.randomHeroStats)
-            enabledOptions++;
-        if (rand.randomFloorThemes)
-            enabledOptions++;
-        if (rand.randomEnemySpawns)
-            enabledOptions++;
-        if (rand.randomBossEncounters)
-            enabledOptions++;
-        if (Math.abs(rand.randomLevelSizes - 1.0f) > 0.05f)
-            enabledOptions++;
-        if (rand.randomDropTables)
-            enabledOptions++;
-        if (rand.randomEnchantsGlyphs)
-            enabledOptions++;
-        if (rand.shuffleConsumableEffects)
-            enabledOptions++;
-        if (rand.shuffleArtifacts)
-            enabledOptions++;
-        if (rand.shuffleRings)
-            enabledOptions++;
-        if (rand.shuffleWeaponTypes)
-            enabledOptions++;
-        if (rand.randomMusicTracks)
-            enabledOptions++;
-        if (rand.randomHeroStatsIntensity > 0)
-            enabledOptions++;
-        if (Math.abs(rand.randomHungerRate - 1.0f) > 0.05f)
-            enabledOptions++;
-        if (rand.randomSurpriseEvents > 0)
-            enabledOptions++;
-
-        float percent = (enabledOptions * 100f) / totalOptions;
-        int meterWidth = (int) (chaosMeterBg.width() * (percent / 100f));
-
-        // Update meter fill
-        chaosMeterFill.size(Math.max(1, meterWidth), chaosMeterFill.height());
-
-        // Color based on level
-        int color;
-        String label;
-        if (percent < 25) {
-            color = 0xFF44FF44; // Green
-            label = (int) percent + "% (Mild)";
-        } else if (percent < 50) {
-            color = 0xFFFFFF44; // Yellow
-            label = (int) percent + "% (Moderate)";
-        } else if (percent < 75) {
-            color = 0xFFFF8844; // Orange
-            label = (int) percent + "% (Wild)";
-        } else {
-            color = 0xFFFF4444; // Red
-            label = (int) percent + "% (Maximum)";
-        }
-
-        chaosMeterFill.color(color);
-        chaosLabel.text(label);
-        chaosLabel.hardlight(color);
-        chaosLabel.setPos(contentRight - chaosLabel.width(), chaosLabel.top());
-        align(chaosLabel);
-    }
-
-    private void startRandomizedGame() {
-        // Isolate randomizer mode from custom and modded modes
-        SPDSettings.randomizerMode(true);
-        GamesInProgress.clearCache();
-
-        // Mark as a custom run so Dungeon.isCustomRun() returns true for randomization logic
-        config.isCustomRun = true;
-
-        // Store config in Dungeon
-        Dungeon.customRunConfig = config;
-
-        // Initialize randomization coordinator
-        RandomizationCoordinator.get().initialize(config);
-
-        // Check for existing randomizer saves (slots 201-205)
-        java.util.ArrayList<GamesInProgress.Info> randomizerGames = GamesInProgress.checkRange(
-                GamesInProgress.RANDOMIZER_SLOT_START, GamesInProgress.RANDOMIZER_SLOT_END);
-
-        if (randomizerGames.size() > 0) {
-            // Existing saves found - go to game selection
-            ShatteredPixelDungeon.switchNoFade(StartScene.class);
-        } else {
-            // No saves - start new game
-            GamesInProgress.curSlot = GamesInProgress.RANDOMIZER_SLOT_START; // First randomizer slot
-
-            // If random hero class is enabled, pre-select a random hero
-            if (config.randomization.randomHeroClass) {
-                // Pick a random hero class
-                HeroClass[] allClasses = HeroClass.values();
-                HeroClass randomClass = allClasses[com.watabou.utils.Random.Int(allClasses.length)];
-                GamesInProgress.selectedClass = randomClass;
-            } else {
-                GamesInProgress.selectedClass = null;
-            }
-
-            // Go to hero selection
-            ShatteredPixelDungeon.switchScene(HeroSelectScene.class);
-        }
-    }
+	private static final float SCROLL_GUTTER = 6f;
+
+	private static final int COLOR_SCRIM = 0xAA100A1A;
+	private static final int COLOR_CARD_BG = 0xCC1E1430;
+	private static final int COLOR_CARD_BORDER = 0xFF3E2D5C;
+
+	private static final int ACCENT_HERO = 0xFFFFCC44;
+	private static final int ACCENT_DUNGEON = 0xFFBB77FF;
+	private static final int ACCENT_ITEMS = 0xFF44DDDD;
+	private static final int ACCENT_MECHANICS = 0xFFFF8855;
+
+	private CustomRunConfig config;
+	private int existingSavesCount;
+
+	// Layout measurements cached for rebuilding options on preset/seed/reset changes
+	private boolean portrait;
+	private boolean twoColumn;
+	private float scrollContentWidth;
+
+	// Pinned Chaos Summary elements
+	private float chaosCardRight;
+	private ColorBlock chaosAccentStripe;
+	private ColorBlock chaosBarBg;
+	private ColorBlock chaosBarFill;
+	private RenderedTextBlock chaosLabel;
+	private RenderedTextBlock multiplierPill;
+	private RenderedTextBlock activeCountBadge;
+	private StyledButton btnSeed;
+
+	// Dynamic dependent controls
+	private CheckBox cbPreserveClassIdentity;
+	private OptionSlider sliderHeroStatsIntensity;
+	private RenderedTextBlock lblIntensityReadout;
+
+	private ScrollPane scrollPane;
+	private Component content;
+
+	@Override
+	public void create() {
+		super.create();
+
+		// Ensure draft loads reliably and is isolated from other modes
+		loadDraftConfig();
+
+		ArrayList<GamesInProgress.Info> savedGames = GamesInProgress.checkRange(
+				GamesInProgress.RANDOMIZER_SLOT_START, GamesInProgress.RANDOMIZER_SLOT_END);
+		existingSavesCount = savedGames != null ? savedGames.size() : 0;
+
+		Camera cam = Camera.main != null ? Camera.main : uiCamera;
+		int w = cam.width;
+		int h = cam.height;
+
+		RectF insets = getCommonInsets();
+		float safeX = insets.left;
+		float safeY = insets.top;
+		float safeW = w - insets.left - insets.right;
+		float safeH = h - insets.top - insets.bottom;
+
+		portrait = safeW < 220;
+
+		// === BACKGROUND + DARK SCRIM ===
+		try {
+			Image bg = new Image("interfaces/randomizer_bg.png");
+			bg.scale.set(Math.max((float) w / bg.width, (float) h / bg.height));
+			bg.x = (w - bg.width * bg.scale.x) / 2f;
+			bg.y = (h - bg.height * bg.scale.y) / 2f;
+			add(bg);
+		} catch (Exception e) {
+			ColorBlock fallback = new ColorBlock(w, h, 0xFF1A102B);
+			add(fallback);
+		}
+
+		ColorBlock scrim = new ColorBlock(w, h, COLOR_SCRIM);
+		add(scrim);
+
+		float margin = portrait ? 5f : 12f;
+		float maxW = Math.min(safeW - margin * 2f, 400f);
+		float startX = safeX + (safeW - maxW) / 2f;
+		twoColumn = maxW >= 280f;
+		float pos = safeY + (portrait ? 4f : 7f);
+
+		// === FIXED TOP HEADER ===
+		ExitButton btnExit = new ExitButton() {
+			@Override
+			protected void onClick() {
+				onBackPressed();
+			}
+		};
+		btnExit.setRect(safeX + safeW - 22f, safeY + 2f, 20f, 20f);
+		add(btnExit);
+
+		Image titleIcon = Icons.get(Icons.SHUFFLE);
+		float maxIconH = portrait ? 12f : 15f;
+		if (titleIcon.height() > maxIconH) {
+			titleIcon.scale.set(maxIconH / titleIcon.height());
+		}
+		titleIcon.hardlight(ACCENT_DUNGEON);
+		titleIcon.x = startX;
+		titleIcon.y = pos + 1f;
+		align(titleIcon);
+		add(titleIcon);
+
+		RenderedTextBlock title = renderTextBlock("RANDOMIZER", portrait ? 9 : 12);
+		title.hardlight(Window.TITLE_COLOR);
+		float titleMaxW = Math.max(50f, btnExit.left() - (titleIcon.x + titleIcon.width() + 5f) - 2f);
+		if (title.width() > titleMaxW) {
+			title.maxWidth((int) titleMaxW);
+		}
+		title.setPos(titleIcon.x + titleIcon.width() + 4f, pos + (portrait ? 2f : 1f));
+		align(title);
+		add(title);
+
+		pos = Math.max(title.bottom(), titleIcon.y + titleIcon.height()) + 4f;
+
+		// === PINNED CHAOS SUMMARY CARD ===
+		float cardH = portrait ? 30f : 28f;
+		ColorBlock chaosCardBg = new ColorBlock(maxW, cardH, COLOR_CARD_BG);
+		chaosCardBg.x = startX;
+		chaosCardBg.y = pos;
+		add(chaosCardBg);
+
+		ColorBlock chaosBorder = new ColorBlock(maxW, 1f, COLOR_CARD_BORDER);
+		chaosBorder.x = startX;
+		chaosBorder.y = pos + cardH - 1f;
+		add(chaosBorder);
+
+		chaosAccentStripe = new ColorBlock(3f, cardH, ACCENT_DUNGEON);
+		chaosAccentStripe.x = startX;
+		chaosAccentStripe.y = pos;
+		add(chaosAccentStripe);
+
+		chaosLabel = renderTextBlock("CHAOS 0% \u2022 VANILLA", portrait ? 6 : 7);
+		chaosLabel.setPos(startX + 7f, pos + 4f);
+		align(chaosLabel);
+		add(chaosLabel);
+
+		chaosCardRight = startX + maxW - 5f;
+
+		activeCountBadge = renderTextBlock("0/21 active", 6);
+		activeCountBadge.hardlight(0xFFB8B0CC);
+		activeCountBadge.setPos(chaosCardRight - activeCountBadge.width(), pos + 4f);
+		align(activeCountBadge);
+		add(activeCountBadge);
+
+		// Chaos bar + multiplier pill row
+		float barRowY = pos + (portrait ? 15f : 14f);
+		multiplierPill = renderTextBlock("1.00x SCORE", 6);
+		multiplierPill.hardlight(ACCENT_HERO);
+		multiplierPill.setPos(chaosCardRight - multiplierPill.width(), barRowY);
+		align(multiplierPill);
+		add(multiplierPill);
+
+		float barW = Math.max(30f, (multiplierPill.left() - 5f) - (startX + 7f));
+		float barH = 5f;
+		chaosBarBg = new ColorBlock(barW, barH, 0xFF2D2242);
+		chaosBarBg.x = startX + 7f;
+		chaosBarBg.y = barRowY + 1f;
+		add(chaosBarBg);
+
+		chaosBarFill = new ColorBlock(1f, barH, ACCENT_DUNGEON);
+		chaosBarFill.x = startX + 7f;
+		chaosBarFill.y = barRowY + 1f;
+		add(chaosBarFill);
+
+		pos += cardH + 4f;
+
+		// === COMPACT ACTION BAR (Presets / Seed / Reset) ===
+		int actH = portrait ? 17 : 18;
+		int actTxt = portrait ? 6 : 7;
+		float actGap = 3f;
+		float actW = (maxW - actGap * 2f) / 3f;
+
+		StyledButton btnPresets = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Presets", actTxt) {
+			@Override
+			protected void onClick() {
+				WndCustomizationBase.showModal(new WndRandomizerPresets(config, () -> {
+					saveDraft();
+					rebuildOptionsAndScrollTop();
+					updateSummaryCard();
+				}));
+			}
+		};
+		btnPresets.icon(scaledIcon(Icons.TALENT, 10));
+		btnPresets.textColor(ACCENT_HERO);
+		btnPresets.setRect(startX, pos, actW, actH);
+		add(btnPresets);
+
+		btnSeed = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Seed", actTxt) {
+			@Override
+			protected void onClick() {
+				openSeedDialog();
+			}
+		};
+		btnSeed.icon(scaledIcon(Icons.SEED, 10));
+		btnSeed.setRect(startX + actW + actGap, pos, actW, actH);
+		add(btnSeed);
+
+		StyledButton btnReset = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Reset", actTxt) {
+			@Override
+			protected void onClick() {
+				confirmReset();
+			}
+		};
+		btnReset.icon(scaledIcon(Icons.REPEAT, 10));
+		btnReset.setRect(startX + (actW + actGap) * 2f, pos, maxW - (actW + actGap) * 2f, actH);
+		add(btnReset);
+
+		pos += actH + 3f;
+
+		// === SECONDARY PILLS (Board / Rewards / Ranks) ===
+		int pillH = portrait ? 14 : 15;
+		int pillTxt = 6;
+		float pillW = (maxW - actGap * 2f) / 3f;
+
+		StyledButton btnBoard = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Board", pillTxt) {
+			@Override
+			protected void onClick() {
+				WndCustomizationBase.showModal(new WndLeaderboard(null, config.generateConfigHash()));
+			}
+		};
+		btnBoard.icon(scaledIcon(Icons.RANKINGS, 9));
+		btnBoard.setRect(startX, pos, pillW, pillH);
+		add(btnBoard);
+
+		StyledButton btnRewards = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Rewards", pillTxt) {
+			@Override
+			protected void onClick() {
+				WndCustomizationBase.showModal(new WndRewards());
+			}
+		};
+		btnRewards.icon(scaledIcon(Icons.GOLD, 9));
+		btnRewards.setRect(startX + pillW + actGap, pos, pillW, pillH);
+		add(btnRewards);
+
+		StyledButton btnRanks = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Ranks", pillTxt) {
+			@Override
+			protected void onClick() {
+				saveDraft();
+				SPDSettings.randomizerMode(true);
+				ShatteredPixelDungeon.switchNoFade(RankingsScene.class);
+			}
+		};
+		btnRanks.icon(scaledIcon(Icons.BADGES, 9));
+		btnRanks.setRect(startX + (pillW + actGap) * 2f, pos, maxW - (pillW + actGap) * 2f, pillH);
+		add(btnRanks);
+
+		pos += pillH + 5f;
+
+		// === STICKY BOTTOM CTA ===
+		int bottomH = portrait ? 20 : 22;
+		float bottomY = safeY + safeH - bottomH - (portrait ? 4f : 7f);
+
+		String ctaLabel;
+		if (existingSavesCount > 0) {
+			ctaLabel = portrait
+					? ("PLAY (" + existingSavesCount + (existingSavesCount == 1 ? " SAVE)" : " SAVES)"))
+					: ("PLAY RANDOMIZER (" + existingSavesCount + (existingSavesCount == 1 ? " SAVE)" : " SAVES)"));
+		} else {
+			ctaLabel = portrait ? "START RANDOMIZED RUN" : "START RANDOMIZED RUN";
+		}
+
+		RedButton btnStart = new RedButton(ctaLabel, portrait ? 7 : 9) {
+			@Override
+			protected void onClick() {
+				startRandomizedGame();
+			}
+		};
+		btnStart.icon(Icons.get(Icons.ENTER));
+		btnStart.setRect(startX, bottomY, maxW, bottomH);
+		add(btnStart);
+
+		// === SCROLLABLE CATEGORY CARDS (with SCROLL_GUTTER so thumb never overlaps) ===
+		float scrollTop = pos;
+		float scrollHeight = Math.max(40f, bottomY - scrollTop - 5f);
+		scrollContentWidth = Math.max(96f, maxW - SCROLL_GUTTER);
+
+		content = new Component();
+		buildOptions();
+
+		scrollPane = new ScrollPane(content);
+		add(scrollPane);
+		scrollPane.setRect(startX, scrollTop, maxW, scrollHeight);
+
+		updateSummaryCard();
+		fadeIn();
+	}
+
+	private void loadDraftConfig() {
+		CustomRunConfig loaded = null;
+		try {
+			String draftJson = SPDSettings.randomizerDraft();
+			if (draftJson != null && !draftJson.trim().isEmpty()) {
+				loaded = CustomRunConfig.fromJson(draftJson);
+			}
+		} catch (Exception ignored) {
+		}
+
+		if (loaded == null) {
+			loaded = new CustomRunConfig();
+		}
+		if (loaded.randomization == null) {
+			loaded.randomization = new CustomRunConfig.RandomizationModifiers();
+		}
+		loaded.isRandomizerRun = true;
+		config = loaded;
+	}
+
+	private void saveDraft() {
+		if (config == null) return;
+		if (config.randomization == null) {
+			config.randomization = new CustomRunConfig.RandomizationModifiers();
+		}
+		config.isRandomizerRun = true;
+		try {
+			SPDSettings.randomizerDraft(config.toJson());
+		} catch (Exception ignored) {
+		}
+	}
+
+	@Override
+	protected void onBackPressed() {
+		saveDraft();
+		SPDSettings.randomizerMode(false);
+		Dungeon.clearRandomizerState();
+		ShatteredPixelDungeon.switchNoFade(CustomizerScene.class);
+	}
+
+	private void rebuildOptionsAndScrollTop() {
+		buildOptions();
+		if (scrollPane != null) {
+			scrollPane.scrollTo(0, 0);
+			scrollPane.giveScrollPriority();
+		}
+	}
+
+	private void buildOptions() {
+		content.clear();
+		float y = 1f;
+
+		if (twoColumn) {
+			float colGap = 6f;
+			float colW = (scrollContentWidth - colGap) / 2f;
+
+			// Row 1: Hero | Dungeon & Enemies
+			Component heroCard = buildHeroCard(colW);
+			Component dungeonCard = buildDungeonCard(colW);
+			heroCard.setPos(0, y);
+			dungeonCard.setPos(colW + colGap, y);
+			content.add(heroCard);
+			content.add(dungeonCard);
+			y += Math.max(heroCard.height(), dungeonCard.height()) + 6f;
+
+			// Row 2: Items & Economy | Mechanics & Audio
+			Component itemsCard = buildItemsCard(colW);
+			Component mechCard = buildMechanicsCard(colW);
+			itemsCard.setPos(0, y);
+			mechCard.setPos(colW + colGap, y);
+			content.add(itemsCard);
+			content.add(mechCard);
+			y += Math.max(itemsCard.height(), mechCard.height()) + 6f;
+		} else {
+			float colW = scrollContentWidth;
+
+			Component heroCard = buildHeroCard(colW);
+			heroCard.setPos(0, y);
+			content.add(heroCard);
+			y += heroCard.height() + 5f;
+
+			Component dungeonCard = buildDungeonCard(colW);
+			dungeonCard.setPos(0, y);
+			content.add(dungeonCard);
+			y += dungeonCard.height() + 5f;
+
+			Component itemsCard = buildItemsCard(colW);
+			itemsCard.setPos(0, y);
+			content.add(itemsCard);
+			y += itemsCard.height() + 5f;
+
+			Component mechCard = buildMechanicsCard(colW);
+			mechCard.setPos(0, y);
+			content.add(mechCard);
+			y += mechCard.height() + 5f;
+		}
+
+		// Sync dependent enabled/dimmed states
+		syncDependentControls();
+
+		content.setSize(scrollContentWidth + SCROLL_GUTTER, y + 2f);
+	}
+
+	private Component buildHeroCard(float cardW) {
+		CustomRunConfig.RandomizationModifiers rand = config.randomization;
+		CardBuilder b = new CardBuilder(cardW, ACCENT_HERO, Icons.DEPTH, "HERO",
+				"Class, starting loadout, talents & stats");
+
+		b.addToggle("Random Hero Class", rand.randomHeroClass,
+				"Assigns a random hero class when starting the run.",
+				v -> { rand.randomHeroClass = v; onOptionChanged(); });
+
+		b.addToggle("Random Starting Gear", rand.randomStartingGear,
+				"Replaces starting weapon, armor, and items with randomized gear.",
+				v -> {
+					rand.randomStartingGear = v;
+					syncDependentControls();
+					onOptionChanged();
+				});
+
+		cbPreserveClassIdentity = b.addToggle("Preserve Class Identity", rand.preserveClassIdentity,
+				"Keeps signature class items (Seal, Bow, Staff, Cloak, Rapier, Tome) when randomizing starting gear.",
+				v -> { rand.preserveClassIdentity = v; onOptionChanged(); });
+
+		b.addToggle("Random Talent Tree", rand.randomTalentTree,
+				"Shuffles talents within each tier across hero classes.",
+				v -> { rand.randomTalentTree = v; onOptionChanged(); });
+
+		b.addToggle("Random Hero Stats", rand.randomHeroStats,
+				"Randomizes hero stats each run/floor according to Stat Intensity.",
+				v -> {
+					rand.randomHeroStats = v;
+					syncDependentControls();
+					onOptionChanged();
+				});
+
+		int initIntensity = Math.max(1, Math.min(3, rand.randomHeroStatsIntensity));
+		lblIntensityReadout = b.addSliderHeader("Stat Intensity", formatIntensity(initIntensity),
+				"Controls how strongly Random Hero Stats can swing (Low / Med / High).");
+
+		sliderHeroStatsIntensity = new OptionSlider("", "Low", "High", 1, 3, OptionSlider.SliderType.NONE) {
+			@Override
+			protected void onChange() {
+				config.randomization.randomHeroStatsIntensity = getSelectedValue();
+				lblIntensityReadout.text(formatIntensity(getSelectedValue()));
+				b.alignReadout(lblIntensityReadout);
+				onOptionChanged();
+			}
+		};
+		sliderHeroStatsIntensity.setLiveValueListener(v -> {
+			lblIntensityReadout.text(formatIntensity(v));
+			b.alignReadout(lblIntensityReadout);
+		});
+		sliderHeroStatsIntensity.setSelectedValue(initIntensity);
+		b.addSliderBody(sliderHeroStatsIntensity);
+
+		return b.build();
+	}
+
+	private Component buildDungeonCard(float cardW) {
+		CustomRunConfig.RandomizationModifiers rand = config.randomization;
+		CardBuilder b = new CardBuilder(cardW, ACCENT_DUNGEON, Icons.STAIRS, "DUNGEON & ENEMIES",
+				"Biomes, spawns, champions, bosses & size");
+
+		b.addToggle("Random Floor Themes", rand.randomFloorThemes,
+				"Cohesively shuffles floor tiles, water textures, room painters, and music themes.",
+				v -> { rand.randomFloorThemes = v; onOptionChanged(); });
+
+		b.addToggle("Random Enemy Spawns", rand.randomEnemySpawns,
+				"Replaces floor enemy pools with randomized concrete SPD v4.0.4 monsters.",
+				v -> { rand.randomEnemySpawns = v; onOptionChanged(); });
+
+		b.addToggle("Champion & Rare Mobs", rand.randomChampionEnemies,
+				"Mixes in rare variant enemies and champion affixes across the dungeon.",
+				v -> { rand.randomChampionEnemies = v; onOptionChanged(); });
+
+		b.addToggle("Random Boss Encounters", rand.randomBossEncounters,
+				"Shuffles boss encounter order with dynamic floor-appropriate stat scaling.",
+				v -> { rand.randomBossEncounters = v; onOptionChanged(); });
+
+		b.addToggle("Random Traps & Hazards", rand.randomTraps,
+				"Shuffles trap types and hazards across depths.",
+				v -> { rand.randomTraps = v; onOptionChanged(); });
+
+		float clampedSize = Math.max(0.6f, Math.min(2.0f, rand.randomLevelSizes));
+		int initSizeIdx = Math.max(6, Math.min(20, Math.round(clampedSize * 10f)));
+		RenderedTextBlock sizeReadout = b.addSliderHeader("Level Size",
+				formatMultiplier(initSizeIdx / 10f),
+				"Scales dungeon floor size from compact (0.6x) to sprawling (2.0x). 1.0x is normal.");
+
+		OptionSlider sliderSize = new OptionSlider("", "0.6x", "2.0x", 6, 20, OptionSlider.SliderType.NONE) {
+			@Override
+			protected void onChange() {
+				float val = getSelectedValue() / 10f;
+				config.randomization.randomLevelSizes = val;
+				sizeReadout.text(formatMultiplier(val));
+				sizeReadout.hardlight(Math.abs(val - 1.0f) > 0.05f ? 0xFFFFCC44 : 0xFFCCCCCC);
+				b.alignReadout(sizeReadout);
+				onOptionChanged();
+			}
+		};
+		sliderSize.setLiveValueListener(v -> {
+			float val = v / 10f;
+			sizeReadout.text(formatMultiplier(val));
+			sizeReadout.hardlight(Math.abs(val - 1.0f) > 0.05f ? 0xFFFFCC44 : 0xFFCCCCCC);
+			b.alignReadout(sizeReadout);
+		});
+		sliderSize.setSelectedValue(initSizeIdx);
+		b.addSliderBody(sliderSize);
+
+		return b.build();
+	}
+
+	private Component buildItemsCard(float cardW) {
+		CustomRunConfig.RandomizationModifiers rand = config.randomization;
+		CardBuilder b = new CardBuilder(cardW, ACCENT_ITEMS, Icons.BACKPACK_LRG, "ITEMS & ECONOMY",
+				"Drops, enchants, pools & shopkeepers");
+
+		b.addToggle("Random Drop Tables", rand.randomDropTables,
+				"Loot drops draw from randomized item pools and tiers.",
+				v -> { rand.randomDropTables = v; onOptionChanged(); });
+
+		b.addToggle("Random Enchants/Glyphs", rand.randomEnchantsGlyphs,
+				"Applies randomized enchantments, glyphs, or occasional curses to gear.",
+				v -> { rand.randomEnchantsGlyphs = v; onOptionChanged(); });
+
+		b.addToggle("Shuffle Consumables", rand.shuffleConsumableEffects,
+				"Shuffles potion and scroll effects across the run.",
+				v -> { rand.shuffleConsumableEffects = v; onOptionChanged(); });
+
+		b.addToggle("Shuffle Artifacts", rand.shuffleArtifacts,
+				"Randomizes artifact spawn order and discovery pool.",
+				v -> { rand.shuffleArtifacts = v; onOptionChanged(); });
+
+		b.addToggle("Shuffle Rings", rand.shuffleRings,
+				"Randomizes ring generation pool throughout the dungeon.",
+				v -> { rand.shuffleRings = v; onOptionChanged(); });
+
+		b.addToggle("Shuffle Weapon Types", rand.shuffleWeaponTypes,
+				"Randomizes melee weapon types across tiers.",
+				v -> { rand.shuffleWeaponTypes = v; onOptionChanged(); });
+
+		b.addToggle("Random Shop Inventory", rand.randomShopInventory,
+				"Shopkeepers stock randomized exotic wares and rare items.",
+				v -> { rand.randomShopInventory = v; onOptionChanged(); });
+
+		return b.build();
+	}
+
+	private Component buildMechanicsCard(float cardW) {
+		CustomRunConfig.RandomizationModifiers rand = config.randomization;
+		CardBuilder b = new CardBuilder(cardW, ACCENT_MECHANICS, Icons.AUDIO, "MECHANICS & AUDIO",
+				"Music, hunger rate & surprise events");
+
+		b.addToggle("Random Music Tracks", rand.randomMusicTracks,
+				"Shuffles looping background music tracks across dungeon biomes.",
+				v -> { rand.randomMusicTracks = v; onOptionChanged(); });
+
+		float clampedHunger = Math.max(0.0f, Math.min(3.0f, rand.randomHungerRate));
+		int initHungerIdx = Math.max(0, Math.min(30, Math.round(clampedHunger * 10f)));
+		RenderedTextBlock hungerReadout = b.addSliderHeader("Hunger Rate",
+				formatHunger(initHungerIdx / 10f),
+				"Scales hunger drain from 0.0x (Off) to 3.0x (Starving). 1.0x is normal.");
+
+		OptionSlider sliderHunger = new OptionSlider("", "Off", "3.0x", 0, 30, OptionSlider.SliderType.NONE) {
+			@Override
+			protected void onChange() {
+				float val = getSelectedValue() / 10f;
+				config.randomization.randomHungerRate = val;
+				hungerReadout.text(formatHunger(val));
+				hungerReadout.hardlight(Math.abs(val - 1.0f) > 0.05f ? 0xFFFFCC44 : 0xFFCCCCCC);
+				b.alignReadout(hungerReadout);
+				onOptionChanged();
+			}
+		};
+		sliderHunger.setLiveValueListener(v -> {
+			float val = v / 10f;
+			hungerReadout.text(formatHunger(val));
+			hungerReadout.hardlight(Math.abs(val - 1.0f) > 0.05f ? 0xFFFFCC44 : 0xFFCCCCCC);
+			b.alignReadout(hungerReadout);
+		});
+		sliderHunger.setSelectedValue(initHungerIdx);
+		b.addSliderBody(sliderHunger);
+
+		int initSurprise = Math.max(0, Math.min(4, rand.randomSurpriseEvents));
+		RenderedTextBlock surpriseReadout = b.addSliderHeader("Surprise Events",
+				formatSurprise(initSurprise),
+				"Random turn-based dungeon events: Off, Rare, Moderate, Frequent, or Constant.");
+
+		OptionSlider sliderSurprise = new OptionSlider("", "Off", "Const", 0, 4, OptionSlider.SliderType.NONE) {
+			@Override
+			protected void onChange() {
+				config.randomization.randomSurpriseEvents = getSelectedValue();
+				surpriseReadout.text(formatSurprise(getSelectedValue()));
+				surpriseReadout.hardlight(getSelectedValue() > 0 ? 0xFFFFCC44 : 0xFFCCCCCC);
+				b.alignReadout(surpriseReadout);
+				onOptionChanged();
+			}
+		};
+		sliderSurprise.setLiveValueListener(v -> {
+			surpriseReadout.text(formatSurprise(v));
+			surpriseReadout.hardlight(v > 0 ? 0xFFFFCC44 : 0xFFCCCCCC);
+			b.alignReadout(surpriseReadout);
+		});
+		sliderSurprise.setSelectedValue(initSurprise);
+		b.addSliderBody(sliderSurprise);
+
+		return b.build();
+	}
+
+	private void syncDependentControls() {
+		CustomRunConfig.RandomizationModifiers rand = config.randomization;
+
+		if (cbPreserveClassIdentity != null) {
+			boolean gearOn = rand.randomStartingGear;
+			cbPreserveClassIdentity.enable(gearOn);
+			cbPreserveClassIdentity.alpha(gearOn ? 1.0f : 0.45f);
+		}
+		if (sliderHeroStatsIntensity != null) {
+			boolean statsOn = rand.randomHeroStats;
+			sliderHeroStatsIntensity.enable(statsOn);
+			if (lblIntensityReadout != null) {
+				lblIntensityReadout.hardlight(statsOn ? 0xFFFFCC44 : 0xFF777788);
+			}
+		}
+	}
+
+	private void onOptionChanged() {
+		saveDraft();
+		updateSummaryCard();
+	}
+
+	private void updateSummaryCard() {
+		if (config == null || config.randomization == null) return;
+		CustomRunConfig.RandomizationModifiers rand = config.randomization;
+
+		int chaosPct = Math.max(0, Math.min(100, rand.getChaosPercentage()));
+		String tierName = rand.getChaosTierName();
+		int tierColor = rand.getChaosTierColor();
+		float mult = CustomRunScoring.getRandomizationMultiplier(config);
+		int activeCount = rand.getActiveCount();
+		int totalCount = rand.getTotalOptionCount();
+
+		chaosAccentStripe.color(tierColor);
+		chaosBarFill.color(tierColor);
+		chaosBarFill.size(Math.max(1f, chaosBarBg.width() * (chaosPct / 100f)), chaosBarFill.height());
+
+		chaosLabel.text("CHAOS " + chaosPct + "% \u2022 " + tierName);
+		chaosLabel.hardlight(tierColor);
+		align(chaosLabel);
+
+		activeCountBadge.text(activeCount + "/" + totalCount + (portrait ? "" : " active"));
+		activeCountBadge.setPos(chaosCardRight - activeCountBadge.width(), chaosLabel.top());
+		align(activeCountBadge);
+
+		multiplierPill.text(String.format(Locale.ROOT, "%.2fx SCORE", mult));
+		multiplierPill.hardlight(mult > 1.01f ? ACCENT_HERO : 0xFFCCCCCC);
+		multiplierPill.setPos(chaosCardRight - multiplierPill.width(), chaosBarBg.y - 1f);
+		align(multiplierPill);
+
+		float maxBarW = Math.max(24f, (multiplierPill.left() - 5f) - chaosBarBg.x);
+		chaosBarBg.size(maxBarW, chaosBarBg.height());
+		chaosBarFill.size(Math.max(1f, maxBarW * (chaosPct / 100f)), chaosBarFill.height());
+
+		// Keep Seed button reflecting lock/custom seed state
+		if (btnSeed != null) {
+			boolean hasSeed = rand.customSeedText != null && !rand.customSeedText.trim().isEmpty();
+			if (rand.lockSeed && hasSeed) {
+				String s = rand.customSeedText.trim();
+				btnSeed.text(portrait ? "Locked" : ("Seed: " + (s.length() > 7 ? s.substring(0, 7) : s)));
+				btnSeed.textColor(0xFF99EEFF);
+			} else if (hasSeed) {
+				btnSeed.text(portrait ? "Seed*" : "Custom Seed");
+				btnSeed.textColor(0xFF88FFAA);
+			} else {
+				btnSeed.text("Seed");
+				btnSeed.textColor(Window.WHITE);
+			}
+		}
+	}
+
+	private void openSeedDialog() {
+		final CustomRunConfig.RandomizationModifiers rand = config.randomization;
+		String curSeed = rand.customSeedText != null ? rand.customSeedText.trim() : "";
+		String seedDesc = curSeed.isEmpty() ? "(random each run)" : curSeed;
+		String body = "Current seed: " + seedDesc
+				+ "\nLock Seed: " + (rand.lockSeed ? "ON" : "OFF");
+
+		WndCustomizationBase.showModal(new WndOptions(
+				Icons.get(Icons.SEED),
+				"Randomizer Seed",
+				body,
+				"Enter Custom Seed",
+				"Generate Random Seed",
+				rand.lockSeed ? "Unlock Seed" : "Lock Seed",
+				"Clear Seed") {
+			@Override
+			protected void onSelect(int index) {
+				if (index == 0) {
+					WndCustomizationBase.showModal(new WndTextInput(
+							"Custom Seed",
+							"Enter a seed phrase or code (e.g. ABC-DEF-GHJ).",
+							curSeed,
+							20,
+							false,
+							"Set",
+							"Cancel") {
+						@Override
+						public void onSelect(boolean positive, String text) {
+							if (!positive) return;
+							String formatted = DungeonSeed.formatText(text);
+							long parsed = DungeonSeed.convertFromText(formatted);
+							if (parsed != -1) {
+								rand.customSeedText = formatted;
+								rand.lockSeed = true;
+								config.configSeed = parsed;
+								onOptionChanged();
+							} else {
+								WndCustomizationBase.showModal(new WndMessage("Invalid seed text."));
+							}
+						}
+					});
+				} else if (index == 1) {
+					long newSeed = DungeonSeed.randomSeed();
+					rand.customSeedText = DungeonSeed.convertToCode(newSeed);
+					rand.lockSeed = true;
+					config.configSeed = newSeed;
+					onOptionChanged();
+					WndCustomizationBase.showModal(new WndMessage("Locked random seed:\n" + rand.customSeedText));
+				} else if (index == 2) {
+					rand.lockSeed = !rand.lockSeed;
+					if (rand.lockSeed && (rand.customSeedText == null || rand.customSeedText.trim().isEmpty())) {
+						long newSeed = DungeonSeed.randomSeed();
+						rand.customSeedText = DungeonSeed.convertToCode(newSeed);
+						config.configSeed = newSeed;
+					}
+					onOptionChanged();
+				} else if (index == 3) {
+					rand.customSeedText = "";
+					rand.lockSeed = false;
+					config.configSeed = 0;
+					onOptionChanged();
+				}
+			}
+		});
+	}
+
+	private void confirmReset() {
+		if (config.randomization.getActiveCount() == 0
+				&& (config.randomization.customSeedText == null || config.randomization.customSeedText.isEmpty())) {
+			return;
+		}
+		WndCustomizationBase.showModal(new WndOptions(
+				Icons.get(Icons.WARNING),
+				"Reset Randomizer?",
+				"Reset all randomization options, sliders, and seed back to defaults?",
+				"Reset Defaults",
+				"Cancel") {
+			@Override
+			protected void onSelect(int index) {
+				if (index == 0) {
+					config.randomization.resetToDefaults();
+					config.configSeed = 0;
+					saveDraft();
+					rebuildOptionsAndScrollTop();
+					updateSummaryCard();
+				}
+			}
+		});
+	}
+
+	private void startRandomizedGame() {
+		config.isRandomizerRun = true;
+		saveDraft();
+
+		SPDSettings.randomizerMode(true);
+		GamesInProgress.clearCache();
+
+		// Honor configured custom/locked seed before HeroSelectScene initializes the run
+		String seedText = config.randomization.customSeedText;
+		if (seedText != null && !seedText.trim().isEmpty()) {
+			long parsed = DungeonSeed.convertFromText(DungeonSeed.formatText(seedText));
+			if (parsed != -1) {
+				config.configSeed = parsed;
+				SPDSettings.customSeed(DungeonSeed.formatText(seedText));
+			}
+		} else {
+			SPDSettings.customSeed("");
+		}
+
+		Dungeon.customRunConfig = config;
+
+		ArrayList<GamesInProgress.Info> randomizerGames = GamesInProgress.checkRange(
+				GamesInProgress.RANDOMIZER_SLOT_START, GamesInProgress.RANDOMIZER_SLOT_END);
+
+		if (randomizerGames != null && !randomizerGames.isEmpty()) {
+			ShatteredPixelDungeon.switchNoFade(StartScene.class);
+		} else {
+			GamesInProgress.curSlot = GamesInProgress.RANDOMIZER_SLOT_START;
+			GamesInProgress.selectedClass = null;
+			ShatteredPixelDungeon.switchScene(HeroSelectScene.class);
+		}
+	}
+
+	private static String formatIntensity(int v) {
+		switch (v) {
+			case 1: return "Low";
+			case 2: return "Med";
+			case 3: return "High";
+			default: return "Med";
+		}
+	}
+
+	private static String formatMultiplier(float v) {
+		return String.format(Locale.ROOT, "%.1fx", v);
+	}
+
+	private static String formatHunger(float v) {
+		if (v <= 0.01f) return "Off";
+		if (Math.abs(v - 1.0f) < 0.05f) return "1.0x";
+		return String.format(Locale.ROOT, "%.1fx", v);
+	}
+
+	private static String formatSurprise(int v) {
+		switch (v) {
+			case 0: return "Off";
+			case 1: return "Rare";
+			case 2: return "Moderate";
+			case 3: return "Frequent";
+			case 4: return "Constant";
+			default: return "Off";
+		}
+	}
+
+	private static Image scaledIcon(Icons iconType, float maxSize) {
+		Image img = Icons.get(iconType);
+		float maxDim = Math.max(img.width(), img.height());
+		if (maxDim > maxSize) {
+			img.scale.set(maxSize / maxDim);
+		}
+		return img;
+	}
+
+	private interface BoolListener {
+		void onChange(boolean value);
+	}
+
+	/**
+	 * Lightweight styled category card builder matching CustomizationScene aesthetics.
+	 */
+	private class CardBuilder {
+		private final Component card;
+		private final ColorBlock bg;
+		private final ColorBlock accent;
+		private final ColorBlock bottomBorder;
+		private final float cardW;
+		private final float innerX = 6f;
+		private final float innerW;
+		private float y;
+
+		CardBuilder(float cardW, int accentColor, Icons iconType, String title, String subtitle) {
+			this.cardW = cardW;
+			this.innerW = Math.max(60f, cardW - 10f);
+			this.card = new Component();
+
+			this.bg = new ColorBlock(cardW, 20f, COLOR_CARD_BG);
+			card.add(bg);
+
+			this.bottomBorder = new ColorBlock(cardW, 1f, COLOR_CARD_BORDER);
+			card.add(bottomBorder);
+
+			this.accent = new ColorBlock(3f, 20f, accentColor);
+			card.add(accent);
+
+			float tx = innerX;
+			y = 5f;
+			if (iconType != null) {
+				Image ic = scaledIcon(iconType, 10f);
+				ic.hardlight(accentColor);
+				ic.x = tx;
+				ic.y = y;
+				align(ic);
+				card.add(ic);
+				tx += ic.width() + 3f;
+			}
+
+			RenderedTextBlock titleTxt = renderTextBlock(title, portrait ? 7 : 8);
+			titleTxt.hardlight(accentColor);
+			float maxTitleW = Math.max(30f, cardW - tx - 4f);
+			if (titleTxt.width() > maxTitleW) titleTxt.maxWidth((int) maxTitleW);
+			titleTxt.setPos(tx, y + 1f);
+			align(titleTxt);
+			card.add(titleTxt);
+			y = titleTxt.bottom() + 1f;
+
+			if (subtitle != null && !subtitle.isEmpty()) {
+				RenderedTextBlock subTxt = renderTextBlock(subtitle, 5);
+				subTxt.hardlight(0xFF9B92B0);
+				subTxt.maxWidth((int) innerW);
+				subTxt.setPos(innerX, y);
+				align(subTxt);
+				card.add(subTxt);
+				y = subTxt.bottom() + 4f;
+			} else {
+				y += 3f;
+			}
+
+			ColorBlock divider = new ColorBlock(innerW, 1f, 0x44FFFFFF);
+			divider.x = innerX;
+			divider.y = y;
+			card.add(divider);
+			y += 4f;
+		}
+
+		CheckBox addToggle(String label, boolean initial, String tooltip, BoolListener listener) {
+			float infoSz = 13f;
+			float cbW = Math.max(46f, innerW - infoSz - 2f);
+			float cbH = portrait ? 15f : 16f;
+
+			CheckBox cb = new CheckBox(label) {
+				@Override
+				protected void onClick() {
+					super.onClick();
+					textColor(checked() ? ACCENT_HERO : Window.WHITE);
+					if (listener != null) listener.onChange(checked());
+				}
+			};
+			cb.checked(initial);
+			cb.textColor(initial ? ACCENT_HERO : Window.WHITE);
+			cb.setRect(innerX, y, cbW, cbH);
+			card.add(cb);
+
+			IconButton infoBtn = makeInfoButton(label, tooltip);
+			infoBtn.setRect(innerX + innerW - infoSz, y + (cbH - infoSz) / 2f, infoSz, infoSz);
+			card.add(infoBtn);
+
+			y += cbH + 3f;
+			return cb;
+		}
+
+		RenderedTextBlock addSliderHeader(String label, String initialReadout, String tooltip) {
+			RenderedTextBlock readout = renderTextBlock(initialReadout, 6);
+			readout.hardlight(ACCENT_HERO);
+			card.add(readout);
+
+			IconButton infoBtn = makeInfoButton(label, tooltip);
+			float infoW = 12f;
+
+			RenderedTextBlock lbl = renderTextBlock(label, 6);
+			lbl.hardlight(0xFFE0DAEE);
+			float maxLblW = Math.max(30f, innerW - infoW - 32f);
+			if (lbl.width() > maxLblW) lbl.maxWidth((int) maxLblW);
+			lbl.setPos(innerX, y + 1f);
+			align(lbl);
+			card.add(lbl);
+
+			infoBtn.setRect(lbl.right() + 2f, y + (lbl.height() - 11f) / 2f, infoW, 12f);
+			card.add(infoBtn);
+
+			readout.setPos(innerX + innerW - readout.width(), y + 1f);
+			align(readout);
+
+			y = Math.max(lbl.bottom(), infoBtn.bottom()) + 2f;
+			return readout;
+		}
+
+		void alignReadout(RenderedTextBlock readout) {
+			readout.setPos(innerX + innerW - readout.width(), readout.top());
+			align(readout);
+		}
+
+		void addSliderBody(OptionSlider slider) {
+			float sliderH = portrait ? 17f : 17f;
+			slider.setRect(innerX, y, innerW, sliderH);
+			card.add(slider);
+			y += sliderH + 4f;
+		}
+
+		Component build() {
+			float totalH = y + 3f;
+			bg.size(cardW, totalH);
+			accent.size(3f, totalH);
+			bottomBorder.x = 0;
+			bottomBorder.y = totalH - 1f;
+			bottomBorder.size(cardW, 1f);
+			card.setSize(cardW, totalH);
+			return card;
+		}
+
+		private IconButton makeInfoButton(String title, String tooltip) {
+			Image ic = scaledIcon(Icons.INFO, 9f);
+			ic.hardlight(0xFF9999CC);
+			return new IconButton(ic) {
+				@Override
+				protected void onClick() {
+					super.onClick();
+					WndCustomizationBase.showModal(new WndTitledMessage(
+							Icons.get(Icons.INFO), title, tooltip));
+				}
+
+				@Override
+				protected String hoverText() {
+					return tooltip;
+				}
+			};
+		}
+	}
 }

@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -22,67 +22,75 @@
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
-import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunScoring;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunStatistics;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
-import com.shatteredpixel.shatteredpixeldungeon.windows.WndCustomRunResults;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndActiveRandomizations;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndCustomizationBase;
 import com.watabou.input.PointerEvent;
 import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.Image;
 import com.watabou.noosa.PointerArea;
 import com.watabou.noosa.ui.Component;
 
+import java.util.Locale;
+
 /**
- * In-game HUD element showing live score during a custom run.
- * Color-coded by difficulty multiplier, updates every turn.
+ * Compact in-game HUD pill shown ONLY during active Randomizer runs.
+ * Dynamically sizes width to fit wide scores cleanly, stands 18px tall,
+ * and opens WndActiveRandomizations on tap.
  */
 public class CustomRunScoreIndicator extends Component {
 
-	private static final float WIDTH = 60;
-	private static final float HEIGHT = 16;
+	private static final float MIN_WIDTH = 48f;
+	private static final float HEIGHT = 18f;
 
 	private ColorBlock background;
+	private ColorBlock accentStripe;
 	private Image icon;
 	private RenderedTextBlock scoreText;
 	private RenderedTextBlock multiplierText;
 	private PointerArea clickArea;
 
-	private int lastScore = -1;
-	private float lastMultiplier = 0;
+	private int lastScore = Integer.MIN_VALUE;
+	private float lastMultiplier = -1f;
+	private int lastChaos = -1;
 	private int updateCounter = 0;
 
 	public CustomRunScoreIndicator() {
 		super();
 
-		// Background
-		background = new ColorBlock(WIDTH, HEIGHT, 0xAA000000);
+		background = new ColorBlock(MIN_WIDTH, HEIGHT, 0xCC1E1430);
 		add(background);
 
-		// Icon (trophy)
-		icon = Icons.get(Icons.RANKINGS);
-		icon.hardlight(0xFFD700);
+		accentStripe = new ColorBlock(2f, HEIGHT, 0xFFBB77FF);
+		add(accentStripe);
+
+		icon = Icons.get(Icons.SHUFFLE);
+		if (icon.height() > 11f) {
+			icon.scale.set(11f / icon.height());
+		}
+		icon.hardlight(0xFFBB77FF);
 		add(icon);
 
-		// Score text
-		scoreText = PixelScene.renderTextBlock(7);
+		scoreText = PixelScene.renderTextBlock(6);
 		add(scoreText);
 
-		// Multiplier text (smaller, below score)
 		multiplierText = PixelScene.renderTextBlock(5);
 		add(multiplierText);
 
-		// Click area for details
-		clickArea = new PointerArea(0, 0, WIDTH, HEIGHT) {
+		clickArea = new PointerArea(0, 0, MIN_WIDTH, HEIGHT) {
 			@Override
 			protected void onClick(PointerEvent event) {
-				showDetails();
+				if (Dungeon.isRandomizerRun()) {
+					WndCustomizationBase.showModal(new WndActiveRandomizations());
+				}
 			}
 		};
 		add(clickArea);
 
-		setSize(WIDTH, HEIGHT);
+		setSize(MIN_WIDTH, HEIGHT);
 		updateScore();
 	}
 
@@ -90,205 +98,106 @@ public class CustomRunScoreIndicator extends Component {
 	protected void layout() {
 		super.layout();
 
-		background.size(WIDTH, HEIGHT);
+		float textW = Math.max(scoreText.width(), multiplierText.width());
+		float dynW = Math.max(MIN_WIDTH, 2f + 4f + icon.width() + 3f + textW + 5f);
+		float drawW = width > 0 ? Math.max(dynW, width) : dynW;
+
 		background.x = x;
 		background.y = y;
+		background.size(drawW, HEIGHT);
 
-		icon.x = x + 2;
-		icon.y = y + (HEIGHT - icon.height()) / 2;
+		accentStripe.x = x;
+		accentStripe.y = y;
+		accentStripe.size(2f, HEIGHT);
 
-		scoreText.setPos(
-			icon.x + icon.width() + 2,
-			y + 1
-		);
+		icon.x = x + 4f;
+		icon.y = y + (HEIGHT - icon.height()) / 2f;
+		PixelScene.align(icon);
 
-		multiplierText.setPos(
-			icon.x + icon.width() + 2,
-			scoreText.bottom()
-		);
+		float textX = icon.x + icon.width() + 3f;
+		float totalTextH = scoreText.height() + 1f + multiplierText.height();
+		float textY = y + (HEIGHT - totalTextH) / 2f;
+
+		scoreText.setPos(textX, textY);
+		PixelScene.align(scoreText);
+
+		multiplierText.setPos(textX, scoreText.bottom() + 1f);
+		PixelScene.align(multiplierText);
 
 		clickArea.x = x;
 		clickArea.y = y;
+		clickArea.width = drawW;
+		clickArea.height = HEIGHT;
+
+		this.width = drawW;
+		this.height = HEIGHT;
 	}
 
 	@Override
 	public void update() {
 		super.update();
-
-		// Update every 10 frames for performance
 		updateCounter++;
-		if (updateCounter % 10 == 0) {
+		if (updateCounter % 15 == 0) {
 			updateScore();
 		}
 	}
 
-	/**
-	 * Update the score display.
-	 * Called automatically, but can be called manually for immediate update.
-	 */
 	public void updateScore() {
-		// Check if custom run is active
-		CustomRunConfig config = getCustomRunConfig();
-		if (config == null || !config.isCustomRun) {
+		if (!Dungeon.isRandomizerRun()) {
 			visible = false;
+			active = false;
+			return;
+		}
+
+		CustomRunConfig config = Dungeon.customRunConfig;
+		if (config == null || config.randomization == null) {
+			visible = false;
+			active = false;
 			return;
 		}
 
 		visible = true;
+		active = true;
 
-		// Get current stats
-		CustomRunStatistics stats = getCustomRunStats();
-		if (stats == null) {
-			stats = new CustomRunStatistics();
-		}
+		CustomRunStatistics stats = Dungeon.customRunStats;
+		int currentScore = stats != null ? CustomRunScoring.getCurrentScore(config, stats) : 0;
+		float multiplier = CustomRunScoring.getRandomizationMultiplier(config);
+		int chaosPct = config.randomization.getChaosPercentage();
 
-		// Calculate current score
-		int currentScore = CustomRunScoring.getCurrentScore(config, stats);
-		float multiplier = CustomRunScoring.getScoreMultiplier(config);
-
-		// Only update if changed
-		if (currentScore == lastScore && multiplier == lastMultiplier) {
+		if (currentScore == lastScore
+				&& Math.abs(multiplier - lastMultiplier) < 0.005f
+				&& chaosPct == lastChaos) {
 			return;
 		}
 
 		lastScore = currentScore;
 		lastMultiplier = multiplier;
+		lastChaos = chaosPct;
 
-		// Update score text
-		scoreText.text(String.format("%d", currentScore));
+		int tierColor = config.randomization.getChaosTierColor();
 
-		// Update multiplier text
-		multiplierText.text(String.format("%.2fx", multiplier));
+		scoreText.text(String.valueOf(currentScore));
+		scoreText.hardlight(0xFFFFCC44);
 
-		// Color-code by multiplier
-		int color = getMultiplierColor(multiplier);
-		scoreText.hardlight(color);
-		multiplierText.hardlight(color);
-		icon.hardlight(color);
-		int r = ((color >> 16) & 0xFF) >> 2;
-		int g = ((color >> 8) & 0xFF) >> 2;
-		int b = (color & 0xFF) >> 2;
-		background.color(0xBB000000 | (r << 16) | (g << 8) | b);
+		multiplierText.text(String.format(Locale.ROOT, "%.2fx \u2022 %d%%", multiplier, chaosPct));
+		multiplierText.hardlight(tierColor);
+
+		accentStripe.color(tierColor);
+		icon.hardlight(tierColor);
 
 		layout();
 	}
 
-	/**
-	 * Get color based on multiplier tier.
-	 */
-	private int getMultiplierColor(float multiplier) {
-		if (multiplier >= 2.0f) {
-			return 0xFFD700; // Gold
-		} else if (multiplier >= 1.5f) {
-			return 0xC0C0C0; // Silver
-		} else if (multiplier >= 1.0f) {
-			return 0xFFFFFF; // White
-		} else if (multiplier >= 0.5f) {
-			return 0xFFAA00; // Orange (warning)
-		} else {
-			return 0xFF4444; // Red (disqualified)
-		}
-	}
-
-	/**
-	 * Show detailed score breakdown when clicked.
-	 */
-	private void showDetails() {
-		CustomRunConfig config = getCustomRunConfig();
-		CustomRunStatistics stats = getCustomRunStats();
-
-		if (config == null || stats == null) {
-			return;
-		}
-
-		ShatteredPixelDungeon.scene().addToFront(new ScoreDetailsWindow(config, stats));
-	}
-
-	private CustomRunConfig getCustomRunConfig() {
-		try {
-			return Dungeon.customRunConfig;
-		} catch (Exception e) {
-			return null;
-		}
-	}
-
-	private CustomRunStatistics getCustomRunStats() {
-		try {
-			return Dungeon.customRunStats;
-		} catch (Exception e) {
-			return null;
-		}
-	}
-
-	/**
-	 * Simple details window showing score breakdown.
-	 */
-	private static class ScoreDetailsWindow extends Window {
-		public ScoreDetailsWindow(CustomRunConfig config, CustomRunStatistics stats) {
-			super();
-
-			int width = 120;
-			float pos = 4;
-
-			RenderedTextBlock title = PixelScene.renderTextBlock("Score Breakdown", 9);
-			title.hardlight(Window.TITLE_COLOR);
-			title.setPos((width - title.width()) / 2, pos);
-			add(title);
-			pos = title.bottom() + 4;
-
-			int score = CustomRunScoring.getCurrentScore(config, stats);
-			float mult = CustomRunScoring.getScoreMultiplier(config);
-
-			pos = addLine("Current Score:", String.valueOf(score), pos, width);
-			pos = addLine("Multiplier:", String.format("%.2fx", mult), pos, width);
-			pos += 2;
-			pos = addLine("Deepest Floor:", String.valueOf(stats.deepestFloor), pos, width);
-			pos = addLine("Enemies Slain:", String.valueOf(stats.enemiesSlain), pos, width);
-			pos = addLine("Bosses:", String.valueOf(stats.bossesDefeated), pos, width);
-			pos = addLine("Turns:", String.valueOf(stats.turnsTaken), pos, width);
-
-			pos += 4;
-
-			RedButton btnClose = new RedButton("Close") {
-				@Override
-				protected void onClick() {
-					hide();
-				}
-			};
-			btnClose.setRect(0, pos, width, 16);
-			add(btnClose);
-			pos = btnClose.bottom();
-
-			resize(width, (int) pos);
-		}
-
-		private float addLine(String label, String value, float pos, int width) {
-			RenderedTextBlock labelText = PixelScene.renderTextBlock(label, 7);
-			labelText.hardlight(0xCCCCCC);
-			labelText.setPos(2, pos);
-			add(labelText);
-
-			RenderedTextBlock valueText = PixelScene.renderTextBlock(value, 7);
-			valueText.hardlight(0xFFFFFF);
-			valueText.setPos(width - valueText.width() - 2, pos);
-			add(valueText);
-
-			return pos + Math.max(labelText.height(), valueText.height()) + 2;
-		}
-	}
-
-	/**
-	 * Force a score update (call after actions that might change score).
-	 */
 	public void forceUpdate() {
-		lastScore = -1; // Reset to force update
+		lastScore = Integer.MIN_VALUE;
 		updateScore();
 	}
 
-	/**
-	 * Show/hide the indicator.
-	 */
-	public void setVisible(boolean visible) {
-		this.visible = visible;
+	public void alpha(float value) {
+		background.alpha(0.8f * value);
+		accentStripe.alpha(value);
+		icon.alpha(value);
+		scoreText.alpha(value);
+		multiplierText.alpha(value);
 	}
 }

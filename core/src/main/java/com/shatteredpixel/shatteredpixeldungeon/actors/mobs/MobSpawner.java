@@ -69,21 +69,31 @@ public class MobSpawner extends Actor {
 	}
 
 	public static ArrayList<Class<? extends Mob>> getMobRotation(int depth ){
-		// Check if randomization is enabled for enemy types
-		boolean useRandomEnemies = Dungeon.isCustomRun() && Dungeon.customRunConfig != null &&
-								   Dungeon.customRunConfig.randomization.randomEnemyTypes;
+		// Check if randomization is enabled for enemy types (fix split-brain: check both randomEnemySpawns and legacy randomEnemyTypes)
+		boolean isRandRun = Dungeon.isRandomizerRun() && Dungeon.customRunConfig != null
+				&& Dungeon.customRunConfig.randomization != null;
+		boolean useRandomEnemies = isRandRun
+				&& (Dungeon.customRunConfig.randomization.randomEnemySpawns
+						|| Dungeon.customRunConfig.randomization.randomEnemyTypes);
+		boolean useRandomChampions = isRandRun
+				&& Dungeon.customRunConfig.randomization.randomChampionEnemies;
 
 		ArrayList<Class<? extends Mob>> mobs;
 
 		if (useRandomEnemies) {
-			// Use RandomizationManager for random enemy pool
-			com.shatteredpixel.shatteredpixeldungeon.customruns.RandomizationManager randomMgr =
-				com.shatteredpixel.shatteredpixeldungeon.customruns.RandomizationManager.get();
-			if (randomMgr != null) {
-				randomMgr.initializeFromCustomRun(Dungeon.customRunConfig);
-				mobs = randomMgr.getRandomMobPool(depth);
-			} else {
-				// Fallback to standard if RandomizationManager not available
+			com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.DungeonRandomizer dungeonRand =
+					com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.RandomizationCoordinator.get().getDungeonRandomizer();
+			mobs = new ArrayList<>();
+			if (dungeonRand != null) {
+				int poolSize = 8;
+				for (int i = 0; i < poolSize; i++) {
+					Class<? extends Mob> mobCls = dungeonRand.getRandomMobClass(depth, false);
+					if (mobCls != null) {
+						mobs.add(mobCls);
+					}
+				}
+			}
+			if (mobs.isEmpty()) {
 				mobs = standardMobRotation(depth);
 			}
 		} else {
@@ -91,9 +101,13 @@ public class MobSpawner extends Actor {
 			mobs = standardMobRotation( depth );
 		}
 
-		// Don't apply add rare mobs/swap alts for randomized pools - they already have variety
+		// Apply rare mobs for standard pools; always allow boosted alt swaps when randomChampionEnemies is active
 		if (!useRandomEnemies) {
 			addRareMobs(depth, mobs);
+		}
+		if (useRandomChampions) {
+			swapMobAlts(mobs, 0.30f);
+		} else if (!useRandomEnemies) {
 			swapMobAlts(mobs);
 		}
 
@@ -277,6 +291,10 @@ public class MobSpawner extends Actor {
 	//switches out regular mobs for their alt versions when appropriate
 	private static void swapMobAlts(ArrayList<Class<?extends Mob>> rotation) {
 		float altChance = 1 / 50f * RatSkull.exoticChanceMultiplier();
+		swapMobAlts(rotation, altChance);
+	}
+
+	private static void swapMobAlts(ArrayList<Class<?extends Mob>> rotation, float altChance) {
 		for (int i = 0; i < rotation.size(); i++) {
 			if (Random.Float() < altChance) {
 				Class<? extends Mob> cl = rotation.get(i);

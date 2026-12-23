@@ -89,8 +89,11 @@ public class CityBossLevel extends Level {
 
 	@Override
 	public void playLevelMusic() {
+		String randomTrack = getRandomizedMusicTrack();
 		if (locked){
-			if (BossHealthBar.isBleeding()){
+			if (randomTrack != null) {
+				Music.INSTANCE.play(randomTrack, true);
+			} else if (BossHealthBar.isBleeding()){
 				Music.INSTANCE.play(Assets.Music.CITY_BOSS_FINALE, true);
 			} else {
 				Music.INSTANCE.play(Assets.Music.CITY_BOSS, true);
@@ -98,6 +101,8 @@ public class CityBossLevel extends Level {
 		//if top door isn't unlocked
 		} else if (map[topDoor] == Terrain.LOCKED_DOOR){
 			Music.INSTANCE.end();
+		} else if (randomTrack != null) {
+			Music.INSTANCE.play(randomTrack, true);
 		} else {
 			Music.INSTANCE.playTracks(CityLevel.CITY_TRACK_LIST, CityLevel.CITY_TRACK_CHANCES, false);
 		}
@@ -262,17 +267,7 @@ public class CityBossLevel extends Level {
 
 	@Override
 	protected void createMobs() {
-		// Boss spawning for CityBossLevel is handled by a special boss spawner
-		// Add randomization support for custom runs
-		if (Dungeon.isCustomRun() && Dungeon.customRunConfig != null &&
-			Dungeon.customRunConfig.randomization.shuffledBosses) {
-			com.shatteredpixel.shatteredpixeldungeon.customruns.RandomizationManager randomMgr =
-				com.shatteredpixel.shatteredpixeldungeon.customruns.RandomizationManager.get();
-			if (randomMgr != null) {
-				randomMgr.initializeFromCustomRun(Dungeon.customRunConfig);
-				// Boss spawning will be handled by RandomizationManager when needed
-			}
-		}
+		// DwarfKing is spawned on seal(); shuffled boss arenas are handled by Dungeon.getRandomBossLevel(depth)
 	}
 
 	public Actor addRespawner() {
@@ -344,6 +339,7 @@ public class CityBossLevel extends Level {
 		Mob.restoreAllies(this, Dungeon.hero.pos, doorPos);
 
 		DwarfKing boss = new DwarfKing();
+		scaleBossForRandomizer(boss);
 		boss.state = boss.WANDERING;
 		boss.pos = pointToCell(arena.center());
 		GameScene.add( boss );

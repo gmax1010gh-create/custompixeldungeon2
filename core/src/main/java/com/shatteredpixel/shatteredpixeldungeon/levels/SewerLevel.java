@@ -88,16 +88,14 @@ public class SewerLevel extends RegularLevel {
 				Music.INSTANCE.play(Assets.Music.SEWERS_TENSE, true);
 			}
 		} else {
-			// === PHASE 3.6: Check if music randomization is enabled ===
-			String randomTrack = Level.getRandomizedMusicTrack(ALL_SEWER_TRACKS);
+			// Check if music randomization is enabled (all-biome, looping)
+			String randomTrack = getRandomizedMusicTrack();
 			if (randomTrack != null) {
-				// Randomization enabled: play single random sewer track
-				Music.INSTANCE.play(randomTrack, false);
+				Music.INSTANCE.play(randomTrack, true);
 			} else {
 				// Randomization disabled: use default weighted track list
 				Music.INSTANCE.playTracks(SEWER_TRACK_LIST, SEWER_TRACK_CHANCES, false);
 			}
-			// ============================================================
 		}
 	}
 
@@ -119,8 +117,8 @@ public class SewerLevel extends RegularLevel {
 
 	@Override
 	protected Painter painter() {
-		// === PHASE 3.2: Support randomized painter selection ===
-		Class<?> randomPainterClass = Level.getRandomizedPainterClass();
+		// Support cohesive instance-based randomized painter selection
+		Class<?> randomPainterClass = getRandomizedPainterClassInstance();
 		Painter painterInstance;
 
 		if (randomPainterClass != null) {

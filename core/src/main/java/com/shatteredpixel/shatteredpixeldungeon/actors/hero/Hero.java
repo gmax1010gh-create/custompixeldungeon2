@@ -953,6 +953,15 @@ public class Hero extends Char {
 	@Override
 	public void spend(float time) {
 		super.spend(time);
+		if (time > 0f && Dungeon.level != null && isAlive()) {
+			if ((Dungeon.isRandomizerRun() || Dungeon.isCustomRun()) && Dungeon.customRunStats != null) {
+				Dungeon.customRunStats.onTurnTaken();
+			}
+			if (Dungeon.isRandomizerRun()) {
+				com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.RandomizationCoordinator
+						.get().onTurnPassed(this);
+			}
+		}
 	}
 
 	@Override
@@ -1317,6 +1326,13 @@ public class Hero extends Char {
 				Item item = heap.peek();
 				if (item.doPickUp(this)) {
 					heap.pickUp();
+					if ((Dungeon.isRandomizerRun() || Dungeon.isCustomRun()) && Dungeon.customRunStats != null) {
+						if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.Gold) {
+							Dungeon.customRunStats.onGoldCollected(item.quantity());
+						} else {
+							Dungeon.customRunStats.onItemCollected();
+						}
+					}
 
 					//TODO this statement is getting silly, might be better to handle this as a propery of items
 					if (item instanceof Dewdrop
@@ -1779,22 +1795,33 @@ public class Hero extends Char {
 			default:
 		}
 
+		if ((com.shatteredpixel.shatteredpixeldungeon.Dungeon.isRandomizerRun()
+				|| com.shatteredpixel.shatteredpixeldungeon.Dungeon.isCustomRun())
+				&& com.shatteredpixel.shatteredpixeldungeon.Dungeon.customRunStats != null
+				&& damage > 0) {
+			com.shatteredpixel.shatteredpixeldungeon.Dungeon.customRunStats.onDamageDealt(damage);
+		}
+
 		return damage;
 	}
 
 	@Override
 	public int defenseProc(Char enemy, int damage) {
 
-		// Track damage taken for custom runs
-		if (com.shatteredpixel.shatteredpixeldungeon.Dungeon.isCustomRun() && damage > 0) {
-			com.shatteredpixel.shatteredpixeldungeon.Dungeon.customRunStats.onDamageTaken(damage);
-		}
-
 		// Apply invulnerability if configured
 		if (com.shatteredpixel.shatteredpixeldungeon.Dungeon.isCustomRun()
+				&& !com.shatteredpixel.shatteredpixeldungeon.Dungeon.isRandomizerRun()
 				&& com.shatteredpixel.shatteredpixeldungeon.Dungeon.customRunConfig != null
 				&& com.shatteredpixel.shatteredpixeldungeon.Dungeon.customRunConfig.hero.invulnerable) {
 			damage = 0;
+		}
+
+		// Track damage taken for custom/randomizer runs (after invulnerability check)
+		if ((com.shatteredpixel.shatteredpixeldungeon.Dungeon.isRandomizerRun()
+				|| com.shatteredpixel.shatteredpixeldungeon.Dungeon.isCustomRun())
+				&& com.shatteredpixel.shatteredpixeldungeon.Dungeon.customRunStats != null
+				&& damage > 0) {
+			com.shatteredpixel.shatteredpixeldungeon.Dungeon.customRunStats.onDamageTaken(damage);
 		}
 
 		if (damage > 0 && subClass == HeroSubClass.BERSERKER) {
@@ -3279,6 +3306,13 @@ public class Hero extends Char {
 				// Collect directly without calling spendAndNext() mid-move
 				if (item.collect(belongings.backpack)) {
 					heap.pickUp();
+					if ((Dungeon.isRandomizerRun() || Dungeon.isCustomRun()) && Dungeon.customRunStats != null) {
+						if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.Gold) {
+							Dungeon.customRunStats.onGoldCollected(item.quantity());
+						} else {
+							Dungeon.customRunStats.onItemCollected();
+						}
+					}
 					GameScene.pickUp(item, pos);
 					Sample.INSTANCE.play(Assets.Sounds.ITEM);
 					GLog.i("Auto-picked up: " + item.name());

@@ -21,18 +21,29 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.customruns;
 
+import com.badlogic.gdx.utils.Base64Coder;
+import com.google.gson.Gson;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.Bundlable;
 
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.List;
+import java.util.Locale;
+
 /**
- * Complete configuration for a custom run.
+ * Complete configuration for a custom run or randomizer run.
  * Stores all modifiers and settings that affect gameplay.
- * Serializable via Bundle for save/load functionality.
+ * Serializable via Bundle for save/load functionality and JSON/share-code for UI persistence.
  */
 public class CustomRunConfig implements Bundlable {
 
+	private static final String SHARE_PREFIX = "RND1:";
+	private static final Gson GSON = new Gson();
+
 	// Meta flags
 	public boolean isCustomRun = false;
+	public boolean isRandomizerRun = false;
 	public long configSeed = 0; // for reproducing exact configurations
 
 	// Modifier categories
@@ -43,6 +54,21 @@ public class CustomRunConfig implements Bundlable {
 	public ItemModifiers items = new ItemModifiers();
 	public MetaModifiers meta = new MetaModifiers();
 	public RandomizationModifiers randomization = new RandomizationModifiers();
+
+	private static <E extends Enum<E>> E parseEnum(Bundle bundle, String key, Class<E> enumClass, E defaultValue) {
+		if (!bundle.contains(key)) {
+			return defaultValue;
+		}
+		try {
+			String raw = bundle.getString(key);
+			if (raw == null || raw.isEmpty()) {
+				return defaultValue;
+			}
+			return Enum.valueOf(enumClass, raw);
+		} catch (Exception e) {
+			return defaultValue;
+		}
+	}
 
 	// === COMBAT MODIFIERS ===
 	public static class CombatModifiers implements Bundlable {
@@ -91,14 +117,13 @@ public class CustomRunConfig implements Bundlable {
 			bundle.put("bossPhases", additionalBossPhases);
 			bundle.put("bossHeal", bossesHealOverTime);
 			bundle.put("bossMinions", bossRespawnsMinions);
-			bundle.put("aiMode", aiMode.name());
+			bundle.put("aiMode", (aiMode != null ? aiMode : AIAggressiveness.NORMAL).name());
 			bundle.put("flee", enemiesFleeAtLowHP);
 			bundle.put("callHelp", enemiesCallForHelp);
 		}
 
 		@Override
 		public void restoreFromBundle(Bundle bundle) {
-			// FIX Bug #4: Add contains() checks with defaults to prevent save corruption
 			enemyHealthMultiplier = bundle.contains("enemyHealth") ? bundle.getFloat("enemyHealth") : 1.0f;
 			enemyDamageMultiplier = bundle.contains("enemyDamage") ? bundle.getFloat("enemyDamage") : 1.0f;
 			enemySpeedMultiplier = bundle.contains("enemySpeed") ? bundle.getFloat("enemySpeed") : 1.0f;
@@ -106,21 +131,16 @@ public class CustomRunConfig implements Bundlable {
 			enemyEvasionMultiplier = bundle.contains("enemyEvasion") ? bundle.getFloat("enemyEvasion") : 1.0f;
 			spawnRateMultiplier = bundle.contains("spawnRate") ? bundle.getFloat("spawnRate") : 1.0f;
 			additionalSpawnsPerFloor = bundle.contains("addSpawns") ? bundle.getInt("addSpawns") : 0;
-			disableRespawns = bundle.contains("noRespawn") ? bundle.getBoolean("noRespawn") : false;
-			alwaysChampions = bundle.contains("champions") ? bundle.getBoolean("champions") : false;
+			disableRespawns = bundle.contains("noRespawn") && bundle.getBoolean("noRespawn");
+			alwaysChampions = bundle.contains("champions") && bundle.getBoolean("champions");
 			bossHealthMultiplier = bundle.contains("bossHealth") ? bundle.getFloat("bossHealth") : 1.0f;
 			bossDamageMultiplier = bundle.contains("bossDamage") ? bundle.getFloat("bossDamage") : 1.0f;
 			additionalBossPhases = bundle.contains("bossPhases") ? bundle.getInt("bossPhases") : 0;
-			bossesHealOverTime = bundle.contains("bossHeal") ? bundle.getBoolean("bossHeal") : false;
-			bossRespawnsMinions = bundle.contains("bossMinions") ? bundle.getBoolean("bossMinions") : false;
-			// FIX Bug #5: Add try-catch for enum deserialization
-			try {
-				aiMode = AIAggressiveness.valueOf(bundle.getString("aiMode"));
-			} catch (IllegalArgumentException e) {
-				aiMode = AIAggressiveness.NORMAL;
-			}
-			enemiesFleeAtLowHP = bundle.contains("flee") ? bundle.getBoolean("flee") : false;
-			enemiesCallForHelp = bundle.contains("callHelp") ? bundle.getBoolean("callHelp") : false;
+			bossesHealOverTime = bundle.contains("bossHeal") && bundle.getBoolean("bossHeal");
+			bossRespawnsMinions = bundle.contains("bossMinions") && bundle.getBoolean("bossMinions");
+			aiMode = parseEnum(bundle, "aiMode", AIAggressiveness.class, AIAggressiveness.NORMAL);
+			enemiesFleeAtLowHP = bundle.contains("flee") && bundle.getBoolean("flee");
+			enemiesCallForHelp = bundle.contains("callHelp") && bundle.getBoolean("callHelp");
 		}
 	}
 
@@ -163,7 +183,7 @@ public class CustomRunConfig implements Bundlable {
 			bundle.put("strFreq", strengthPotionFrequency);
 			bundle.put("resinFreq", arcaneResinFrequency);
 			bundle.put("startUpgrades", startingUpgradeScrolls);
-			bundle.put("idMode", idMode.name());
+			bundle.put("idMode", (idMode != null ? idMode : IdentificationMode.NORMAL).name());
 			bundle.put("foodDrop", foodDropRate);
 			bundle.put("hungerRate", hungerRate);
 			bundle.put("starvationLethal", starvationDamageLethal);
@@ -171,22 +191,18 @@ public class CustomRunConfig implements Bundlable {
 
 		@Override
 		public void restoreFromBundle(Bundle bundle) {
-			itemDropRateMultiplier = bundle.getFloat("itemDrop");
-			equipmentDropRate = bundle.getFloat("equipDrop");
-			consumableDropRate = bundle.getFloat("consumeDrop");
-			goldDropMultiplier = bundle.getFloat("goldDrop");
-			upgradeScrollFrequency = bundle.getFloat("upgradeFreq");
-			strengthPotionFrequency = bundle.getFloat("strFreq");
-			arcaneResinFrequency = bundle.getFloat("resinFreq");
-			startingUpgradeScrolls = bundle.getInt("startUpgrades");
-			try {
-				idMode = IdentificationMode.valueOf(bundle.getString("idMode"));
-			} catch (IllegalArgumentException e) {
-				idMode = IdentificationMode.NORMAL;
-			}
-			foodDropRate = bundle.getFloat("foodDrop");
-			hungerRate = bundle.getFloat("hungerRate");
-			starvationDamageLethal = bundle.getBoolean("starvationLethal");
+			itemDropRateMultiplier = bundle.contains("itemDrop") ? bundle.getFloat("itemDrop") : 1.0f;
+			equipmentDropRate = bundle.contains("equipDrop") ? bundle.getFloat("equipDrop") : 1.0f;
+			consumableDropRate = bundle.contains("consumeDrop") ? bundle.getFloat("consumeDrop") : 1.0f;
+			goldDropMultiplier = bundle.contains("goldDrop") ? bundle.getFloat("goldDrop") : 1.0f;
+			upgradeScrollFrequency = bundle.contains("upgradeFreq") ? bundle.getFloat("upgradeFreq") : 1.0f;
+			strengthPotionFrequency = bundle.contains("strFreq") ? bundle.getFloat("strFreq") : 1.0f;
+			arcaneResinFrequency = bundle.contains("resinFreq") ? bundle.getFloat("resinFreq") : 1.0f;
+			startingUpgradeScrolls = bundle.contains("startUpgrades") ? bundle.getInt("startUpgrades") : 0;
+			idMode = parseEnum(bundle, "idMode", IdentificationMode.class, IdentificationMode.NORMAL);
+			foodDropRate = bundle.contains("foodDrop") ? bundle.getFloat("foodDrop") : 1.0f;
+			hungerRate = bundle.contains("hungerRate") ? bundle.getFloat("hungerRate") : 1.0f;
+			starvationDamageLethal = !bundle.contains("starvationLethal") || bundle.getBoolean("starvationLethal");
 		}
 	}
 
@@ -230,19 +246,19 @@ public class CustomRunConfig implements Bundlable {
 
 		@Override
 		public void restoreFromBundle(Bundle bundle) {
-			trapFrequency = bundle.getFloat("trapFreq");
-			trapDamageMultiplier = bundle.getFloat("trapDamage");
-			trapsAlwaysVisible = bundle.getBoolean("trapsVisible");
-			trapsNeverDisarm = bundle.getBoolean("trapsNoDisarm");
-			trapsRespawn = bundle.getBoolean("trapsRespawn");
-			levelSizeMultiplier = bundle.getFloat("levelSize");
-			roomCountMultiplier = bundle.getFloat("roomCount");
-			secretRoomFrequency = bundle.getFloat("secretFreq");
-			specialRoomFrequency = bundle.getFloat("specialFreq");
-			floorFireDamage = bundle.getBoolean("fireDamage");
-			chillGrass = bundle.getBoolean("chillGrass");
-			toxicWater = bundle.getBoolean("toxicWater");
-			hazardDamageMultiplier = bundle.getFloat("hazardDamage");
+			trapFrequency = bundle.contains("trapFreq") ? bundle.getFloat("trapFreq") : 1.0f;
+			trapDamageMultiplier = bundle.contains("trapDamage") ? bundle.getFloat("trapDamage") : 1.0f;
+			trapsAlwaysVisible = bundle.contains("trapsVisible") && bundle.getBoolean("trapsVisible");
+			trapsNeverDisarm = bundle.contains("trapsNoDisarm") && bundle.getBoolean("trapsNoDisarm");
+			trapsRespawn = bundle.contains("trapsRespawn") && bundle.getBoolean("trapsRespawn");
+			levelSizeMultiplier = bundle.contains("levelSize") ? bundle.getFloat("levelSize") : 1.0f;
+			roomCountMultiplier = bundle.contains("roomCount") ? bundle.getFloat("roomCount") : 1.0f;
+			secretRoomFrequency = bundle.contains("secretFreq") ? bundle.getFloat("secretFreq") : 1.0f;
+			specialRoomFrequency = bundle.contains("specialFreq") ? bundle.getFloat("specialFreq") : 1.0f;
+			floorFireDamage = bundle.contains("fireDamage") && bundle.getBoolean("fireDamage");
+			chillGrass = bundle.contains("chillGrass") && bundle.getBoolean("chillGrass");
+			toxicWater = bundle.contains("toxicWater") && bundle.getBoolean("toxicWater");
+			hazardDamageMultiplier = bundle.contains("hazardDamage") ? bundle.getFloat("hazardDamage") : 1.0f;
 		}
 	}
 
@@ -300,25 +316,25 @@ public class CustomRunConfig implements Bundlable {
 
 		@Override
 		public void restoreFromBundle(Bundle bundle) {
-			startingLevel = bundle.getInt("startLevel");
-			startingStrength = bundle.getInt("startStr");
-			startingGold = bundle.getInt("startGold");
-			startingHealth = bundle.getInt("startHP");
-			healthMultiplier = bundle.getFloat("healthMult");
-			damageMultiplier = bundle.getFloat("damageMult");
-			accuracyMultiplier = bundle.getFloat("accMult");
-			evasionMultiplier = bundle.getFloat("evaMult");
-			speedMultiplier = bundle.getFloat("speedMult");
-			expGainMultiplier = bundle.getFloat("expMult");
-			bonusTalentPoints = bundle.getInt("bonusTalents");
-			unlockAllSubclasses = bundle.getBoolean("allSubclasses");
-			unlockAllArmorAbilities = bundle.getBoolean("allAbilities");
-			invulnerable = bundle.getBoolean("invuln");
-			infiniteHunger = bundle.getBoolean("infHunger");
-			noFallDamage = bundle.getBoolean("noFall");
-			seeAll = bundle.getBoolean("seeAll");
-			noTrapDamage = bundle.getBoolean("noTrap");
-			visionRange = bundle.getInt("vision");
+			startingLevel = bundle.contains("startLevel") ? bundle.getInt("startLevel") : 1;
+			startingStrength = bundle.contains("startStr") ? bundle.getInt("startStr") : 10;
+			startingGold = bundle.contains("startGold") ? bundle.getInt("startGold") : 0;
+			startingHealth = bundle.contains("startHP") ? bundle.getInt("startHP") : -1;
+			healthMultiplier = bundle.contains("healthMult") ? bundle.getFloat("healthMult") : 1.0f;
+			damageMultiplier = bundle.contains("damageMult") ? bundle.getFloat("damageMult") : 1.0f;
+			accuracyMultiplier = bundle.contains("accMult") ? bundle.getFloat("accMult") : 1.0f;
+			evasionMultiplier = bundle.contains("evaMult") ? bundle.getFloat("evaMult") : 1.0f;
+			speedMultiplier = bundle.contains("speedMult") ? bundle.getFloat("speedMult") : 1.0f;
+			expGainMultiplier = bundle.contains("expMult") ? bundle.getFloat("expMult") : 1.0f;
+			bonusTalentPoints = bundle.contains("bonusTalents") ? bundle.getInt("bonusTalents") : 0;
+			unlockAllSubclasses = bundle.contains("allSubclasses") && bundle.getBoolean("allSubclasses");
+			unlockAllArmorAbilities = bundle.contains("allAbilities") && bundle.getBoolean("allAbilities");
+			invulnerable = bundle.contains("invuln") && bundle.getBoolean("invuln");
+			infiniteHunger = bundle.contains("infHunger") && bundle.getBoolean("infHunger");
+			noFallDamage = bundle.contains("noFall") && bundle.getBoolean("noFall");
+			seeAll = bundle.contains("seeAll") && bundle.getBoolean("seeAll");
+			noTrapDamage = bundle.contains("noTrap") && bundle.getBoolean("noTrap");
+			visionRange = bundle.contains("vision") ? bundle.getInt("vision") : 8;
 		}
 	}
 
@@ -372,23 +388,23 @@ public class CustomRunConfig implements Bundlable {
 
 		@Override
 		public void restoreFromBundle(Bundle bundle) {
-			weaponDamageMultiplier = bundle.getFloat("weaponDmg");
-			armorDefenseMultiplier = bundle.getFloat("armorDef");
-			wandChargeMultiplier = bundle.getFloat("wandCharge");
-			ringEffectMultiplier = bundle.getFloat("ringEffect");
-			artifactChargeMultiplier = bundle.getFloat("artifactCharge");
-			enchantChance = bundle.getFloat("enchantChance");
-			curseChance = bundle.getFloat("curseChance");
-			minimumItemLevel = bundle.getInt("minLevel");
-			maximumItemLevel = bundle.getInt("maxLevel");
-			potionEffectMultiplier = bundle.getFloat("potionEffect");
-			scrollEffectMultiplier = bundle.getFloat("scrollEffect");
-			infiniteConsumables = bundle.getBoolean("infConsume");
-			infiniteWandCharges = bundle.getBoolean("infWand");
-			infiniteArtifactCharges = bundle.getBoolean("infArtifact");
-			autoIdentify = bundle.getBoolean("autoID");
-			infiniteKeys = bundle.getBoolean("infKeys");
-			infiniteAnkhs = bundle.getBoolean("infAnkh");
+			weaponDamageMultiplier = bundle.contains("weaponDmg") ? bundle.getFloat("weaponDmg") : 1.0f;
+			armorDefenseMultiplier = bundle.contains("armorDef") ? bundle.getFloat("armorDef") : 1.0f;
+			wandChargeMultiplier = bundle.contains("wandCharge") ? bundle.getFloat("wandCharge") : 1.0f;
+			ringEffectMultiplier = bundle.contains("ringEffect") ? bundle.getFloat("ringEffect") : 1.0f;
+			artifactChargeMultiplier = bundle.contains("artifactCharge") ? bundle.getFloat("artifactCharge") : 1.0f;
+			enchantChance = bundle.contains("enchantChance") ? bundle.getFloat("enchantChance") : 0.0f;
+			curseChance = bundle.contains("curseChance") ? bundle.getFloat("curseChance") : 0.0f;
+			minimumItemLevel = bundle.contains("minLevel") ? bundle.getInt("minLevel") : 0;
+			maximumItemLevel = bundle.contains("maxLevel") ? bundle.getInt("maxLevel") : -1;
+			potionEffectMultiplier = bundle.contains("potionEffect") ? bundle.getFloat("potionEffect") : 1.0f;
+			scrollEffectMultiplier = bundle.contains("scrollEffect") ? bundle.getFloat("scrollEffect") : 1.0f;
+			infiniteConsumables = bundle.contains("infConsume") && bundle.getBoolean("infConsume");
+			infiniteWandCharges = bundle.contains("infWand") && bundle.getBoolean("infWand");
+			infiniteArtifactCharges = bundle.contains("infArtifact") && bundle.getBoolean("infArtifact");
+			autoIdentify = bundle.contains("autoID") && bundle.getBoolean("autoID");
+			infiniteKeys = bundle.contains("infKeys") && bundle.getBoolean("infKeys");
+			infiniteAnkhs = bundle.contains("infAnkh") && bundle.getBoolean("infAnkh");
 		}
 	}
 
@@ -430,11 +446,11 @@ public class CustomRunConfig implements Bundlable {
 
 		@Override
 		public void storeInBundle(Bundle bundle) {
-			bundle.put("permadeath", permadeath.name());
+			bundle.put("permadeath", (permadeath != null ? permadeath : PermadeathMode.NORMAL).name());
 			bundle.put("turnLimit", turnLimit);
 			bundle.put("timeLimit", realTimeLimit);
 			bundle.put("visTimer", visibleTimer);
-			bundle.put("victoryMode", victoryMode.name());
+			bundle.put("victoryMode", (victoryMode != null ? victoryMode : VictoryCondition.NORMAL).name());
 			bundle.put("victoryParam", victoryParameter);
 			bundle.put("chaos", chaosMode);
 			bundle.put("chaosInt", chaosIntensity);
@@ -443,65 +459,268 @@ public class CustomRunConfig implements Bundlable {
 
 		@Override
 		public void restoreFromBundle(Bundle bundle) {
-			try {
-				permadeath = PermadeathMode.valueOf(bundle.getString("permadeath"));
-			} catch (IllegalArgumentException e) {
-				permadeath = PermadeathMode.NORMAL;
-			}
-			turnLimit = bundle.getInt("turnLimit");
-			realTimeLimit = bundle.getInt("timeLimit");
-			visibleTimer = bundle.getBoolean("visTimer");
-			try {
-				victoryMode = VictoryCondition.valueOf(bundle.getString("victoryMode"));
-			} catch (IllegalArgumentException e) {
-				victoryMode = VictoryCondition.NORMAL;
-			}
-			victoryParameter = bundle.getInt("victoryParam");
-			chaosMode = bundle.getBoolean("chaos");
-			chaosIntensity = bundle.getInt("chaosInt");
-			randomSeed = bundle.getLong("seed");
+			permadeath = parseEnum(bundle, "permadeath", PermadeathMode.class, PermadeathMode.NORMAL);
+			turnLimit = bundle.contains("turnLimit") ? bundle.getInt("turnLimit") : -1;
+			realTimeLimit = bundle.contains("timeLimit") ? bundle.getInt("timeLimit") : -1;
+			visibleTimer = !bundle.contains("visTimer") || bundle.getBoolean("visTimer");
+			victoryMode = parseEnum(bundle, "victoryMode", VictoryCondition.class, VictoryCondition.NORMAL);
+			victoryParameter = bundle.contains("victoryParam") ? bundle.getInt("victoryParam") : 0;
+			chaosMode = bundle.contains("chaos") && bundle.getBoolean("chaos");
+			chaosIntensity = bundle.contains("chaosInt") ? bundle.getInt("chaosInt") : 1;
+			randomSeed = bundle.contains("seed") ? bundle.getLong("seed") : 0L;
 		}
 	}
 
 	// === RANDOMIZATION MODIFIERS ===
 	public static class RandomizationModifiers implements Bundlable {
+		// Maximum weighted chaos points (matches sum of weights in getChaosPercentage)
+		private static final int MAX_CHAOS_POINTS = 55;
+
 		// === HERO RANDOMIZATION ===
 		public boolean randomHeroClass = false;
 		public boolean randomStartingGear = false;
+		public boolean preserveClassIdentity = true; // Not counted as a chaos option
 		public boolean randomTalentTree = false;
 		public boolean randomHeroStats = false;
-		public int randomHeroStatsIntensity = 0; // 0=Low, 1=Medium, 2=High
+		public int randomHeroStatsIntensity = 1; // 1=Low, 2=Medium, 3=High
 
 		// === DUNGEON/LEVEL RANDOMIZATION ===
 		public boolean randomFloorThemes = false;
 		public boolean randomEnemySpawns = false;
+		public boolean randomChampionEnemies = false;
 		public boolean randomBossEncounters = false;
-		public float randomLevelSizes = 1.0f; // 0.5x - 3.0x
-		public boolean randomEnemyTypes = false; // Legacy field, kept for compatibility
-		public boolean shuffledBosses = false; // Legacy field, kept for compatibility
-		public boolean randomLevelTypes = false; // Legacy field, kept for compatibility
+		public boolean randomTraps = false;
+		public float randomLevelSizes = 1.0f; // 0.6x - 2.0x (1.0f = normal)
+		public boolean randomEnemyTypes = false; // Legacy field, synced with randomEnemySpawns
+		public boolean shuffledBosses = false; // Legacy field, synced with randomBossEncounters
+		public boolean randomLevelTypes = false; // Legacy field, synced with randomFloorThemes
 
 		// === ITEM/LOOT RANDOMIZATION ===
 		public boolean randomDropTables = false;
 		public boolean randomEnchantsGlyphs = false;
 		public boolean shuffleConsumableEffects = false;
-		public boolean randomItemEffects = false; // Legacy field, kept for compatibility
-
-		// === POOL RANDOMIZATION ===
+		public boolean randomItemEffects = false; // Legacy field, synced with shuffleConsumableEffects
 		public boolean shuffleArtifacts = false;
 		public boolean shuffleRings = false;
 		public boolean shuffleWeaponTypes = false;
+		public boolean randomShopInventory = false;
 
 		// === MECHANICAL RANDOMIZATION ===
 		public boolean randomMusicTracks = false;
-		public float randomHungerRate = 0.0f; // 0.0 - 5.0
-		public int randomSurpriseEvents = 0; // 0=None, 1=Rare, 2=Common, 3=Constant
+		public float randomHungerRate = 1.0f; // 0.0 (no hunger) - 1.0 (normal) - 3.0 (extreme)
+		public int randomSurpriseEvents = 0; // 0=Off, 1=Rare, 2=Moderate, 3=Frequent, 4=Constant
+		public boolean lockSeed = false; // Not counted as a chaos option
+		public String customSeedText = ""; // Not counted as a chaos option
+
+		/** Exact number of user-toggleable randomization options (excludes helper flags/sub-sliders). */
+		public int getTotalOptionCount() {
+			return 20;
+		}
+
+		/** Count active randomization options (ignores sub-sliders and helper flags). */
+		public int getActiveCount() {
+			int count = 0;
+			// Hero (4)
+			if (randomHeroClass) count++;
+			if (randomStartingGear) count++;
+			if (randomTalentTree) count++;
+			if (randomHeroStats) count++;
+			// Dungeon (6)
+			if (randomFloorThemes) count++;
+			if (randomEnemySpawns) count++;
+			if (randomChampionEnemies) count++;
+			if (randomBossEncounters) count++;
+			if (randomTraps) count++;
+			if (Math.abs(randomLevelSizes - 1.0f) > 0.05f) count++;
+			// Items (7)
+			if (randomDropTables) count++;
+			if (randomEnchantsGlyphs) count++;
+			if (shuffleConsumableEffects) count++;
+			if (shuffleArtifacts) count++;
+			if (shuffleRings) count++;
+			if (shuffleWeaponTypes) count++;
+			if (randomShopInventory) count++;
+			// Mechanics (3)
+			if (randomMusicTracks) count++;
+			if (Math.abs(randomHungerRate - 1.0f) > 0.05f) count++;
+			if (randomSurpriseEvents > 0) count++;
+			return count;
+		}
+
+		public boolean hasAnyRandomization() {
+			return getActiveCount() > 0;
+		}
+
+		/** Single source of truth for chaos percentage (0..100). */
+		public int getChaosPercentage() {
+			int points = 0;
+			// Hero (max 12)
+			if (randomHeroClass) points += 2;
+			if (randomStartingGear) points += preserveClassIdentity ? 2 : 3;
+			if (randomTalentTree) points += 3;
+			if (randomHeroStats) {
+				int clampedInt = Math.max(1, Math.min(3, randomHeroStatsIntensity));
+				points += 1 + clampedInt; // 2=Low, 3=Med, 4=High
+			}
+			// Dungeon (max 19)
+			if (randomFloorThemes) points += 1;
+			if (randomEnemySpawns) points += 5;
+			if (randomChampionEnemies) points += 4;
+			if (randomBossEncounters) points += 4;
+			if (randomTraps) points += 3;
+			if (Math.abs(randomLevelSizes - 1.0f) > 0.05f) {
+				float dist = Math.abs(randomLevelSizes - 1.0f);
+				points += dist >= 0.45f ? 2 : 1;
+			}
+			// Items (max 16)
+			if (randomDropTables) points += 2;
+			if (randomEnchantsGlyphs) points += 1;
+			if (shuffleConsumableEffects) points += 5;
+			if (shuffleArtifacts) points += 2;
+			if (shuffleRings) points += 2;
+			if (shuffleWeaponTypes) points += 2;
+			if (randomShopInventory) points += 2;
+			// Mechanics (max 8)
+			if (randomMusicTracks) points += 1;
+			if (Math.abs(randomHungerRate - 1.0f) > 0.05f) {
+				if (randomHungerRate >= 2.0f) points += 3;
+				else if (randomHungerRate > 1.05f) points += 2;
+				else points += 1;
+			}
+			int clampedEvents = Math.max(0, Math.min(4, randomSurpriseEvents));
+			points += clampedEvents;
+
+			return Math.max(0, Math.min(100, Math.round((points * 100f) / MAX_CHAOS_POINTS)));
+		}
+
+		public String getChaosTierName() {
+			int pct = getChaosPercentage();
+			if (pct <= 0 && !hasAnyRandomization()) return "NONE";
+			if (pct < 20) return "MILD";
+			if (pct < 40) return "MODERATE";
+			if (pct < 65) return "WILD";
+			if (pct < 90) return "EXTREME";
+			return "MAXIMUM";
+		}
+
+		public int getChaosTierColor() {
+			String tier = getChaosTierName();
+			switch (tier) {
+				case "MILD": return 0x66CC88;
+				case "MODERATE": return 0xE8C84A;
+				case "WILD": return 0xF08A38;
+				case "EXTREME": return 0xE64A5A;
+				case "MAXIMUM": return 0xC85AFF;
+				default: return 0x9999AA;
+			}
+		}
+
+		public String getShortSummary() {
+			int active = getActiveCount();
+			if (active == 0) {
+				return "Vanilla (0 active)";
+			}
+			return "Chaos " + getChaosPercentage() + "% (" + active + " active)";
+		}
+
+		public List<String> getActiveDescriptions() {
+			List<String> list = new ArrayList<>();
+			if (randomHeroClass) list.add("Random Hero Class");
+			if (randomStartingGear) {
+				list.add(preserveClassIdentity ? "Random Starting Gear (Keep Identity)" : "Random Starting Gear (Full Anarchy)");
+			}
+			if (randomTalentTree) list.add("Shuffled Talent Tree");
+			if (randomHeroStats) {
+				String level = randomHeroStatsIntensity <= 1 ? "Low" : (randomHeroStatsIntensity == 2 ? "Med" : "High");
+				list.add("Random Hero Stats (" + level + ")");
+			}
+			if (randomFloorThemes) list.add("Random Floor Themes");
+			if (randomEnemySpawns) list.add("Random Enemy Spawns");
+			if (randomChampionEnemies) list.add("Champion & Rare Variants");
+			if (randomBossEncounters) list.add("Shuffled Boss Encounters");
+			if (randomTraps) list.add("Random Traps & Hazards");
+			if (Math.abs(randomLevelSizes - 1.0f) > 0.05f) {
+				list.add(String.format(Locale.US, "Level Size %.1fx", randomLevelSizes));
+			}
+			if (randomDropTables) list.add("Random Drop Tables");
+			if (randomEnchantsGlyphs) list.add("Random Enchants & Glyphs");
+			if (shuffleConsumableEffects) list.add("Shuffled Consumables (Safe Progression)");
+			if (shuffleArtifacts) list.add("Shuffled Artifacts");
+			if (shuffleRings) list.add("Shuffled Rings");
+			if (shuffleWeaponTypes) list.add("Shuffled Weapon Types");
+			if (randomShopInventory) list.add("Random Shop Inventory & Prices");
+			if (randomMusicTracks) list.add("Random Looping Music Tracks");
+			if (Math.abs(randomHungerRate - 1.0f) > 0.05f) {
+				if (randomHungerRate <= 0.01f) {
+					list.add("Hunger Disabled (0.0x)");
+				} else {
+					list.add(String.format(Locale.US, "Hunger Rate %.1fx", randomHungerRate));
+				}
+			}
+			if (randomSurpriseEvents > 0) {
+				String[] names = { "Off", "Rare", "Moderate", "Frequent", "Constant" };
+				int idx = Math.max(0, Math.min(4, randomSurpriseEvents));
+				list.add("Surprise Events (" + names[idx] + ")");
+			}
+			return list;
+		}
+
+		public void resetToDefaults() {
+			randomHeroClass = false;
+			randomStartingGear = false;
+			preserveClassIdentity = true;
+			randomTalentTree = false;
+			randomHeroStats = false;
+			randomHeroStatsIntensity = 1;
+
+			randomFloorThemes = false;
+			randomEnemySpawns = false;
+			randomChampionEnemies = false;
+			randomBossEncounters = false;
+			randomTraps = false;
+			randomLevelSizes = 1.0f;
+			randomEnemyTypes = false;
+			shuffledBosses = false;
+			randomLevelTypes = false;
+
+			randomDropTables = false;
+			randomEnchantsGlyphs = false;
+			shuffleConsumableEffects = false;
+			randomItemEffects = false;
+			shuffleArtifacts = false;
+			shuffleRings = false;
+			shuffleWeaponTypes = false;
+			randomShopInventory = false;
+
+			randomMusicTracks = false;
+			randomHungerRate = 1.0f;
+			randomSurpriseEvents = 0;
+			lockSeed = false;
+			customSeedText = "";
+		}
+
+		public void sanitize() {
+			randomHeroStatsIntensity = Math.max(1, Math.min(3, randomHeroStatsIntensity));
+			if (Float.isNaN(randomLevelSizes) || Float.isInfinite(randomLevelSizes)) {
+				randomLevelSizes = 1.0f;
+			}
+			randomLevelSizes = Math.max(0.6f, Math.min(2.0f, randomLevelSizes));
+			if (Float.isNaN(randomHungerRate) || Float.isInfinite(randomHungerRate)) {
+				randomHungerRate = 1.0f;
+			}
+			randomHungerRate = Math.max(0.0f, Math.min(3.0f, randomHungerRate));
+			randomSurpriseEvents = Math.max(0, Math.min(4, randomSurpriseEvents));
+			if (customSeedText == null) {
+				customSeedText = "";
+			}
+		}
 
 		@Override
 		public void storeInBundle(Bundle bundle) {
 			// Hero randomization
 			bundle.put("randHero", randomHeroClass);
 			bundle.put("randGear", randomStartingGear);
+			bundle.put("preserveIdentity", preserveClassIdentity);
 			bundle.put("randTalent", randomTalentTree);
 			bundle.put("randStats", randomHeroStats);
 			bundle.put("randStatsInt", randomHeroStatsIntensity);
@@ -509,7 +728,9 @@ public class CustomRunConfig implements Bundlable {
 			// Dungeon/Level randomization
 			bundle.put("randFloor", randomFloorThemes);
 			bundle.put("randEnemy", randomEnemySpawns);
+			bundle.put("randChamp", randomChampionEnemies);
 			bundle.put("randBoss", randomBossEncounters);
+			bundle.put("randTraps", randomTraps);
 			bundle.put("randLevelSize", randomLevelSizes);
 			bundle.put("randEnemyType", randomEnemyTypes);
 			bundle.put("shuffleBoss", shuffledBosses);
@@ -520,51 +741,73 @@ public class CustomRunConfig implements Bundlable {
 			bundle.put("randEnchant", randomEnchantsGlyphs);
 			bundle.put("shuffConsume", shuffleConsumableEffects);
 			bundle.put("randItem", randomItemEffects);
-
-			// Pool randomization
 			bundle.put("shuffArtifact", shuffleArtifacts);
 			bundle.put("shuffRing", shuffleRings);
 			bundle.put("shuffWeapon", shuffleWeaponTypes);
+			bundle.put("randShop", randomShopInventory);
 
 			// Mechanical randomization
 			bundle.put("randMusic", randomMusicTracks);
 			bundle.put("randHunger", randomHungerRate);
 			bundle.put("randSurprise", randomSurpriseEvents);
+			bundle.put("lockSeed", lockSeed);
+			bundle.put("customSeedText", customSeedText != null ? customSeedText : "");
 		}
 
 		@Override
 		public void restoreFromBundle(Bundle bundle) {
 			// Hero randomization
-			randomHeroClass = bundle.getBoolean("randHero");
-			randomStartingGear = bundle.getBoolean("randGear");
-			randomTalentTree = bundle.getBoolean("randTalent");
-			randomHeroStats = bundle.getBoolean("randStats");
-			randomHeroStatsIntensity = bundle.getInt("randStatsInt");
+			randomHeroClass = bundle.contains("randHero") && bundle.getBoolean("randHero");
+			randomStartingGear = bundle.contains("randGear") && bundle.getBoolean("randGear");
+			preserveClassIdentity = !bundle.contains("preserveIdentity") || bundle.getBoolean("preserveIdentity");
+			randomTalentTree = bundle.contains("randTalent") && bundle.getBoolean("randTalent");
+			randomHeroStats = bundle.contains("randStats") && bundle.getBoolean("randStats");
+			if (bundle.contains("randStatsInt")) {
+				int val = bundle.getInt("randStatsInt");
+				// Migrate legacy 0-indexed values (0=Low,1=Med,2=High) safely to 1..3
+				randomHeroStatsIntensity = (val <= 0) ? 1 : Math.min(3, val);
+			} else {
+				randomHeroStatsIntensity = 1;
+			}
 
 			// Dungeon/Level randomization
-			randomFloorThemes = bundle.getBoolean("randFloor");
-			randomEnemySpawns = bundle.getBoolean("randEnemy");
-			randomBossEncounters = bundle.getBoolean("randBoss");
-			randomLevelSizes = bundle.getFloat("randLevelSize");
-			randomEnemyTypes = bundle.getBoolean("randEnemyType");
-			shuffledBosses = bundle.getBoolean("shuffleBoss");
-			randomLevelTypes = bundle.getBoolean("randLevel");
+			randomFloorThemes = bundle.contains("randFloor") && bundle.getBoolean("randFloor");
+			randomEnemySpawns = bundle.contains("randEnemy") && bundle.getBoolean("randEnemy");
+			randomChampionEnemies = bundle.contains("randChamp") && bundle.getBoolean("randChamp");
+			randomBossEncounters = bundle.contains("randBoss") && bundle.getBoolean("randBoss");
+			randomTraps = bundle.contains("randTraps") && bundle.getBoolean("randTraps");
+			randomLevelSizes = bundle.contains("randLevelSize") ? bundle.getFloat("randLevelSize") : 1.0f;
+
+			randomEnemyTypes = bundle.contains("randEnemyType") && bundle.getBoolean("randEnemyType");
+			shuffledBosses = bundle.contains("shuffleBoss") && bundle.getBoolean("shuffleBoss");
+			randomLevelTypes = bundle.contains("randLevel") && bundle.getBoolean("randLevel");
+
+			// Sync legacy flags into canonical fields when legacy keys are true
+			if (randomEnemyTypes) randomEnemySpawns = true;
+			if (shuffledBosses) randomBossEncounters = true;
+			if (randomLevelTypes) randomFloorThemes = true;
 
 			// Item/Loot randomization
-			randomDropTables = bundle.getBoolean("randDrop");
-			randomEnchantsGlyphs = bundle.getBoolean("randEnchant");
-			shuffleConsumableEffects = bundle.getBoolean("shuffConsume");
-			randomItemEffects = bundle.getBoolean("randItem");
+			randomDropTables = bundle.contains("randDrop") && bundle.getBoolean("randDrop");
+			randomEnchantsGlyphs = bundle.contains("randEnchant") && bundle.getBoolean("randEnchant");
+			shuffleConsumableEffects = bundle.contains("shuffConsume") && bundle.getBoolean("shuffConsume");
+			randomItemEffects = bundle.contains("randItem") && bundle.getBoolean("randItem");
+			if (randomItemEffects) shuffleConsumableEffects = true;
 
 			// Pool randomization
-			shuffleArtifacts = bundle.getBoolean("shuffArtifact");
-			shuffleRings = bundle.getBoolean("shuffRing");
-			shuffleWeaponTypes = bundle.getBoolean("shuffWeapon");
+			shuffleArtifacts = bundle.contains("shuffArtifact") && bundle.getBoolean("shuffArtifact");
+			shuffleRings = bundle.contains("shuffRing") && bundle.getBoolean("shuffRing");
+			shuffleWeaponTypes = bundle.contains("shuffWeapon") && bundle.getBoolean("shuffWeapon");
+			randomShopInventory = bundle.contains("randShop") && bundle.getBoolean("randShop");
 
 			// Mechanical randomization
-			randomMusicTracks = bundle.getBoolean("randMusic");
-			randomHungerRate = bundle.getFloat("randHunger");
-			randomSurpriseEvents = bundle.getInt("randSurprise");
+			randomMusicTracks = bundle.contains("randMusic") && bundle.getBoolean("randMusic");
+			randomHungerRate = bundle.contains("randHunger") ? bundle.getFloat("randHunger") : 1.0f;
+			randomSurpriseEvents = bundle.contains("randSurprise") ? bundle.getInt("randSurprise") : 0;
+			lockSeed = bundle.contains("lockSeed") && bundle.getBoolean("lockSeed");
+			customSeedText = bundle.contains("customSeedText") ? bundle.getString("customSeedText") : "";
+
+			sanitize();
 		}
 	}
 
@@ -572,82 +815,60 @@ public class CustomRunConfig implements Bundlable {
 
 	/**
 	 * Validates config to prevent absurd/exploitable combinations.
-	 * 
+	 *
 	 * @return true if config is valid, false if contradictory/exploitable
 	 */
 	public boolean validate() {
-		// PHASE 5.3: Comprehensive exploit prevention
+		if (hero == null) hero = new HeroModifiers();
+		if (combat == null) combat = new CombatModifiers();
+		if (resources == null) resources = new ResourceModifiers();
+		if (environment == null) environment = new EnvironmentModifiers();
+		if (items == null) items = new ItemModifiers();
+		if (meta == null) meta = new MetaModifiers();
+		if (randomization == null) randomization = new RandomizationModifiers();
+
+		randomization.sanitize();
 
 		// ===== INSTANT DISQUALIFICATION EXPLOITS =====
-		// Hero invulnerability makes the game impossible to lose
 		if (hero.invulnerable) {
 			return false;
 		}
-
-		// Infinite consumables bypass difficulty entirely
 		if (items.infiniteConsumables) {
 			return false;
 		}
-
-		// Infinite ankhs (revives) defeat permadeath
 		if (items.infiniteAnkhs) {
 			return false;
 		}
 
 		// ===== MAJOR EXPLOIT COMBINATIONS =====
-		// Infinite wand charges + high wand multiplier = unlimited spell damage
 		if (items.infiniteWandCharges && items.wandChargeMultiplier > 2.0f) {
 			return false;
 		}
-
-		// Infinite artifact charges + high multiplier = unlimited abilities
 		if (items.infiniteArtifactCharges && items.artifactChargeMultiplier > 2.0f) {
 			return false;
 		}
-
-		// Infinite keys trivializes secret rooms
 		if (items.infiniteKeys && resources.itemDropRateMultiplier > 2.0f) {
 			return false;
 		}
 
 		// ===== DEFENSE BYPASS EXPLOITS =====
-		// No fall damage + no trap damage bypasses environmental hazards entirely
 		if (hero.noFallDamage && hero.noTrapDamage) {
 			return false;
 		}
-
-		// Invulnerability combined with permadeath (impossible situation)
-		if (meta.permadeath != null && meta.permadeath != MetaModifiers.PermadeathMode.NORMAL &&
-				hero.invulnerable) {
-			return false;
-		}
-
-		// ===== INFORMATION EXPLOIT =====
-		// Perfect vision significantly reduces difficulty
 		if (hero.seeAll && hero.visionRange >= 15) {
 			return false;
 		}
-
-		// ===== OVERLY GENEROUS COMBINATIONS =====
-		// Maximum item drops + auto-identify = trivial gearing
 		if (resources.itemDropRateMultiplier > 5.0f && items.autoIdentify) {
 			return false;
 		}
-
-		// Massive starting bonuses + infinite hunger = no challenge
-		if (hero.startingGold > 1000 && hero.infiniteHunger &&
-				hero.healthMultiplier > 3.0f) {
+		if (hero.startingGold > 1000 && hero.infiniteHunger && hero.healthMultiplier > 3.0f) {
 			return false;
 		}
-
-		// All subclasses + all abilities unlocked + bonus talents = max flexibility
-		if (hero.unlockAllSubclasses && hero.unlockAllArmorAbilities &&
-				hero.bonusTalentPoints > 10) {
+		if (hero.unlockAllSubclasses && hero.unlockAllArmorAbilities && hero.bonusTalentPoints > 10) {
 			return false;
 		}
 
 		// ===== MULTIPLIER RANGE CLAMPING =====
-		// Enforce valid ranges to prevent NaN/Infinity and extreme values
 		combat.enemyHealthMultiplier = clamp(combat.enemyHealthMultiplier, 0.1f, 10.0f);
 		combat.enemyDamageMultiplier = clamp(combat.enemyDamageMultiplier, 0.1f, 5.0f);
 		combat.enemySpeedMultiplier = clamp(combat.enemySpeedMultiplier, 0.1f, 5.0f);
@@ -687,9 +908,7 @@ public class CustomRunConfig implements Bundlable {
 		return Math.max(min, Math.min(max, value));
 	}
 
-	/**
-	 * Creates a deep copy of this config for immutable per-run snapshots.
-	 */
+	/** Creates a deep copy of this config for immutable per-run snapshots. */
 	public CustomRunConfig snapshot() {
 		Bundle bundle = new Bundle();
 		this.storeInBundle(bundle);
@@ -699,23 +918,143 @@ public class CustomRunConfig implements Bundlable {
 		return copy;
 	}
 
-	/**
-	 * Generates a hash of this config for comparison/leaderboard filtering.
-	 */
+	/** Generates a hash of this config for comparison/leaderboard filtering. */
 	public String generateConfigHash() {
-		StringBuilder sb = new StringBuilder();
-		sb.append(combat.enemyHealthMultiplier);
-		sb.append(combat.enemyDamageMultiplier);
-		sb.append(resources.itemDropRateMultiplier);
-		sb.append(hero.healthMultiplier);
-		sb.append(hero.damageMultiplier);
-		sb.append(meta.permadeath.name());
-		sb.append(meta.chaosMode);
-		// Add other significant modifiers
-		// FIX Bug #7: Include ALL modifiers in hash to prevent collisions
 		Bundle bundle = new Bundle();
 		this.storeInBundle(bundle);
 		return Integer.toHexString(bundle.toString().hashCode());
+	}
+
+	// === JSON & SHARE CODE ===
+
+	public String toJson() {
+		if (randomization != null) {
+			randomization.sanitize();
+		}
+		return GSON.toJson(this);
+	}
+
+	public static CustomRunConfig fromJson(String json) {
+		if (json == null || json.trim().isEmpty()) {
+			return null;
+		}
+		try {
+			CustomRunConfig cfg = GSON.fromJson(json, CustomRunConfig.class);
+			if (cfg == null) {
+				return null;
+			}
+			if (cfg.combat == null) cfg.combat = new CombatModifiers();
+			if (cfg.resources == null) cfg.resources = new ResourceModifiers();
+			if (cfg.environment == null) cfg.environment = new EnvironmentModifiers();
+			if (cfg.hero == null) cfg.hero = new HeroModifiers();
+			if (cfg.items == null) cfg.items = new ItemModifiers();
+			if (cfg.meta == null) cfg.meta = new MetaModifiers();
+			if (cfg.randomization == null) cfg.randomization = new RandomizationModifiers();
+			cfg.randomization.sanitize();
+			return cfg;
+		} catch (Exception e) {
+			return null;
+		}
+	}
+
+	/** Encode RandomizationModifiers + optional seed into a compact "RND1:" share code. */
+	public String toShareCode() {
+		RandomizationModifiers r = randomization != null ? randomization : new RandomizationModifiers();
+		r.sanitize();
+		int flags = 0;
+		if (r.randomHeroClass) flags |= 1 << 0;
+		if (r.randomStartingGear) flags |= 1 << 1;
+		if (r.preserveClassIdentity) flags |= 1 << 2;
+		if (r.randomTalentTree) flags |= 1 << 3;
+		if (r.randomHeroStats) flags |= 1 << 4;
+		if (r.randomFloorThemes) flags |= 1 << 5;
+		if (r.randomEnemySpawns) flags |= 1 << 6;
+		if (r.randomChampionEnemies) flags |= 1 << 7;
+		if (r.randomBossEncounters) flags |= 1 << 8;
+		if (r.randomTraps) flags |= 1 << 9;
+		if (r.randomDropTables) flags |= 1 << 10;
+		if (r.randomEnchantsGlyphs) flags |= 1 << 11;
+		if (r.shuffleConsumableEffects) flags |= 1 << 12;
+		if (r.shuffleArtifacts) flags |= 1 << 13;
+		if (r.shuffleRings) flags |= 1 << 14;
+		if (r.shuffleWeaponTypes) flags |= 1 << 15;
+		if (r.randomShopInventory) flags |= 1 << 16;
+		if (r.randomMusicTracks) flags |= 1 << 17;
+		if (r.lockSeed) flags |= 1 << 18;
+
+		int levelSizeTenths = Math.round(r.randomLevelSizes * 10f);
+		int hungerTenths = Math.round(r.randomHungerRate * 10f);
+		String seedPart = (r.customSeedText != null && !r.customSeedText.isEmpty())
+				? r.customSeedText.replace("|", "")
+				: (configSeed != 0 ? Long.toHexString(configSeed) : "");
+
+		String payload = String.format(Locale.US, "%x|%d|%d|%d|%d|%s",
+				flags,
+				r.randomHeroStatsIntensity,
+				levelSizeTenths,
+				hungerTenths,
+				r.randomSurpriseEvents,
+				seedPart);
+		return SHARE_PREFIX + Base64Coder.encodeString(payload);
+	}
+
+	/** Decode a "RND1:" share code back into a CustomRunConfig, or return null if invalid. */
+	public static CustomRunConfig fromShareCode(String code) {
+		if (code == null) {
+			return null;
+		}
+		String trimmed = code.trim();
+		if (!trimmed.startsWith(SHARE_PREFIX)) {
+			return null;
+		}
+		try {
+			String decoded = Base64Coder.decodeString(trimmed.substring(SHARE_PREFIX.length()));
+			String[] parts = decoded.split("\\|", -1);
+			if (parts.length < 5) {
+				return null;
+			}
+			int flags = Integer.parseUnsignedInt(parts[0], 16);
+			int intensity = Integer.parseInt(parts[1]);
+			int levelSizeTenths = Integer.parseInt(parts[2]);
+			int hungerTenths = Integer.parseInt(parts[3]);
+			int surpriseEvents = Integer.parseInt(parts[4]);
+			String seedPart = parts.length >= 6 ? parts[5].trim() : "";
+
+			CustomRunConfig cfg = new CustomRunConfig();
+			cfg.isCustomRun = true;
+			cfg.isRandomizerRun = true;
+			RandomizationModifiers r = cfg.randomization;
+
+			r.randomHeroClass = (flags & (1 << 0)) != 0;
+			r.randomStartingGear = (flags & (1 << 1)) != 0;
+			r.preserveClassIdentity = (flags & (1 << 2)) != 0;
+			r.randomTalentTree = (flags & (1 << 3)) != 0;
+			r.randomHeroStats = (flags & (1 << 4)) != 0;
+			r.randomFloorThemes = (flags & (1 << 5)) != 0;
+			r.randomEnemySpawns = (flags & (1 << 6)) != 0;
+			r.randomChampionEnemies = (flags & (1 << 7)) != 0;
+			r.randomBossEncounters = (flags & (1 << 8)) != 0;
+			r.randomTraps = (flags & (1 << 9)) != 0;
+			r.randomDropTables = (flags & (1 << 10)) != 0;
+			r.randomEnchantsGlyphs = (flags & (1 << 11)) != 0;
+			r.shuffleConsumableEffects = (flags & (1 << 12)) != 0;
+			r.shuffleArtifacts = (flags & (1 << 13)) != 0;
+			r.shuffleRings = (flags & (1 << 14)) != 0;
+			r.shuffleWeaponTypes = (flags & (1 << 15)) != 0;
+			r.randomShopInventory = (flags & (1 << 16)) != 0;
+			r.randomMusicTracks = (flags & (1 << 17)) != 0;
+			r.lockSeed = (flags & (1 << 18)) != 0;
+
+			r.randomHeroStatsIntensity = intensity;
+			r.randomLevelSizes = levelSizeTenths / 10f;
+			r.randomHungerRate = hungerTenths / 10f;
+			r.randomSurpriseEvents = surpriseEvents;
+			r.customSeedText = seedPart;
+			r.sanitize();
+			return cfg;
+		} catch (Exception e) {
+			return null;
+		}
 	}
 
 	// === BUNDLING ===
@@ -723,6 +1062,7 @@ public class CustomRunConfig implements Bundlable {
 	@Override
 	public void storeInBundle(Bundle bundle) {
 		bundle.put("isCustom", isCustomRun);
+		bundle.put("is_randomizer_run", isRandomizerRun);
 		bundle.put("seed", configSeed);
 
 		Bundle combatBundle = new Bundle();
@@ -756,8 +1096,9 @@ public class CustomRunConfig implements Bundlable {
 
 	@Override
 	public void restoreFromBundle(Bundle bundle) {
-		isCustomRun = bundle.getBoolean("isCustom");
-		configSeed = bundle.getLong("seed");
+		isCustomRun = bundle.contains("isCustom") && bundle.getBoolean("isCustom");
+		isRandomizerRun = bundle.contains("is_randomizer_run") && bundle.getBoolean("is_randomizer_run");
+		configSeed = bundle.contains("seed") ? bundle.getLong("seed") : 0L;
 
 		if (bundle.contains("combat")) {
 			combat.restoreFromBundle(bundle.getBundle("combat"));
@@ -784,6 +1125,135 @@ public class CustomRunConfig implements Bundlable {
 
 	// === PRESET CONFIGS ===
 
+	public static CustomRunConfig createRandomizerPreset(String presetId) {
+		CustomRunConfig config = new CustomRunConfig();
+		config.isCustomRun = true;
+		config.isRandomizerRun = true;
+		RandomizationModifiers r = config.randomization;
+		r.resetToDefaults();
+
+		if (presetId == null) {
+			return config;
+		}
+
+		switch (presetId.toUpperCase(Locale.US)) {
+			case "VANILLA":
+				break;
+
+			case "GENTLE":
+				r.randomFloorThemes = true;
+				r.randomMusicTracks = true;
+				r.randomEnchantsGlyphs = true;
+				r.shuffleRings = true;
+				r.shuffleArtifacts = true;
+				r.randomSurpriseEvents = 1;
+				break;
+
+			case "BALANCED":
+				r.randomStartingGear = true;
+				r.preserveClassIdentity = true;
+				r.randomFloorThemes = true;
+				r.randomEnemySpawns = true;
+				r.randomDropTables = true;
+				r.randomEnchantsGlyphs = true;
+				r.shuffleArtifacts = true;
+				r.shuffleRings = true;
+				r.shuffleWeaponTypes = true;
+				r.randomShopInventory = true;
+				r.randomMusicTracks = true;
+				r.randomSurpriseEvents = 1;
+				break;
+
+			case "ROGUE_PURE":
+				r.randomHeroClass = true;
+				r.randomStartingGear = true;
+				r.preserveClassIdentity = false;
+				r.randomTalentTree = true;
+				r.randomDropTables = true;
+				r.shuffleConsumableEffects = true;
+				r.shuffleWeaponTypes = true;
+				r.randomTraps = true;
+				r.randomLevelSizes = 1.2f;
+				break;
+
+			case "BOSS_RUSH":
+				r.randomEnemySpawns = true;
+				r.randomChampionEnemies = true;
+				r.randomBossEncounters = true;
+				r.randomTraps = true;
+				r.randomFloorThemes = true;
+				r.randomMusicTracks = true;
+				r.randomLevelSizes = 0.7f;
+				r.randomShopInventory = true;
+				r.randomSurpriseEvents = 2;
+				break;
+
+			case "GLASS_ANARCHY":
+				r.randomHeroClass = true;
+				r.randomStartingGear = true;
+				r.preserveClassIdentity = false;
+				r.randomHeroStats = true;
+				r.randomHeroStatsIntensity = 3;
+				r.randomChampionEnemies = true;
+				r.randomEnchantsGlyphs = true;
+				r.shuffleConsumableEffects = true;
+				r.randomHungerRate = 1.5f;
+				r.randomSurpriseEvents = 3;
+				break;
+
+			case "DAILY_CHAOS": {
+				Calendar cal = Calendar.getInstance();
+				String dateKey = String.format(Locale.US, "DAY-%04d%02d%02d",
+						cal.get(Calendar.YEAR),
+						cal.get(Calendar.MONTH) + 1,
+						cal.get(Calendar.DAY_OF_MONTH));
+				r.randomHeroClass = true;
+				r.randomStartingGear = true;
+				r.preserveClassIdentity = true;
+				r.randomTalentTree = true;
+				r.randomFloorThemes = true;
+				r.randomEnemySpawns = true;
+				r.randomChampionEnemies = true;
+				r.randomBossEncounters = true;
+				r.randomDropTables = true;
+				r.randomShopInventory = true;
+				r.randomMusicTracks = true;
+				r.randomSurpriseEvents = 2;
+				r.lockSeed = true;
+				r.customSeedText = dateKey;
+				break;
+			}
+
+			case "MAXIMUM":
+				r.randomHeroClass = true;
+				r.randomStartingGear = true;
+				r.preserveClassIdentity = false;
+				r.randomTalentTree = true;
+				r.randomHeroStats = true;
+				r.randomHeroStatsIntensity = 3;
+				r.randomFloorThemes = true;
+				r.randomEnemySpawns = true;
+				r.randomChampionEnemies = true;
+				r.randomBossEncounters = true;
+				r.randomTraps = true;
+				r.randomLevelSizes = 1.6f;
+				r.randomDropTables = true;
+				r.randomEnchantsGlyphs = true;
+				r.shuffleConsumableEffects = true;
+				r.shuffleArtifacts = true;
+				r.shuffleRings = true;
+				r.shuffleWeaponTypes = true;
+				r.randomShopInventory = true;
+				r.randomMusicTracks = true;
+				r.randomHungerRate = 2.0f;
+				r.randomSurpriseEvents = 4;
+				break;
+		}
+
+		r.sanitize();
+		return config;
+	}
+
 	public static CustomRunConfig createPreset(String presetName) {
 		CustomRunConfig config = new CustomRunConfig();
 		config.isCustomRun = true;
@@ -809,6 +1279,7 @@ public class CustomRunConfig implements Bundlable {
 				config.meta.chaosMode = true;
 				config.meta.chaosIntensity = 5;
 				config.randomization.randomEnemyTypes = true;
+				config.randomization.randomEnemySpawns = true;
 				break;
 		}
 

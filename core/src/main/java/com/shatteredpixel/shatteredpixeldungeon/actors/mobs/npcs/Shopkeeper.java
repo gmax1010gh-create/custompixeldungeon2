@@ -200,6 +200,19 @@ public class Shopkeeper extends NPC {
 	//shopkeepers are greedy!
 	public static int sellPrice(Item item){
 		float base = item.value() * 5 * (Dungeon.depth / 5 + 1);
+		if (Dungeon.isRandomizerRun()) {
+			float randMult = 1.0f;
+			if (Dungeon.customRunConfig != null
+					&& Dungeon.customRunConfig.randomization != null
+					&& Dungeon.customRunConfig.randomization.randomShopInventory) {
+				com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.ItemRandomizer itemRand =
+						com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.RandomizationCoordinator.get().getItemRandomizer();
+				if (itemRand != null) {
+					randMult = itemRand.getShopPriceMultiplier(item);
+				}
+			}
+			return Math.max(10, Math.round(base * randMult));
+		}
 		float mult = com.shatteredpixel.shatteredpixeldungeon.Customizations.getFloat(
 				com.shatteredpixel.shatteredpixeldungeon.CustomizationKeys.SHOP_PRICE_MULTIPLIER, 0.1f, 5.0f);
 		return Math.max(1, Math.round(base * mult));

@@ -116,6 +116,17 @@ public class ShatteredPixelDungeon extends Game {
 		// Initialize mod system (discovers packages, restores enabled state & load order)
 		com.shatteredpixel.shatteredpixeldungeon.mods.ModInitializer.initializeModSystem();
 
+		// Load custom run/randomizer persistent progression safely
+		try {
+			com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunRewards.load();
+		} catch (Throwable ignored) {}
+		try {
+			com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunLeaderboard.load();
+		} catch (Throwable ignored) {}
+		try {
+			com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock.load();
+		} catch (Throwable ignored) {}
+
 		Music.INSTANCE.enable(SPDSettings.music());
 		Music.INSTANCE.volume(SPDSettings.musicVol() * SPDSettings.musicVol() / 100f);
 		Sample.INSTANCE.enable(SPDSettings.soundFx());
