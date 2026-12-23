@@ -40,8 +40,12 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.InvertibleImage;
 import com.shatteredpixel.shatteredpixeldungeon.ui.StyledButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.TitleBackground;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
+import com.shatteredpixel.shatteredpixeldungeon.services.updates.AvailableUpdateData;
 import com.shatteredpixel.shatteredpixeldungeon.services.updates.Updates;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndChangelog;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndCustomizationBase;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndSettings;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndUpdate;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndVictoryCongrats;
 import com.watabou.glwrap.Blending;
 import com.watabou.input.PointerEvent;
@@ -270,10 +274,20 @@ public class TitleScene extends PixelScene {
 
 		version = new BitmapText( "v" + Game.version, pixelFont);
 		version.measure();
-		version.hardlight( 0x888888 );
+		version.hardlight( 0xAAAAAA );
 		version.x = insets.left + w - version.width() - (DeviceCompat.isDesktop() ? 4 : 8);
 		version.y = insets.top + h - version.height() - (DeviceCompat.isDesktop() ? 2 : 4);
 		add( version );
+
+		PointerArea versionTap = new PointerArea(
+				version.x - 4, version.y - 4, version.width() + 8, version.height() + 8) {
+			@Override
+			protected void onClick(PointerEvent event) {
+				SPDSettings.lastSeenChangelog(Game.versionCode);
+				WndCustomizationBase.showModal(new WndChangelog());
+			}
+		};
+		add(versionTap);
 
 		btnFade = new IconButton(Icons.CHEVRON.get()){
 			@Override
@@ -412,11 +426,26 @@ public class TitleScene extends PixelScene {
 					x -= 18; // Account for exit button
 				}
 				setPos(x, insets.top + 2);
+
+				AvailableUpdateData data = Updates.updateData();
+				if (data != null && SPDSettings.lastNotifiedUpdate() < data.versionCode) {
+					SPDSettings.lastNotifiedUpdate(data.versionCode);
+					WndCustomizationBase.showModal(new WndUpdate(data));
+				}
 			}
 
 			// Pulsing effect when visible
 			if (visible && icon != null) {
 				icon.alpha(0.7f + 0.3f * (float) Math.sin(Game.timeTotal * 3));
+			}
+		}
+
+		@Override
+		protected void onClick() {
+			AvailableUpdateData data = Updates.updateData();
+			if (data != null) {
+				SPDSettings.lastNotifiedUpdate(data.versionCode);
+				WndCustomizationBase.showModal(new WndUpdate(data));
 			}
 		}
 	}

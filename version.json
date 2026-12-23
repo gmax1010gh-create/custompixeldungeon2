@@ -1,6 +1,6 @@
 {
-  "versionCode": 877,
-  "versionName": "2.2.3",
-  "description": "Bug fixes and performance improvements",
-  "downloadUrl": "https://gmax1010gh-create.itch.io/custom-pixel-dungeon-2"
+  "versionCode": 937,
+  "versionName": "2.3.0",
+  "description": "Shattered PD v4.0.4 base (Cleric, Vaults, Skeleton Key), 134-option Customization overhaul, 100% Free Mod System with Lua & conflict tracker, Randomization overhaul, 56 Achievements with live toasts, animated SPD Customizer hub, and in-game Changelog!",
+  "downloadUrl": "https://github.com/gmax1010gh-create/custompixeldungeon2/releases/latest"
 }

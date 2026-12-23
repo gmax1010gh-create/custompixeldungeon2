@@ -21,7 +21,6 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.windows;
 
-import com.shatteredpixel.shatteredpixeldungeon.Chrome;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.services.updates.AvailableUpdateData;
@@ -29,87 +28,115 @@ import com.shatteredpixel.shatteredpixeldungeon.services.updates.Updates;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
+import com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
+import com.watabou.noosa.Camera;
 import com.watabou.noosa.Image;
+import com.watabou.noosa.ui.Component;
 
 public class WndUpdate extends Window {
 
-    private static final int WIDTH = 120;
-    private static final int MARGIN = 2;
+    private static final int MARGIN = 4;
     private static final int BTN_HEIGHT = 18;
+
+    private static String safeMsg(WndUpdate self, String key, String fallback, Object... args) {
+        String text = Messages.get(self, key, args);
+        if (text == null || text.isEmpty() || text.contains("NO TEXT FOUND")) {
+            return args.length > 0 ? String.format(fallback, args) : fallback;
+        }
+        return text;
+    }
 
     public WndUpdate(AvailableUpdateData update) {
         super();
 
-        resize(WIDTH, 100);
+        int maxW = Camera.main != null ? Math.min(200, Math.max(120, Camera.main.width - 16)) : 120;
+        int maxH = Camera.main != null ? Math.max(140, Camera.main.height - 24) : 200;
+        int w = maxW;
 
         // Title with icon
         Image icon = Icons.get(Icons.NEWS);
-        icon.hardlight(0x00FF00); // Green tint
+        icon.hardlight(0x44FF66);
         add(icon);
         icon.x = MARGIN;
         icon.y = MARGIN;
 
         RenderedTextBlock title = PixelScene.renderTextBlock(
-                Messages.get(this, "title"), 9);
+                safeMsg(this, "title", "Update Available!"), 9);
         title.hardlight(Window.TITLE_COLOR);
-        title.maxWidth((int) (WIDTH - icon.width() - MARGIN * 3));
+        title.maxWidth((int) (w - icon.width() - MARGIN * 3));
         add(title);
         title.setPos(icon.x + icon.width() + MARGIN, MARGIN);
+        PixelScene.align(title);
 
-        float pos = Math.max(icon.y + icon.height(), title.bottom()) + MARGIN * 2;
+        float pos = Math.max(icon.y + icon.height(), title.bottom()) + MARGIN * 1.5f;
 
-        // New version info
-        String versionText = Messages.get(this, "new_version", update.versionName);
-        RenderedTextBlock versionInfo = PixelScene.renderTextBlock(versionText, 6);
-        versionInfo.maxWidth(WIDTH - MARGIN * 2);
+        String verName = update != null && update.versionName != null ? update.versionName : "";
+        String versionText = safeMsg(this, "new_version", "Version %s is available!", verName);
+        RenderedTextBlock versionInfo = PixelScene.renderTextBlock(versionText, 7);
+        versionInfo.hardlight(0x66FF88);
+        versionInfo.maxWidth(w - MARGIN * 2);
         add(versionInfo);
         versionInfo.setPos(MARGIN, pos);
-        pos = versionInfo.bottom() + MARGIN;
+        PixelScene.align(versionInfo);
+        pos = versionInfo.bottom() + 2;
 
-        // Current version
-        String currentText = Messages.get(this, "current", com.watabou.noosa.Game.version);
+        String currentText = safeMsg(this, "current", "Current version: %s", com.watabou.noosa.Game.version);
         RenderedTextBlock currentInfo = PixelScene.renderTextBlock(currentText, 6);
         currentInfo.hardlight(0xAAAAAA);
-        currentInfo.maxWidth(WIDTH - MARGIN * 2);
+        currentInfo.maxWidth(w - MARGIN * 2);
         add(currentInfo);
         currentInfo.setPos(MARGIN, pos);
+        PixelScene.align(currentInfo);
         pos = currentInfo.bottom() + MARGIN;
 
-        // Description (if available)
-        if (update.description != null && !update.description.isEmpty()) {
+        float footerH = BTN_HEIGHT * 2 + MARGIN * 3;
+        if (update != null && update.description != null && !update.description.isEmpty()) {
             RenderedTextBlock desc = PixelScene.renderTextBlock(update.description, 6);
-            desc.maxWidth(WIDTH - MARGIN * 2);
-            add(desc);
-            desc.setPos(MARGIN, pos);
-            pos = desc.bottom() + MARGIN;
+            desc.maxWidth(w - MARGIN * 2 - 6);
+            float availDescH = Math.max(36f, maxH - pos - footerH);
+            if (desc.height() + 4 <= availDescH) {
+                desc.maxWidth(w - MARGIN * 2);
+                add(desc);
+                desc.setPos(MARGIN, pos);
+                PixelScene.align(desc);
+                pos = desc.bottom() + MARGIN;
+            } else {
+                Component content = new Component();
+                desc.setPos(2, 2);
+                PixelScene.align(desc);
+                content.add(desc);
+                content.setSize(w - MARGIN * 2 - 4, desc.bottom() + 4);
+                ScrollPane sp = new ScrollPane(content);
+                add(sp);
+                sp.setRect(MARGIN, pos, w - MARGIN * 2, availDescH);
+                pos = sp.bottom() + MARGIN;
+            }
         }
 
-        pos += MARGIN;
-
         // Download button
-        RedButton btnDownload = new RedButton(Messages.get(this, "download")) {
+        RedButton btnDownload = new RedButton(safeMsg(this, "download", "Download Update")) {
             @Override
             protected void onClick() {
                 Updates.launchUpdate(update);
                 hide();
             }
         };
-        btnDownload.setRect(MARGIN, pos, WIDTH - MARGIN * 2, BTN_HEIGHT);
+        btnDownload.setRect(MARGIN, pos, w - MARGIN * 2, BTN_HEIGHT);
         add(btnDownload);
         pos = btnDownload.bottom() + MARGIN;
 
         // Later button
-        RedButton btnLater = new RedButton(Messages.get(this, "later")) {
+        RedButton btnLater = new RedButton(safeMsg(this, "later", "Later")) {
             @Override
             protected void onClick() {
                 hide();
             }
         };
-        btnLater.setRect(MARGIN, pos, WIDTH - MARGIN * 2, BTN_HEIGHT);
+        btnLater.setRect(MARGIN, pos, w - MARGIN * 2, BTN_HEIGHT);
         add(btnLater);
         pos = btnLater.bottom() + MARGIN;
 
-        resize(WIDTH, (int) pos);
+        resize(w, (int) Math.min(maxH, Math.ceil(pos)));
     }
 }

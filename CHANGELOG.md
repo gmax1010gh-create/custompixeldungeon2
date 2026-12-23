@@ -2,7 +2,12 @@
 
 All notable changes to Custom Pixel Dungeon 2 will be documented in this file.
 
-## [Unreleased]
+## [2.3.0] - 2026-12-23
+
+### In-Game Changelog & Update Delivery
+
+- Added [`WndChangelog`](core/src/main/java/com/shatteredpixel/shatteredpixeldungeon/windows/WndChangelog.java) (4-tab responsive viewer covering v2.3.0 highlights, Custom/Randomizer, Mods/Achievements, and Fixes), accessible from `CustomizerScene` ("Changelog") and by tapping the version label on `TitleScene`, with a once-per-version "What's New" prompt on first visit after updating.
+- Fixed `TitleScene.UpdateIndicator.onClick()` so tapping the green update button opens `WndUpdate`, added a once-per-version auto-popup when a newer release is available, upgraded `WndUpdate` with scrollable release notes, and bumped `version.json` to `versionCode: 937` / `versionName: "2.3.0"` pointing to GitHub Releases so all existing installs receive the update notification.
 
 ### Achievements & Customizer Background Overhaul
 

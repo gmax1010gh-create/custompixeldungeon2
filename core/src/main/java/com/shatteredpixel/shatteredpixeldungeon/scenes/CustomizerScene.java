@@ -38,6 +38,8 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.ui.StyledButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndChangelog;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndCustomizationBase;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndPerformance;
 import com.watabou.glwrap.Blending;
 import com.watabou.noosa.Camera;
@@ -234,7 +236,7 @@ public class CustomizerScene extends PixelScene {
 		};
 		btnExit.icon(Icons.get(Icons.EXIT));
 
-		StyledButton btnDonate = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Donate", btnTextSize) {
+		StyledButton btnDonate = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Donate", portrait ? 6 : btnTextSize) {
 			@Override
 			protected void onClick() {
 				try {
@@ -246,13 +248,26 @@ public class CustomizerScene extends PixelScene {
 		};
 		btnDonate.icon(Icons.get(Icons.GOLD));
 
-		StyledButton btnSupport = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Support", btnTextSize) {
+		StyledButton btnSupport = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Support", portrait ? 6 : btnTextSize) {
 			@Override
 			protected void onClick() {
 				ShatteredPixelDungeon.switchNoFade(SupportScene.class);
 			}
 		};
 		btnSupport.icon(Icons.get(Icons.INFO));
+
+		StyledButton btnChangelog = new StyledButton(
+				Chrome.Type.GREY_BUTTON_TR,
+				portrait ? "Changes" : "Changelog",
+				portrait ? 6 : btnTextSize) {
+			@Override
+			protected void onClick() {
+				SPDSettings.lastSeenChangelog(Game.versionCode);
+				WndCustomizationBase.showModal(new WndChangelog());
+			}
+		};
+		btnChangelog.icon(Icons.get(Icons.NEWS));
+		btnChangelog.textColor(0xFF88FFAA);
 
 		// Status pill elements
 		RenderedTextBlock statusLabel = renderTextBlock(statusStr, 6);
@@ -267,13 +282,15 @@ public class CustomizerScene extends PixelScene {
 			float btnAreaW = Math.min(safeW - 6f, 184f);
 			float left = safeX + (safeW - btnAreaW) / 2f;
 			float halfW = (btnAreaW - 2f) / 2f;
+			float thirdW = (btnAreaW - 4f) / 3f;
 			int btnH = 18;
 			int enterH = 20;
 			int gap = 3;
 
 			float yDonate = safeY + safeH - btnH - 2;
-			btnDonate.setRect(left, yDonate, halfW, btnH);
-			btnSupport.setRect(btnDonate.right() + 2, yDonate, btnAreaW - halfW - 2, btnH);
+			btnDonate.setRect(left, yDonate, thirdW, btnH);
+			btnChangelog.setRect(btnDonate.right() + 2, yDonate, thirdW, btnH);
+			btnSupport.setRect(btnChangelog.right() + 2, yDonate, btnAreaW - thirdW * 2f - 4f, btnH);
 
 			float yExit = yDonate - gap - btnH;
 			btnExit.setRect(left, yExit, btnAreaW, btnH);
@@ -317,7 +334,7 @@ public class CustomizerScene extends PixelScene {
 			btnMods.setRect(btnSettings.right() + gap, topY, topBtnW, btnH);
 			btnRandomizations.setRect(btnMods.right() + gap, topY, topBtnW, btnH);
 
-			// Bottom region: Left (Achievements), Center (Enter/Exit + Status), Right (Donate/Support)
+			// Bottom region: Left (Changelog/Achievements), Center (Enter/Exit + Status), Right (Donate/Support)
 			float sideW = Math.max(50f, Math.min(82f, safeW * 0.22f));
 			float leftW = Math.max(sideW, Math.min(112f, safeW * 0.28f));
 			float maxCenterW = Math.max(80f, safeW - leftW - sideW - 20f);
@@ -331,6 +348,7 @@ public class CustomizerScene extends PixelScene {
 			btnEnter.setRect(centerX, btnExit.top() - gap - btnH, centerW, btnH);
 
 			btnAchievements.setRect(safeX + 6f, bottomY - btnH, leftW, btnH);
+			btnChangelog.setRect(safeX + 6f, btnAchievements.top() - gap - btnH, leftW, btnH);
 
 			float rightX = safeX + safeW - sideW - 6f;
 			btnSupport.setRect(rightX, bottomY - btnH, sideW, btnH);
@@ -430,12 +448,19 @@ public class CustomizerScene extends PixelScene {
 		add(btnMods);
 		add(btnRandomizations);
 		add(btnAchievements);
+		add(btnChangelog);
 		add(btnEnter);
 		add(btnExit);
 		add(btnDonate);
 		add(btnSupport);
 
 		fadeIn();
+
+		// Automatically show What's New changelog once after updating to a new version
+		if (Game.versionCode > 0 && SPDSettings.lastSeenChangelog() < Game.versionCode) {
+			SPDSettings.lastSeenChangelog(Game.versionCode);
+			WndCustomizationBase.showModal(new WndChangelog());
+		}
 	}
 
 	private Fireball createTorch(float x, float y, float scale, boolean second) {

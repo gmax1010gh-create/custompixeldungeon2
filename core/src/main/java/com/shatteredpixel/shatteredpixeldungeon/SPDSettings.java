@@ -814,4 +814,23 @@ public class SPDSettings extends GameSettings {
 	public static int fulLScreenMonitor() {
 		return getInt(KEY_FULLSCREEN_MONITOR, 0);
 	}
+
+	public static final String KEY_LAST_SEEN_CHANGELOG = "last_seen_changelog";
+	public static final String KEY_LAST_NOTIFIED_UPDATE = "last_notified_update";
+
+	public static void lastSeenChangelog(int versionCode) {
+		put(KEY_LAST_SEEN_CHANGELOG, versionCode);
+	}
+
+	public static int lastSeenChangelog() {
+		return getInt(KEY_LAST_SEEN_CHANGELOG, 0);
+	}
+
+	public static void lastNotifiedUpdate(int versionCode) {
+		put(KEY_LAST_NOTIFIED_UPDATE, versionCode);
+	}
+
+	public static int lastNotifiedUpdate() {
+		return getInt(KEY_LAST_NOTIFIED_UPDATE, 0);
+	}
 }
