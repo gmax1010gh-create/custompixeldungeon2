@@ -264,12 +264,17 @@ public class WndRandomizerPresets extends WndCustomizationBase {
 				}
 			}
 		};
-		btnCopy.icon(Icons.get(Icons.COPY));
-		btnCopy.setRect(px, y, cw, 20f);
+		com.watabou.noosa.Image copyIc = Icons.get(Icons.COPY);
+		if (isCompact() && copyIc.height() > 10f) {
+			copyIc.scale.set(10f / copyIc.height());
+		}
+		btnCopy.icon(copyIc);
+		btnCopy.setRect(px, y, cw, isCompact() ? 18f : 20f);
 		content.add(btnCopy);
-		y += 24f;
+		y += isCompact() ? 22f : 24f;
 
-		RedButton btnImport = new RedButton("Import Share Code (RND1:...)", isCompact() ? 7 : 8) {
+		RedButton btnImport = new RedButton(
+				isCompact() ? "Import Share Code" : "Import Share Code (RND1:...)", isCompact() ? 6 : 8) {
 			@Override
 			protected void onClick() {
 				super.onClick();
@@ -311,10 +316,14 @@ public class WndRandomizerPresets extends WndCustomizationBase {
 				});
 			}
 		};
-		btnImport.icon(Icons.get(Icons.PASTE));
-		btnImport.setRect(px, y, cw, 20f);
+		com.watabou.noosa.Image pasteIc = Icons.get(Icons.PASTE);
+		if (isCompact() && pasteIc.height() > 10f) {
+			pasteIc.scale.set(10f / pasteIc.height());
+		}
+		btnImport.icon(pasteIc);
+		btnImport.setRect(px, y, cw, isCompact() ? 18f : 20f);
 		content.add(btnImport);
-		y += 24f;
+		y += isCompact() ? 22f : 24f;
 
 		return y + 4f;
 	}

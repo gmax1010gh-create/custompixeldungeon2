@@ -700,7 +700,7 @@ public class Badges {
 		}
 
 		for (Document doc : Document.values()){
-			if (!doc.isLoreDoc()) {
+			if (!doc.isLoreDoc() && (doc != Document.ADVENTURERS_GUIDE || Dungeon.isOriginalGame())) {
 				for (String page : doc.pageNames()){
 					if (doc.isPageFound(page)) totalSeen++;
 					totalThings++;

@@ -187,7 +187,9 @@ public class AchievementUnlock implements Bundlable {
 		Achievement ach = Achievement.getById(achievementId);
 		if (ach != null) {
 			totalAchievementPoints += ach.getPoints();
-			CustomRunRewards.awardAchievementPoints(ach.id, ach.getPoints());
+			try {
+				CustomRunRewards.awardAchievementPoints(ach.id, ach.getPoints());
+			} catch (Throwable ignored) {}
 			pendingNotifications.addLast(ach);
 		} else {
 			totalAchievementPoints += 10;
@@ -322,12 +324,14 @@ public class AchievementUnlock implements Bundlable {
 			if (ach == Achievement.COMPLETIONIST || !ach.isLiveCheckable()) {
 				continue;
 			}
-			if (!unlockedIds.contains(ach.id) && ach.isEarned(stats, config, 0f)) {
-				if (unlockInternal(ach.id, mode)) {
-					newlyUnlocked.add(ach);
-					recordNewlyUnlockedOnStats(stats, ach);
+			try {
+				if (!unlockedIds.contains(ach.id) && ach.isEarned(stats, config, 0f)) {
+					if (unlockInternal(ach.id, mode)) {
+						newlyUnlocked.add(ach);
+						recordNewlyUnlockedOnStats(stats, ach);
+					}
 				}
-			}
+			} catch (Throwable ignored) {}
 		}
 
 		checkCompletionistSecondPass(stats, config, 0f, mode, newlyUnlocked);
@@ -405,12 +409,14 @@ public class AchievementUnlock implements Bundlable {
 			if (ach == Achievement.COMPLETIONIST) {
 				continue;
 			}
-			if (!unlockedIds.contains(ach.id) && ach.isEarned(stats, config, score)) {
-				if (unlockInternal(ach.id, mode)) {
-					newlyUnlocked.add(ach);
-					recordNewlyUnlockedOnStats(stats, ach);
+			try {
+				if (!unlockedIds.contains(ach.id) && ach.isEarned(stats, config, score)) {
+					if (unlockInternal(ach.id, mode)) {
+						newlyUnlocked.add(ach);
+						recordNewlyUnlockedOnStats(stats, ach);
+					}
 				}
-			}
+			} catch (Throwable ignored) {}
 		}
 
 		// Pass 2: COMPLETIONIST
@@ -453,11 +459,13 @@ public class AchievementUnlock implements Bundlable {
 		List<Achievement> newlyUnlocked = new ArrayList<>();
 
 		for (Achievement ach : MOD_ACHIEVEMENTS) {
-			if (!unlockedIds.contains(ach.id) && ach.isEarned(temp, null, 0f)) {
-				if (unlockInternal(ach.id, "modded")) {
-					newlyUnlocked.add(ach);
+			try {
+				if (!unlockedIds.contains(ach.id) && ach.isEarned(temp, null, 0f)) {
+					if (unlockInternal(ach.id, "modded")) {
+						newlyUnlocked.add(ach);
+					}
 				}
-			}
+			} catch (Throwable ignored) {}
 		}
 		checkCompletionistSecondPass(temp, null, 0f, "modded", newlyUnlocked);
 
@@ -826,7 +834,10 @@ public class AchievementUnlock implements Bundlable {
 			if (Dungeon.isRandomizerRun()) return "randomizer";
 			if (Dungeon.isModdedRun()) return "modded";
 			if (SPDSettings.randomizerMode()) return "randomizer";
-			if (Dungeon.isCustomRun()) return "custom";
+			if (Dungeon.isCustomRun()
+					|| com.shatteredpixel.shatteredpixeldungeon.GamesInProgress.isCustomSlot(
+							com.shatteredpixel.shatteredpixeldungeon.GamesInProgress.curSlot)
+					|| SPDSettings.customMode()) return "custom";
 		} catch (Throwable ignored) {
 		}
 		return "global";
@@ -841,6 +852,9 @@ public class AchievementUnlock implements Bundlable {
 
 	@Override
 	public void restoreFromBundle(Bundle bundle) {
+		if (bundle == null || bundle.isNull()) {
+			return;
+		}
 		if (bundle.contains("earned_this_run")) {
 			String[] earnedArray = bundle.getStringArray("earned_this_run");
 			achievementsEarnedThisRun.clear();

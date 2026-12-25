@@ -22,6 +22,7 @@
 package com.shatteredpixel.shatteredpixeldungeon.items.journal;
 
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
@@ -44,6 +45,11 @@ public class Guidebook extends Item {
 
 	@Override
 	public final boolean doPickUp(Hero hero, int pos) {
+		if (!Dungeon.isOriginalGame()) {
+			Sample.INSTANCE.play( Assets.Sounds.ITEM );
+			hero.spendAndNext( pickupDelay() );
+			return true;
+		}
 		Document.ADVENTURERS_GUIDE.findPage(Document.GUIDE_INTRO);
 		Document.ADVENTURERS_GUIDE.findPage(Document.GUIDE_EXAMINING);
 		Document.ADVENTURERS_GUIDE.findPage(Document.GUIDE_SURPRISE_ATKS);

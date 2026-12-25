@@ -958,8 +958,10 @@ public class Hero extends Char {
 				Dungeon.customRunStats.onTurnTaken();
 				Dungeon.customRunStats.onHeroHpChanged(HP, HT);
 				if (Dungeon.customRunStats.turnsTaken % 25 == 0) {
-					com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock
-							.checkAndUnlockLive(Dungeon.customRunStats, Dungeon.customRunConfig);
+					try {
+						com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock
+								.checkAndUnlockLive(Dungeon.customRunStats, Dungeon.customRunConfig);
+					} catch (Throwable ignored) {}
 				}
 			}
 			if (Dungeon.isRandomizerRun()) {
@@ -1955,8 +1957,10 @@ public class Hero extends Char {
 			if (Dungeon.customRunStats != null) {
 				Dungeon.customRunStats.onDamageTaken(effectiveDamage);
 				Dungeon.customRunStats.onHeroHpChanged(HP, HT);
-				com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock
-						.checkAndUnlockLive(Dungeon.customRunStats, Dungeon.customRunConfig);
+				try {
+					com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock
+							.checkAndUnlockLive(Dungeon.customRunStats, Dungeon.customRunConfig);
+				} catch (Throwable ignored) {}
 			}
 			try {
 				if (HookManager.getInstance().hasHooksForPoint(HookPoint.HERO_TAKE_DAMAGE_POST)) {
@@ -2025,6 +2029,7 @@ public class Hero extends Char {
 						target = m;
 					}
 					if (m instanceof Snake && Dungeon.level.distance(m.pos, pos) <= 4
+							&& Dungeon.isOriginalGame()
 							&& !Document.ADVENTURERS_GUIDE.isPageRead(Document.GUIDE_EXAMINING)) {
 						GameScene.flashForDocument(Document.ADVENTURERS_GUIDE, Document.GUIDE_EXAMINING);
 						// we set to read here to prevent this message popping up a bunch
@@ -3132,7 +3137,7 @@ public class Hero extends Char {
 						}
 
 						// don't want to let the player search though hidden doors in tutorial
-						if (SPDSettings.intro()) {
+						if (SPDSettings.intro() && Dungeon.isOriginalGame()) {
 							chance = 0;
 						}
 

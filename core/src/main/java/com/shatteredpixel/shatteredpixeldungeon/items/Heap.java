@@ -109,8 +109,10 @@ public class Heap implements Bundlable {
 		type = Type.HEAP;
 		if (isChest && Dungeon.customRunStats != null) {
 			Dungeon.customRunStats.onChestOpened();
-			com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock
-					.checkAndUnlockLive(Dungeon.customRunStats, Dungeon.customRunConfig);
+			try {
+				com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock
+						.checkAndUnlockLive(Dungeon.customRunStats, Dungeon.customRunConfig);
+			} catch (Throwable ignored) {}
 		}
 		ArrayList<Item> bonus = RingOfWealth.tryForBonusDrop(hero, 1);
 		if (bonus != null && !bonus.isEmpty()) {
@@ -445,11 +447,12 @@ public class Heap implements Bundlable {
 		//remove any document pages that either don't exist anymore or that the player already has
 		for (Item item : items.toArray(new Item[0])){
 			if (item instanceof DocumentPage
-					&& ( !((DocumentPage) item).document().pageNames().contains(((DocumentPage) item).page())
+					&& ( ( ((DocumentPage) item).document() == Document.ADVENTURERS_GUIDE && !Dungeon.isOriginalGame() )
+					||   !((DocumentPage) item).document().pageNames().contains(((DocumentPage) item).page())
 					||    ((DocumentPage) item).document().isPageFound(((DocumentPage) item).page()))){
 				items.remove(item);
 			}
-			if (item instanceof Guidebook && Document.ADVENTURERS_GUIDE.isPageRead(0)){
+			if (item instanceof Guidebook && (!Dungeon.isOriginalGame() || Document.ADVENTURERS_GUIDE.isPageRead(0))){
 				items.remove(item);
 			}
 		}

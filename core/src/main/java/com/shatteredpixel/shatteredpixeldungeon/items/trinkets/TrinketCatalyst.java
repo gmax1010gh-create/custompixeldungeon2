@@ -73,7 +73,7 @@ public class TrinketCatalyst extends Item {
 	@Override
 	public boolean doPickUp(Hero hero, int pos) {
 		if (super.doPickUp(hero, pos)){
-			if (!Document.ADVENTURERS_GUIDE.isPageRead(Document.GUIDE_ALCHEMY)){
+			if (Dungeon.isOriginalGame() && !Document.ADVENTURERS_GUIDE.isPageRead(Document.GUIDE_ALCHEMY)){
 				GameScene.flashForDocument(Document.ADVENTURERS_GUIDE, Document.GUIDE_ALCHEMY);
 			}
 			return true;

@@ -751,8 +751,8 @@ public class GameScene extends PixelScene {
 			
 		}
 
-		//Tutorial
-		if (SPDSettings.intro()){
+		//Tutorial (original game only)
+		if (SPDSettings.intro() && Dungeon.isOriginalGame()){
 
 			if (Document.ADVENTURERS_GUIDE.isPageFound(Document.GUIDE_INTRO)){
 				GameScene.flashForDocument(Document.ADVENTURERS_GUIDE, Document.GUIDE_INTRO);
@@ -772,6 +772,7 @@ public class GameScene extends PixelScene {
 		}
 
 		if (!SPDSettings.intro() &&
+				Dungeon.isOriginalGame() &&
 				Rankings.INSTANCE.totalNumber > 0 &&
 				!Document.ADVENTURERS_GUIDE.isPageRead(Document.GUIDE_DIEING)){
 			GameScene.flashForDocument(Document.ADVENTURERS_GUIDE, Document.GUIDE_DIEING);
@@ -910,12 +911,14 @@ public class GameScene extends PixelScene {
 
 		super.update();
 
-		com.shatteredpixel.shatteredpixeldungeon.customruns.Achievement unlockedAch =
-				com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock.pollPendingNotification();
-		if (unlockedAch != null) {
-			PixelScene.showAchievement(unlockedAch);
-			GLog.p("Achievement Unlocked: %s (+%d pts)", unlockedAch.displayName, unlockedAch.getPoints());
-		}
+		try {
+			com.shatteredpixel.shatteredpixeldungeon.customruns.Achievement unlockedAch =
+					com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock.pollPendingNotification();
+			if (unlockedAch != null) {
+				PixelScene.showAchievement(unlockedAch);
+				GLog.p("Achievement Unlocked: %s (+%d pts)", unlockedAch.displayName, unlockedAch.getPoints());
+			}
+		} catch (Throwable ignored) {}
 
 		if (notifyDelay > 0) notifyDelay -= Game.elapsed;
 
@@ -1362,6 +1365,9 @@ public class GameScene extends PixelScene {
 	}
 
 	public static void flashForDocument( Document doc, String page ){
+		if (doc == Document.ADVENTURERS_GUIDE && !Dungeon.isOriginalGame()) {
+			return;
+		}
 		if (scene != null) {
 			if (doc == Document.ADVENTURERS_GUIDE){
 				if (!page.equals(Document.GUIDE_INTRO)) {
@@ -1878,7 +1884,7 @@ public class GameScene extends PixelScene {
 			GameScene.show( new WndHero() );
 		} else if ( o instanceof Mob && ((Mob) o).isActive() ){
 			GameScene.show(new WndInfoMob((Mob) o));
-			if (o instanceof Snake && !Document.ADVENTURERS_GUIDE.isPageRead(Document.GUIDE_SURPRISE_ATKS)){
+			if (o instanceof Snake && Dungeon.isOriginalGame() && !Document.ADVENTURERS_GUIDE.isPageRead(Document.GUIDE_SURPRISE_ATKS)){
 				GameScene.flashForDocument(Document.ADVENTURERS_GUIDE, Document.GUIDE_SURPRISE_ATKS);
 			}
 		} else if ( o instanceof Heap && !((Heap) o).isEmpty() ){

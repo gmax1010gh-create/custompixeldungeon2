@@ -1242,8 +1242,10 @@ public abstract class Mob extends Char {
 			Dungeon.customRunStats.onMobKilled(directByHero, isBoss, isChampion);
 			if (isBoss || isChampion || killedByTrap || killedByEnvironment
 					|| (Dungeon.customRunStats.enemiesSlain % 25 == 0)) {
-				com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock
-						.checkAndUnlockLive(Dungeon.customRunStats, Dungeon.customRunConfig);
+				try {
+					com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock
+							.checkAndUnlockLive(Dungeon.customRunStats, Dungeon.customRunConfig);
+				} catch (Throwable ignored) {}
 			}
 		}
 

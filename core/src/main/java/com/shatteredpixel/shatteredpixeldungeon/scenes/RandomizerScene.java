@@ -70,7 +70,7 @@ import java.util.Locale;
  */
 public class RandomizerScene extends PixelScene {
 
-	private static final float SCROLL_GUTTER = 6f;
+	private static final float SCROLL_GUTTER = 3f;
 
 	private static final int COLOR_SCRIM = 0xAA100A1A;
 	private static final int COLOR_CARD_BG = 0xCC1E1430;
@@ -145,11 +145,11 @@ public class RandomizerScene extends PixelScene {
 		ColorBlock scrim = new ColorBlock(w, h, COLOR_SCRIM);
 		add(scrim);
 
-		float margin = portrait ? 5f : 12f;
+		float margin = portrait ? 3f : 12f;
 		float maxW = Math.min(safeW - margin * 2f, 400f);
 		float startX = safeX + (safeW - maxW) / 2f;
 		twoColumn = maxW >= 280f;
-		float pos = safeY + (portrait ? 4f : 7f);
+		float pos = safeY + (portrait ? 2f : 7f);
 
 		// === FIXED TOP HEADER ===
 		ExitButton btnExit = new ExitButton() {
@@ -158,34 +158,40 @@ public class RandomizerScene extends PixelScene {
 				onBackPressed();
 			}
 		};
-		btnExit.setRect(safeX + safeW - 22f, safeY + 2f, 20f, 20f);
+		if (portrait) {
+			btnExit.setRect(safeX + safeW - 19f, safeY + 1f, 18f, 18f);
+		} else {
+			btnExit.setRect(safeX + safeW - 22f, safeY + 2f, 20f, 20f);
+		}
 		add(btnExit);
 
 		Image titleIcon = Icons.get(Icons.SHUFFLE);
-		float maxIconH = portrait ? 12f : 15f;
+		float maxIconH = portrait ? 10f : 15f;
 		if (titleIcon.height() > maxIconH) {
 			titleIcon.scale.set(maxIconH / titleIcon.height());
 		}
 		titleIcon.hardlight(ACCENT_DUNGEON);
 		titleIcon.x = startX;
-		titleIcon.y = pos + 1f;
+		titleIcon.y = pos + (portrait ? 2f : 1f);
 		align(titleIcon);
 		add(titleIcon);
 
-		RenderedTextBlock title = renderTextBlock("RANDOMIZER", portrait ? 9 : 12);
+		RenderedTextBlock title = renderTextBlock("RANDOMIZER", portrait ? 8 : 12);
 		title.hardlight(Window.TITLE_COLOR);
-		float titleMaxW = Math.max(50f, btnExit.left() - (titleIcon.x + titleIcon.width() + 5f) - 2f);
+		float titleMaxW = Math.max(50f, btnExit.left() - (titleIcon.x + titleIcon.width() + 4f) - 2f);
 		if (title.width() > titleMaxW) {
 			title.maxWidth((int) titleMaxW);
 		}
-		title.setPos(titleIcon.x + titleIcon.width() + 4f, pos + (portrait ? 2f : 1f));
+		title.setPos(titleIcon.x + titleIcon.width() + 3f, pos + (portrait ? 3f : 1f));
 		align(title);
 		add(title);
 
-		pos = Math.max(title.bottom(), titleIcon.y + titleIcon.height()) + 4f;
+		pos = Math.max(Math.max(title.bottom(), titleIcon.y + titleIcon.height()), btnExit.bottom())
+				+ (portrait ? 2f : 4f);
 
 		// === PINNED CHAOS SUMMARY CARD ===
-		float cardH = portrait ? 30f : 28f;
+		float cardH = portrait ? 22f : 28f;
+		float chaosPadL = portrait ? 6f : 7f;
 		ColorBlock chaosCardBg = new ColorBlock(maxW, cardH, COLOR_CARD_BG);
 		chaosCardBg.x = startX;
 		chaosCardBg.y = pos;
@@ -201,46 +207,50 @@ public class RandomizerScene extends PixelScene {
 		chaosAccentStripe.y = pos;
 		add(chaosAccentStripe);
 
-		chaosLabel = renderTextBlock("CHAOS 0% \u2022 VANILLA", portrait ? 6 : 7);
-		chaosLabel.setPos(startX + 7f, pos + 4f);
-		align(chaosLabel);
-		add(chaosLabel);
+		chaosCardRight = startX + maxW - (portrait ? 4f : 5f);
 
-		chaosCardRight = startX + maxW - 5f;
-
-		activeCountBadge = renderTextBlock("0/21 active", 6);
+		float topRowY = pos + (portrait ? 2f : 4f);
+		activeCountBadge = renderTextBlock(portrait ? "0/21" : "0/21 active", 6);
 		activeCountBadge.hardlight(0xFFB8B0CC);
-		activeCountBadge.setPos(chaosCardRight - activeCountBadge.width(), pos + 4f);
+		activeCountBadge.setPos(chaosCardRight - activeCountBadge.width(), topRowY);
 		align(activeCountBadge);
 		add(activeCountBadge);
 
+		chaosLabel = renderTextBlock("CHAOS 0% \u2022 NONE", portrait ? 6 : 7);
+		float maxChaosW = Math.max(36f, (activeCountBadge.left() - 3f) - (startX + chaosPadL));
+		chaosLabel.maxWidth((int) maxChaosW);
+		chaosLabel.setPos(startX + chaosPadL, topRowY);
+		align(chaosLabel);
+		add(chaosLabel);
+
 		// Chaos bar + multiplier pill row
-		float barRowY = pos + (portrait ? 15f : 14f);
-		multiplierPill = renderTextBlock("1.00x SCORE", 6);
+		float barRowY = pos + (portrait ? 11f : 14f);
+		multiplierPill = renderTextBlock(portrait ? "1.00x" : "1.00x SCORE", 6);
 		multiplierPill.hardlight(ACCENT_HERO);
 		multiplierPill.setPos(chaosCardRight - multiplierPill.width(), barRowY);
 		align(multiplierPill);
 		add(multiplierPill);
 
-		float barW = Math.max(30f, (multiplierPill.left() - 5f) - (startX + 7f));
-		float barH = 5f;
+		float barW = Math.max(24f, (multiplierPill.left() - 4f) - (startX + chaosPadL));
+		float barH = portrait ? 4f : 5f;
 		chaosBarBg = new ColorBlock(barW, barH, 0xFF2D2242);
-		chaosBarBg.x = startX + 7f;
+		chaosBarBg.x = startX + chaosPadL;
 		chaosBarBg.y = barRowY + 1f;
 		add(chaosBarBg);
 
 		chaosBarFill = new ColorBlock(1f, barH, ACCENT_DUNGEON);
-		chaosBarFill.x = startX + 7f;
-		chaosBarFill.y = barRowY + 1f;
+		chaosBarFill.x = chaosBarBg.x;
+		chaosBarFill.y = chaosBarBg.y;
 		add(chaosBarFill);
 
-		pos += cardH + 4f;
+		pos += cardH + (portrait ? 2f : 4f);
 
 		// === COMPACT ACTION BAR (Presets / Seed / Reset) ===
-		int actH = portrait ? 17 : 18;
+		int actH = portrait ? 15 : 18;
 		int actTxt = portrait ? 6 : 7;
-		float actGap = 3f;
+		float actGap = portrait ? 2f : 3f;
 		float actW = (maxW - actGap * 2f) / 3f;
+		float actIconSz = portrait ? 8f : 10f;
 
 		StyledButton btnPresets = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Presets", actTxt) {
 			@Override
@@ -252,7 +262,7 @@ public class RandomizerScene extends PixelScene {
 				}));
 			}
 		};
-		btnPresets.icon(scaledIcon(Icons.TALENT, 10));
+		btnPresets.icon(scaledIcon(Icons.TALENT, actIconSz));
 		btnPresets.textColor(ACCENT_HERO);
 		btnPresets.setRect(startX, pos, actW, actH);
 		add(btnPresets);
@@ -263,7 +273,7 @@ public class RandomizerScene extends PixelScene {
 				openSeedDialog();
 			}
 		};
-		btnSeed.icon(scaledIcon(Icons.SEED, 10));
+		btnSeed.icon(scaledIcon(Icons.SEED, actIconSz));
 		btnSeed.setRect(startX + actW + actGap, pos, actW, actH);
 		add(btnSeed);
 
@@ -273,14 +283,14 @@ public class RandomizerScene extends PixelScene {
 				confirmReset();
 			}
 		};
-		btnReset.icon(scaledIcon(Icons.REPEAT, 10));
+		btnReset.icon(scaledIcon(Icons.REPEAT, actIconSz));
 		btnReset.setRect(startX + (actW + actGap) * 2f, pos, maxW - (actW + actGap) * 2f, actH);
 		add(btnReset);
 
-		pos += actH + 3f;
+		pos += actH + (portrait ? 2f : 3f);
 
 		// === SECONDARY PILLS (Board / Rewards / Achieve / Ranks) ===
-		int pillH = portrait ? 14 : 15;
+		int pillH = portrait ? 13 : 15;
 		int pillTxt = 6;
 		float pillGap = 2f;
 		float pillW = (maxW - pillGap * 3f) / 4f;
@@ -291,7 +301,7 @@ public class RandomizerScene extends PixelScene {
 				WndCustomizationBase.showModal(new WndLeaderboard(null, config.generateConfigHash()));
 			}
 		};
-		btnBoard.icon(scaledIcon(Icons.RANKINGS, portrait ? 8 : 9));
+		if (!portrait) btnBoard.icon(scaledIcon(Icons.RANKINGS, 9));
 		btnBoard.setRect(startX, pos, pillW, pillH);
 		add(btnBoard);
 
@@ -301,7 +311,7 @@ public class RandomizerScene extends PixelScene {
 				WndCustomizationBase.showModal(new WndRewards());
 			}
 		};
-		btnRewards.icon(scaledIcon(Icons.GOLD, portrait ? 8 : 9));
+		if (!portrait) btnRewards.icon(scaledIcon(Icons.GOLD, 9));
 		btnRewards.setRect(startX + pillW + pillGap, pos, pillW, pillH);
 		add(btnRewards);
 
@@ -314,7 +324,7 @@ public class RandomizerScene extends PixelScene {
 				ShatteredPixelDungeon.switchNoFade(AchievementsScene.class);
 			}
 		};
-		btnAchieve.icon(scaledIcon(Icons.BADGES, portrait ? 8 : 9));
+		if (!portrait) btnAchieve.icon(scaledIcon(Icons.BADGES, 9));
 		btnAchieve.textColor(ACCENT_HERO);
 		btnAchieve.setRect(startX + (pillW + pillGap) * 2f, pos, pillW, pillH);
 		add(btnAchieve);
@@ -327,15 +337,15 @@ public class RandomizerScene extends PixelScene {
 				ShatteredPixelDungeon.switchNoFade(RankingsScene.class);
 			}
 		};
-		btnRanks.icon(scaledIcon(Icons.STATS, portrait ? 8 : 9));
+		if (!portrait) btnRanks.icon(scaledIcon(Icons.STATS, 9));
 		btnRanks.setRect(startX + (pillW + pillGap) * 3f, pos, maxW - (pillW + pillGap) * 3f, pillH);
 		add(btnRanks);
 
-		pos += pillH + 5f;
+		pos += pillH + (portrait ? 3f : 5f);
 
 		// === STICKY BOTTOM CTA ===
-		int bottomH = portrait ? 20 : 22;
-		float bottomY = safeY + safeH - bottomH - (portrait ? 4f : 7f);
+		int bottomH = portrait ? 18 : 22;
+		float bottomY = safeY + safeH - bottomH - (portrait ? 2f : 7f);
 
 		String ctaLabel;
 		if (existingSavesCount > 0) {
@@ -343,7 +353,7 @@ public class RandomizerScene extends PixelScene {
 					? ("PLAY (" + existingSavesCount + (existingSavesCount == 1 ? " SAVE)" : " SAVES)"))
 					: ("PLAY RANDOMIZER (" + existingSavesCount + (existingSavesCount == 1 ? " SAVE)" : " SAVES)"));
 		} else {
-			ctaLabel = portrait ? "START RANDOMIZED RUN" : "START RANDOMIZED RUN";
+			ctaLabel = "START RANDOMIZED RUN";
 		}
 
 		RedButton btnStart = new RedButton(ctaLabel, portrait ? 7 : 9) {
@@ -352,13 +362,13 @@ public class RandomizerScene extends PixelScene {
 				startRandomizedGame();
 			}
 		};
-		btnStart.icon(Icons.get(Icons.ENTER));
+		btnStart.icon(portrait ? scaledIcon(Icons.ENTER, 10f) : Icons.get(Icons.ENTER));
 		btnStart.setRect(startX, bottomY, maxW, bottomH);
 		add(btnStart);
 
 		// === SCROLLABLE CATEGORY CARDS (with SCROLL_GUTTER so thumb never overlaps) ===
 		float scrollTop = pos;
-		float scrollHeight = Math.max(40f, bottomY - scrollTop - 5f);
+		float scrollHeight = Math.max(40f, bottomY - scrollTop - (portrait ? 3f : 5f));
 		scrollContentWidth = Math.max(96f, maxW - SCROLL_GUTTER);
 
 		content = new Component();
@@ -429,55 +439,51 @@ public class RandomizerScene extends PixelScene {
 			float colW = (scrollContentWidth - colGap) / 2f;
 
 			// Row 1: Hero | Dungeon & Enemies
-			Component heroCard = buildHeroCard(colW);
-			Component dungeonCard = buildDungeonCard(colW);
-			heroCard.setPos(0, y);
-			dungeonCard.setPos(colW + colGap, y);
+			Component heroCard = buildHeroCard(0, y, colW);
+			Component dungeonCard = buildDungeonCard(colW + colGap, y, colW);
 			content.add(heroCard);
 			content.add(dungeonCard);
 			y += Math.max(heroCard.height(), dungeonCard.height()) + 6f;
 
 			// Row 2: Items & Economy | Mechanics & Audio
-			Component itemsCard = buildItemsCard(colW);
-			Component mechCard = buildMechanicsCard(colW);
-			itemsCard.setPos(0, y);
-			mechCard.setPos(colW + colGap, y);
+			Component itemsCard = buildItemsCard(0, y, colW);
+			Component mechCard = buildMechanicsCard(colW + colGap, y, colW);
 			content.add(itemsCard);
 			content.add(mechCard);
 			y += Math.max(itemsCard.height(), mechCard.height()) + 6f;
 		} else {
 			float colW = scrollContentWidth;
+			float cardGap = portrait ? 4f : 5f;
 
-			Component heroCard = buildHeroCard(colW);
-			heroCard.setPos(0, y);
+			Component heroCard = buildHeroCard(0, y, colW);
 			content.add(heroCard);
-			y += heroCard.height() + 5f;
+			y += heroCard.height() + cardGap;
 
-			Component dungeonCard = buildDungeonCard(colW);
-			dungeonCard.setPos(0, y);
+			Component dungeonCard = buildDungeonCard(0, y, colW);
 			content.add(dungeonCard);
-			y += dungeonCard.height() + 5f;
+			y += dungeonCard.height() + cardGap;
 
-			Component itemsCard = buildItemsCard(colW);
-			itemsCard.setPos(0, y);
+			Component itemsCard = buildItemsCard(0, y, colW);
 			content.add(itemsCard);
-			y += itemsCard.height() + 5f;
+			y += itemsCard.height() + cardGap;
 
-			Component mechCard = buildMechanicsCard(colW);
-			mechCard.setPos(0, y);
+			Component mechCard = buildMechanicsCard(0, y, colW);
 			content.add(mechCard);
-			y += mechCard.height() + 5f;
+			y += mechCard.height() + cardGap;
 		}
 
 		// Sync dependent enabled/dimmed states
 		syncDependentControls();
 
-		content.setSize(scrollContentWidth + SCROLL_GUTTER, y + 2f);
+		float contentW = scrollPane != null
+				? Math.max(scrollPane.width(), scrollContentWidth + SCROLL_GUTTER)
+				: (scrollContentWidth + SCROLL_GUTTER);
+		content.setSize(contentW, y + 2f);
 	}
 
-	private Component buildHeroCard(float cardW) {
+	private Component buildHeroCard(float originX, float originY, float cardW) {
 		CustomRunConfig.RandomizationModifiers rand = config.randomization;
-		CardBuilder b = new CardBuilder(cardW, ACCENT_HERO, Icons.DEPTH, "HERO",
+		CardBuilder b = new CardBuilder(originX, originY, cardW, ACCENT_HERO, Icons.DEPTH, "HERO",
 				"Class, starting loadout, talents & stats");
 
 		b.addToggle("Random Hero Class", rand.randomHeroClass,
@@ -531,9 +537,9 @@ public class RandomizerScene extends PixelScene {
 		return b.build();
 	}
 
-	private Component buildDungeonCard(float cardW) {
+	private Component buildDungeonCard(float originX, float originY, float cardW) {
 		CustomRunConfig.RandomizationModifiers rand = config.randomization;
-		CardBuilder b = new CardBuilder(cardW, ACCENT_DUNGEON, Icons.STAIRS, "DUNGEON & ENEMIES",
+		CardBuilder b = new CardBuilder(originX, originY, cardW, ACCENT_DUNGEON, Icons.STAIRS, "DUNGEON & ENEMIES",
 				"Biomes, spawns, champions, bosses & size");
 
 		b.addToggle("Random Floor Themes", rand.randomFloorThemes,
@@ -585,9 +591,9 @@ public class RandomizerScene extends PixelScene {
 		return b.build();
 	}
 
-	private Component buildItemsCard(float cardW) {
+	private Component buildItemsCard(float originX, float originY, float cardW) {
 		CustomRunConfig.RandomizationModifiers rand = config.randomization;
-		CardBuilder b = new CardBuilder(cardW, ACCENT_ITEMS, Icons.BACKPACK_LRG, "ITEMS & ECONOMY",
+		CardBuilder b = new CardBuilder(originX, originY, cardW, ACCENT_ITEMS, Icons.BACKPACK_LRG, "ITEMS & ECONOMY",
 				"Drops, enchants, pools & shopkeepers");
 
 		b.addToggle("Random Drop Tables", rand.randomDropTables,
@@ -621,9 +627,9 @@ public class RandomizerScene extends PixelScene {
 		return b.build();
 	}
 
-	private Component buildMechanicsCard(float cardW) {
+	private Component buildMechanicsCard(float originX, float originY, float cardW) {
 		CustomRunConfig.RandomizationModifiers rand = config.randomization;
-		CardBuilder b = new CardBuilder(cardW, ACCENT_MECHANICS, Icons.AUDIO, "MECHANICS & AUDIO",
+		CardBuilder b = new CardBuilder(originX, originY, cardW, ACCENT_MECHANICS, Icons.AUDIO, "MECHANICS & AUDIO",
 				"Music, hunger rate & surprise events");
 
 		b.addToggle("Random Music Tracks", rand.randomMusicTracks,
@@ -719,20 +725,24 @@ public class RandomizerScene extends PixelScene {
 		chaosBarFill.color(tierColor);
 		chaosBarFill.size(Math.max(1f, chaosBarBg.width() * (chaosPct / 100f)), chaosBarFill.height());
 
-		chaosLabel.text("CHAOS " + chaosPct + "% \u2022 " + tierName);
-		chaosLabel.hardlight(tierColor);
-		align(chaosLabel);
-
 		activeCountBadge.text(activeCount + "/" + totalCount + (portrait ? "" : " active"));
 		activeCountBadge.setPos(chaosCardRight - activeCountBadge.width(), chaosLabel.top());
 		align(activeCountBadge);
 
-		multiplierPill.text(String.format(Locale.ROOT, "%.2fx SCORE", mult));
+		float maxChaosW = Math.max(36f, (activeCountBadge.left() - 3f) - chaosLabel.left());
+		chaosLabel.maxWidth((int) maxChaosW);
+		chaosLabel.text("CHAOS " + chaosPct + "% \u2022 " + tierName);
+		chaosLabel.hardlight(tierColor);
+		align(chaosLabel);
+
+		multiplierPill.text(portrait
+				? String.format(Locale.ROOT, "%.2fx", mult)
+				: String.format(Locale.ROOT, "%.2fx SCORE", mult));
 		multiplierPill.hardlight(mult > 1.01f ? ACCENT_HERO : 0xFFCCCCCC);
 		multiplierPill.setPos(chaosCardRight - multiplierPill.width(), chaosBarBg.y - 1f);
 		align(multiplierPill);
 
-		float maxBarW = Math.max(24f, (multiplierPill.left() - 5f) - chaosBarBg.x);
+		float maxBarW = Math.max(24f, (multiplierPill.left() - 4f) - chaosBarBg.x);
 		chaosBarBg.size(maxBarW, chaosBarBg.height());
 		chaosBarFill.size(Math.max(1f, maxBarW * (chaosPct / 100f)), chaosBarFill.height());
 
@@ -927,29 +937,42 @@ public class RandomizerScene extends PixelScene {
 		private final ColorBlock bg;
 		private final ColorBlock accent;
 		private final ColorBlock bottomBorder;
+		private final float originX;
+		private final float originY;
 		private final float cardW;
-		private final float innerX = 6f;
+		private final float innerX;
 		private final float innerW;
 		private float y;
 
-		CardBuilder(float cardW, int accentColor, Icons iconType, String title, String subtitle) {
+		CardBuilder(float originX, float originY, float cardW, int accentColor, Icons iconType, String title, String subtitle) {
+			this.originX = originX;
+			this.originY = originY;
 			this.cardW = cardW;
-			this.innerW = Math.max(60f, cardW - 10f);
+			float padL = portrait ? 5f : 6f;
+			float padR = 4f;
+			this.innerX = originX + padL;
+			this.innerW = Math.max(60f, cardW - padL - padR);
 			this.card = new Component();
 
 			this.bg = new ColorBlock(cardW, 20f, COLOR_CARD_BG);
+			this.bg.x = originX;
+			this.bg.y = originY;
 			card.add(bg);
 
 			this.bottomBorder = new ColorBlock(cardW, 1f, COLOR_CARD_BORDER);
+			this.bottomBorder.x = originX;
+			this.bottomBorder.y = originY + 19f;
 			card.add(bottomBorder);
 
 			this.accent = new ColorBlock(3f, 20f, accentColor);
+			this.accent.x = originX;
+			this.accent.y = originY;
 			card.add(accent);
 
 			float tx = innerX;
-			y = 5f;
+			y = originY + (portrait ? 4f : 5f);
 			if (iconType != null) {
-				Image ic = scaledIcon(iconType, 10f);
+				Image ic = scaledIcon(iconType, portrait ? 9f : 10f);
 				ic.hardlight(accentColor);
 				ic.x = tx;
 				ic.y = y;
@@ -960,12 +983,12 @@ public class RandomizerScene extends PixelScene {
 
 			RenderedTextBlock titleTxt = renderTextBlock(title, portrait ? 7 : 8);
 			titleTxt.hardlight(accentColor);
-			float maxTitleW = Math.max(30f, cardW - tx - 4f);
+			float maxTitleW = Math.max(30f, originX + cardW - tx - 4f);
 			if (titleTxt.width() > maxTitleW) titleTxt.maxWidth((int) maxTitleW);
 			titleTxt.setPos(tx, y + 1f);
 			align(titleTxt);
 			card.add(titleTxt);
-			y = titleTxt.bottom() + 1f;
+			y = Math.max(titleTxt.bottom(), originY + (portrait ? 13f : 15f)) + 1f;
 
 			if (subtitle != null && !subtitle.isEmpty()) {
 				RenderedTextBlock subTxt = renderTextBlock(subtitle, 5);
@@ -974,22 +997,23 @@ public class RandomizerScene extends PixelScene {
 				subTxt.setPos(innerX, y);
 				align(subTxt);
 				card.add(subTxt);
-				y = subTxt.bottom() + 4f;
+				y = subTxt.bottom() + (portrait ? 2.5f : 4f);
 			} else {
-				y += 3f;
+				y += portrait ? 2f : 3f;
 			}
 
 			ColorBlock divider = new ColorBlock(innerW, 1f, 0x44FFFFFF);
 			divider.x = innerX;
 			divider.y = y;
 			card.add(divider);
-			y += 4f;
+			y += portrait ? 3f : 4f;
 		}
 
 		CheckBox addToggle(String label, boolean initial, String tooltip, BoolListener listener) {
-			float infoSz = 13f;
-			float cbW = Math.max(46f, innerW - infoSz - 2f);
-			float cbH = portrait ? 15f : 16f;
+			float infoSz = portrait ? 12f : 13f;
+			float cbGap = portrait ? 1f : 2f;
+			float cbW = Math.max(46f, innerW - infoSz - cbGap);
+			float cbH = portrait ? 14f : 16f;
 
 			CheckBox cb = new CheckBox(label) {
 				@Override
@@ -1000,41 +1024,45 @@ public class RandomizerScene extends PixelScene {
 				}
 			};
 			cb.checked(initial);
-			cb.textColor(initial ? ACCENT_HERO : Window.WHITE);
 			cb.setRect(innerX, y, cbW, cbH);
+			// Apply text color after setRect() so CheckBox auto-shrink doesn't reset the tint
+			cb.textColor(initial ? ACCENT_HERO : Window.WHITE);
 			card.add(cb);
 
 			IconButton infoBtn = makeInfoButton(label, tooltip);
 			infoBtn.setRect(innerX + innerW - infoSz, y + (cbH - infoSz) / 2f, infoSz, infoSz);
 			card.add(infoBtn);
 
-			y += cbH + 3f;
+			y += cbH + (portrait ? 2f : 3f);
 			return cb;
 		}
 
 		RenderedTextBlock addSliderHeader(String label, String initialReadout, String tooltip) {
 			RenderedTextBlock readout = renderTextBlock(initialReadout, 6);
 			readout.hardlight(ACCENT_HERO);
-			card.add(readout);
 
 			IconButton infoBtn = makeInfoButton(label, tooltip);
-			float infoW = 12f;
+			float infoW = portrait ? 11f : 12f;
+			float readoutReserve = Math.max(readout.width(), portrait ? 38f : 40f);
 
 			RenderedTextBlock lbl = renderTextBlock(label, 6);
 			lbl.hardlight(0xFFE0DAEE);
-			float maxLblW = Math.max(30f, innerW - infoW - 32f);
+			float maxLblW = Math.max(30f, innerW - infoW - readoutReserve - 4f);
 			if (lbl.width() > maxLblW) lbl.maxWidth((int) maxLblW);
-			lbl.setPos(innerX, y + 1f);
+
+			float rowH = Math.max(lbl.height(), infoW);
+			lbl.setPos(innerX, y + (rowH - lbl.height()) / 2f);
 			align(lbl);
 			card.add(lbl);
 
-			infoBtn.setRect(lbl.right() + 2f, y + (lbl.height() - 11f) / 2f, infoW, 12f);
+			infoBtn.setRect(lbl.right() + 2f, y + (rowH - infoW) / 2f, infoW, infoW);
 			card.add(infoBtn);
 
-			readout.setPos(innerX + innerW - readout.width(), y + 1f);
+			readout.setPos(innerX + innerW - readout.width(), y + (rowH - readout.height()) / 2f);
 			align(readout);
+			card.add(readout);
 
-			y = Math.max(lbl.bottom(), infoBtn.bottom()) + 2f;
+			y += rowH + 1f;
 			return readout;
 		}
 
@@ -1044,20 +1072,25 @@ public class RandomizerScene extends PixelScene {
 		}
 
 		void addSliderBody(OptionSlider slider) {
-			float sliderH = portrait ? 17f : 17f;
+			float sliderH = portrait ? 16f : 17f;
 			slider.setRect(innerX, y, innerW, sliderH);
 			card.add(slider);
-			y += sliderH + 4f;
+			y += sliderH + (portrait ? 3f : 4f);
 		}
 
 		Component build() {
-			float totalH = y + 3f;
+			float totalH = (y - originY) + (portrait ? 2f : 3f);
+			bg.x = originX;
+			bg.y = originY;
 			bg.size(cardW, totalH);
+			accent.x = originX;
+			accent.y = originY;
 			accent.size(3f, totalH);
-			bottomBorder.x = 0;
-			bottomBorder.y = totalH - 1f;
+			bottomBorder.x = originX;
+			bottomBorder.y = originY + totalH - 1f;
 			bottomBorder.size(cardW, 1f);
-			card.setSize(cardW, totalH);
+			// Plain Component.setPos() does not move children; every child is already placed relative to originX/originY.
+			card.setRect(originX, originY, cardW, totalH);
 			return card;
 		}
 

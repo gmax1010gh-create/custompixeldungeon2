@@ -1511,8 +1511,10 @@ public abstract class Level implements Bundlable {
 			trap.reveal();
 		if ((oldTerr != newTerr || trapWasHidden) && Dungeon.customRunStats != null) {
 			Dungeon.customRunStats.onSecretFound();
-			com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock
-					.checkAndUnlockLive(Dungeon.customRunStats, Dungeon.customRunConfig);
+			try {
+				com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock
+						.checkAndUnlockLive(Dungeon.customRunStats, Dungeon.customRunConfig);
+			} catch (Throwable ignored) {}
 		}
 		GameScene.updateMap(cell);
 	}

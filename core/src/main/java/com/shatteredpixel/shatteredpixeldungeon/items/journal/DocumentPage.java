@@ -22,6 +22,7 @@
 package com.shatteredpixel.shatteredpixeldungeon.items.journal;
 
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.journal.Document;
@@ -51,6 +52,11 @@ public abstract class DocumentPage extends Item {
 	
 	@Override
 	public final boolean doPickUp(Hero hero, int pos) {
+		if (document() == Document.ADVENTURERS_GUIDE && !Dungeon.isOriginalGame()) {
+			Sample.INSTANCE.play( Assets.Sounds.ITEM );
+			hero.spendAndNext( pickupDelay() );
+			return true;
+		}
 		GameScene.pickUpJournal(this, pos);
 		GameScene.flashForDocument(document(), page());
 		if (document() == Document.ADVENTURERS_GUIDE){

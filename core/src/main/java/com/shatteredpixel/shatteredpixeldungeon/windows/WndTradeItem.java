@@ -302,8 +302,10 @@ public class WndTradeItem extends WndInfoItem {
 		if (Dungeon.customRunStats != null) {
 			Dungeon.customRunStats.onGoldSpent(price);
 			Dungeon.customRunStats.onShopItemBought();
-			com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock
-					.checkAndUnlockLive(Dungeon.customRunStats, Dungeon.customRunConfig);
+			try {
+				com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock
+						.checkAndUnlockLive(Dungeon.customRunStats, Dungeon.customRunConfig);
+			} catch (Throwable ignored) {}
 		}
 		
 		if (!item.doPickUp( Dungeon.hero )) {

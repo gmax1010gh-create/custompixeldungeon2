@@ -704,15 +704,19 @@ public class CustomRunStatistics implements Bundlable {
 		bundle.put("ankhUsed", ankhUsed);
 
 		// Newly unlocked achievements this run
-		bundle.put("newlyUnlockedAchIds", newlyUnlockedAchievementIds.toArray(new String[0]));
+		bundle.put("newlyUnlockedAchIds", newlyUnlockedAchievementIds != null
+				? newlyUnlockedAchievementIds.toArray(new String[0])
+				: new String[0]);
 
 		// Save floor stats
 		int[] floorKeys = floorStats.keyArray();
 		bundle.put("floorCount", floorKeys.length);
 		for (int i = 0; i < floorKeys.length; i++) {
 			int depth = floorKeys[i];
+			FloorStats fs = floorStats.get(depth);
+			if (fs == null) continue;
 			Bundle floorBundle = new Bundle();
-			floorStats.get(depth).storeInBundle(floorBundle);
+			fs.storeInBundle(floorBundle);
 			bundle.put("floor_" + depth, floorBundle);
 		}
 		bundle.put("floorKeys", floorKeys);
@@ -847,19 +851,27 @@ public class CustomRunStatistics implements Bundlable {
 		if (bundle.contains("floorKeys")) {
 			int[] floorKeys = bundle.getIntArray("floorKeys");
 			floorStats.clear();
-			for (int depth : floorKeys) {
-				if (bundle.contains("floor_" + depth)) {
-					FloorStats fs = new FloorStats();
-					fs.restoreFromBundle(bundle.getBundle("floor_" + depth));
-					floorStats.put(depth, fs);
+			if (floorKeys != null) {
+				for (int depth : floorKeys) {
+					if (bundle.contains("floor_" + depth)) {
+						Bundle floorBundle = bundle.getBundle("floor_" + depth);
+						if (floorBundle != null && !floorBundle.isNull()) {
+							FloorStats fs = new FloorStats();
+							fs.restoreFromBundle(floorBundle);
+							floorStats.put(depth, fs);
+						}
+					}
 				}
 			}
 		}
 
 		// Restore achievement data
 		if (bundle.contains("achievements")) {
-			achievements = new AchievementUnlock();
-			achievements.restoreFromBundle(bundle.getBundle("achievements"));
+			Bundle achBundle = bundle.getBundle("achievements");
+			if (achBundle != null && !achBundle.isNull()) {
+				achievements = new AchievementUnlock();
+				achievements.restoreFromBundle(achBundle);
+			}
 		}
 	}
 }

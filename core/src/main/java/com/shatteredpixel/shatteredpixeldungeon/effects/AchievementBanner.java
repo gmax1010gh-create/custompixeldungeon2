@@ -311,9 +311,13 @@ public class AchievementBanner extends Component {
 		Achievement next = queue.pollFirst();
 		if (next == null) return;
 
-		AchievementBanner banner = new AchievementBanner(next);
-		activeBanner = banner;
-		s.add(banner);
+		try {
+			AchievementBanner banner = new AchievementBanner(next);
+			activeBanner = banner;
+			s.add(banner);
+		} catch (Throwable ignored) {
+			activeBanner = null;
+		}
 	}
 
 	public static boolean isShowing() {

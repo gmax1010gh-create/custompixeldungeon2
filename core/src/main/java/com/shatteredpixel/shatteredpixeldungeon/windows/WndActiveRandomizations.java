@@ -103,7 +103,27 @@ public class WndActiveRandomizations extends WndCustomizationBase {
 		int totalCount = rand.getTotalOptionCount();
 
 		// === CHAOS SUMMARY CARD ===
-		float cardH = isCompact() ? 42f : 38f;
+		float gap = isCompact() ? 4f : 6f;
+		float barH = 4f;
+		float barW = cw - 12f;
+
+		RenderedTextBlock chaosTitle = PixelScene.renderTextBlock(
+				"CHAOS " + chaosPct + "% \u2022 " + tierName, isCompact() ? 6 : 8);
+		chaosTitle.hardlight(tierColor);
+		chaosTitle.maxWidth((int) Math.max(40f, cw - 12f));
+
+		RenderedTextBlock multText = PixelScene.renderTextBlock(
+				String.format(Locale.ROOT, isCompact() ? "%.2fx" : "%.2fx SCORE", multiplier), 6);
+		multText.hardlight(0xFFFFCC44);
+
+		RenderedTextBlock countText = PixelScene.renderTextBlock(
+				activeCount + "/" + totalCount + (isCompact() ? "" : " active"), 6);
+		countText.hardlight(COLOR_MUTED);
+
+		float metaH = Math.max(multText.height(), countText.height());
+		float cardPadY = isCompact() ? 3f : 4f;
+		float cardH = cardPadY + chaosTitle.height() + 3f + barH + 3f + metaH + cardPadY;
+
 		ColorBlock cardBg = new ColorBlock(cw, cardH, 0xCC1E1430);
 		cardBg.x = px;
 		cardBg.y = y;
@@ -114,18 +134,13 @@ public class WndActiveRandomizations extends WndCustomizationBase {
 		accent.y = y;
 		content.add(accent);
 
-		RenderedTextBlock chaosTitle = PixelScene.renderTextBlock(
-				"CHAOS " + chaosPct + "% \u2022 " + tierName, isCompact() ? 7 : 8);
-		chaosTitle.hardlight(tierColor);
-		chaosTitle.setPos(px + 7f, y + 4f);
+		chaosTitle.setPos(px + 7f, y + cardPadY);
 		PixelScene.align(chaosTitle);
 		content.add(chaosTitle);
 
 		// Chaos progress bar
 		float barX = px + 7f;
 		float barY = chaosTitle.bottom() + 3f;
-		float barW = cw - 13f;
-		float barH = 4f;
 
 		ColorBlock barBg = new ColorBlock(barW, barH, 0xFF2D2242);
 		barBg.x = barX;
@@ -139,66 +154,65 @@ public class WndActiveRandomizations extends WndCustomizationBase {
 		content.add(barFill);
 
 		// Multiplier + active count row
-		float metaY = barY + barH + 4f;
-		RenderedTextBlock multText = PixelScene.renderTextBlock(
-				String.format(Locale.ROOT, "%.2fx SCORE", multiplier), 6);
-		multText.hardlight(0xFFFFCC44);
+		float metaY = barY + barH + 3f;
 		multText.setPos(px + 7f, metaY);
 		PixelScene.align(multText);
 		content.add(multText);
 
-		RenderedTextBlock countText = PixelScene.renderTextBlock(
-				activeCount + "/" + totalCount + " active", 6);
-		countText.hardlight(COLOR_MUTED);
 		countText.setPos(px + cw - countText.width() - 5f, metaY);
 		PixelScene.align(countText);
 		content.add(countText);
 
-		y += cardH + 6f;
+		y += cardH + gap;
 
 		// === LIVE SCORE ROW (when in an active run with stats) ===
 		CustomRunStatistics stats = Dungeon.customRunStats;
 		if (stats != null && Dungeon.isRandomizerRun()) {
 			int curScore = CustomRunScoring.getCurrentScore(config, stats);
-			ColorBlock scoreBg = new ColorBlock(cw, 16f, 0x66181028);
+			float scoreH = isCompact() ? 14f : 16f;
+			ColorBlock scoreBg = new ColorBlock(cw, scoreH, 0x66181028);
 			scoreBg.x = px;
 			scoreBg.y = y;
 			content.add(scoreBg);
 
 			RenderedTextBlock sLabel = PixelScene.renderTextBlock("Current Score", 6);
 			sLabel.hardlight(COLOR_MUTED);
-			sLabel.setPos(px + 6f, y + (16f - sLabel.height()) / 2f);
+			sLabel.setPos(px + 6f, y + (scoreH - sLabel.height()) / 2f);
 			PixelScene.align(sLabel);
 			content.add(sLabel);
 
-			RenderedTextBlock sVal = PixelScene.renderTextBlock(String.valueOf(curScore), 7);
+			RenderedTextBlock sVal = PixelScene.renderTextBlock(String.valueOf(curScore), isCompact() ? 6 : 7);
 			sVal.hardlight(0xFFFFCC44);
-			sVal.setPos(px + cw - sVal.width() - 6f, y + (16f - sVal.height()) / 2f);
+			sVal.setPos(px + cw - sVal.width() - 6f, y + (scoreH - sVal.height()) / 2f);
 			PixelScene.align(sVal);
 			content.add(sVal);
 
-			y += 20f;
+			y += scoreH + (isCompact() ? 3f : 4f);
 		}
 
 		// === RUN SEED + COPY BUTTON ===
 		String seedCode = formatSeedCode(seed);
 		y = addSectionHeader(content, y, Icons.SEED, "RUN SEED");
 
-		float copyBtnW = isCompact() ? 42f : 50f;
-		float seedBoxH = 18f;
+		float copyBtnW = isCompact() ? 34f : 50f;
+		float seedBoxW = Math.max(40f, cw - copyBtnW - 3f);
 
-		ColorBlock seedBg = new ColorBlock(cw - copyBtnW - 4f, seedBoxH, 0x88241838);
+		RenderedTextBlock seedText = PixelScene.renderTextBlock(seedCode, isCompact() ? 6 : 8);
+		seedText.hardlight(0xFF99EEFF);
+		seedText.maxWidth((int) Math.max(30f, seedBoxW - 6f));
+
+		float seedBoxH = Math.max(isCompact() ? 16f : 18f, seedText.height() + 6f);
+
+		ColorBlock seedBg = new ColorBlock(seedBoxW, seedBoxH, 0x88241838);
 		seedBg.x = px;
 		seedBg.y = y;
 		content.add(seedBg);
 
-		RenderedTextBlock seedText = PixelScene.renderTextBlock(seedCode, isCompact() ? 7 : 8);
-		seedText.hardlight(0xFF99EEFF);
-		seedText.setPos(px + 5f, y + (seedBoxH - seedText.height()) / 2f);
+		seedText.setPos(px + 4f, y + (seedBoxH - seedText.height()) / 2f);
 		PixelScene.align(seedText);
 		content.add(seedText);
 
-		RedButton btnCopySeed = new RedButton("Copy", 7) {
+		RedButton btnCopySeed = new RedButton("Copy", isCompact() ? 6 : 7) {
 			@Override
 			protected void onClick() {
 				super.onClick();
@@ -214,10 +228,12 @@ public class WndActiveRandomizations extends WndCustomizationBase {
 		};
 		btnCopySeed.setRect(px + cw - copyBtnW, y, copyBtnW, seedBoxH);
 		content.add(btnCopySeed);
-		y += seedBoxH + 6f;
+		y += seedBoxH + gap;
 
 		// === SHARE CODE COPY ===
-		RedButton btnCopyCode = new RedButton("Copy Config Share Code", isCompact() ? 6 : 7) {
+		float copyCodeH = isCompact() ? 15f : 16f;
+		RedButton btnCopyCode = new RedButton(
+				isCompact() ? "Copy Share Code" : "Copy Config Share Code", isCompact() ? 6 : 7) {
 			@Override
 			protected void onClick() {
 				super.onClick();
@@ -232,13 +248,18 @@ public class WndActiveRandomizations extends WndCustomizationBase {
 				}
 			}
 		};
-		btnCopyCode.icon(Icons.get(Icons.COPY));
-		btnCopyCode.setRect(px, y, cw, 16f);
+		com.watabou.noosa.Image copyIc = Icons.get(Icons.COPY);
+		if (isCompact() && copyIc.height() > 10f) {
+			copyIc.scale.set(10f / copyIc.height());
+		}
+		btnCopyCode.icon(copyIc);
+		btnCopyCode.setRect(px, y, cw, copyCodeH);
 		content.add(btnCopyCode);
-		y += 22f;
+		y += copyCodeH + gap;
 
 		// === ACTIVE RANDOMIZATIONS LIST ===
-		y = addSectionHeader(content, y, Icons.SHUFFLE, "ACTIVE MODIFIERS (" + activeCount + ")");
+		y = addSectionHeader(content, y, Icons.SHUFFLE,
+				(isCompact() ? "ACTIVE MODS (" : "ACTIVE MODIFIERS (") + activeCount + ")");
 
 		List<String> descriptions = rand.getActiveDescriptions();
 		if (descriptions == null || descriptions.isEmpty()) {
@@ -251,7 +272,7 @@ public class WndActiveRandomizations extends WndCustomizationBase {
 				itemTxt.hardlight(0xFFEAE4F5);
 				itemTxt.maxWidth((int) Math.max(40f, cw - 12f));
 
-				float rowH = Math.max(13f, itemTxt.height() + 5f);
+				float rowH = Math.max(isCompact() ? 12f : 13f, itemTxt.height() + (isCompact() ? 4f : 5f));
 				ColorBlock rowBg = new ColorBlock(cw, rowH, 0x66201830);
 				rowBg.x = px;
 				rowBg.y = y;

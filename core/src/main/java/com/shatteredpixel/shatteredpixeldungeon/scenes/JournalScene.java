@@ -109,6 +109,11 @@ public class JournalScene extends PixelScene {
 		panel.y = insets.top + top;
 		add(panel);
 
+		boolean showGuide = Dungeon.isOriginalGame();
+		if (!showGuide && lastIDX == 2) {
+			lastIDX = 0;
+		}
+
 		switch (lastIDX){
 			case 0: default:
 				WndJournal.BadgesTab badges = new WndJournal.BadgesTab();
@@ -146,6 +151,8 @@ public class JournalScene extends PixelScene {
 				break;
 		}
 
+		float tabWidth = showGuide ? (pw / 4f + 1.5f) : (pw / 3f + 1.5f);
+
 		StyledButton btnBadges =  new StyledButton(Chrome.Type.GREY_BUTTON_TR, ""){
 			@Override
 			protected void onClick() {
@@ -162,7 +169,7 @@ public class JournalScene extends PixelScene {
 			}
 		};
 		btnBadges.icon(Icons.BADGES.get());
-		btnBadges.setRect(panel.x, panel.y + ph - 3, pw/4f + 1.5f, lastIDX == 0 ? 25 : 20);
+		btnBadges.setRect(panel.x, panel.y + ph - 3, tabWidth, lastIDX == 0 ? 25 : 20);
 		align(btnBadges);
 		if (lastIDX != 0) btnBadges.icon().brightness(0.6f);
 		addToBack(btnBadges);
@@ -182,30 +189,34 @@ public class JournalScene extends PixelScene {
 			}
 		};
 		btnCatalog.icon(Icons.CATALOG.get());
-		btnCatalog.setRect(btnBadges.right()-2, btnBadges.top(), pw/4f + 1.5f, lastIDX == 1 ? 25 : 20);
+		btnCatalog.setRect(btnBadges.right()-2, btnBadges.top(), tabWidth, lastIDX == 1 ? 25 : 20);
 		align(btnCatalog);
 		if (lastIDX != 1) btnCatalog.icon().brightness(0.6f);
 		addToBack(btnCatalog);
 
-		StyledButton btnGuide =  new StyledButton(Chrome.Type.GREY_BUTTON_TR, ""){
-			@Override
-			protected void onClick() {
-				if (lastIDX != 2) {
-					lastIDX = 2;
+		float nextTabX = btnCatalog.right() - 2;
+		if (showGuide) {
+			StyledButton btnGuide =  new StyledButton(Chrome.Type.GREY_BUTTON_TR, ""){
+				@Override
+				protected void onClick() {
+					if (lastIDX != 2) {
+						lastIDX = 2;
+					}
+					ShatteredPixelDungeon.seamlessResetScene();
+					super.onClick();
 				}
-				ShatteredPixelDungeon.seamlessResetScene();
-				super.onClick();
-			}
-			@Override
-			protected String hoverText() {
-				return Messages.get(WndJournal.GuideTab.class, "title");
-			}
-		};
-		btnGuide.icon(new ItemSprite(ItemSpriteSheet.MASTERY));
-		btnGuide.setRect(btnCatalog.right()-2, btnBadges.top(), pw/4f + 1.5f, lastIDX == 2 ? 25 : 20);
-		align(btnGuide);
-		if (lastIDX != 2) btnGuide.icon().brightness(0.6f);
-		addToBack(btnGuide);
+				@Override
+				protected String hoverText() {
+					return Messages.get(WndJournal.GuideTab.class, "title");
+				}
+			};
+			btnGuide.icon(new ItemSprite(ItemSpriteSheet.MASTERY));
+			btnGuide.setRect(nextTabX, btnBadges.top(), tabWidth, lastIDX == 2 ? 25 : 20);
+			align(btnGuide);
+			if (lastIDX != 2) btnGuide.icon().brightness(0.6f);
+			addToBack(btnGuide);
+			nextTabX = btnGuide.right() - 2;
+		}
 
 		StyledButton btnAlchemy =  new StyledButton(Chrome.Type.GREY_BUTTON_TR, ""){
 			@Override
@@ -222,7 +233,7 @@ public class JournalScene extends PixelScene {
 			}
 		};
 		btnAlchemy.icon(Icons.ALCHEMY.get());
-		btnAlchemy.setRect(btnGuide.right()-2, btnBadges.top(), pw/4f + 1.5f, lastIDX == 3 ? 25 : 20);
+		btnAlchemy.setRect(nextTabX, btnBadges.top(), tabWidth, lastIDX == 3 ? 25 : 20);
 		align(btnAlchemy);
 		if (lastIDX != 3) btnAlchemy.icon().brightness(0.6f);
 		addToBack(btnAlchemy);

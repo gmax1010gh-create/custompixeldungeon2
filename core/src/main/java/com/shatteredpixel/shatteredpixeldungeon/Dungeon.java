@@ -262,6 +262,26 @@ public class Dungeon {
 	}
 
 	/**
+	 * Check if current game is an original (normal) game run (slots 1-6),
+	 * excluding Custom, Randomizer, and Modded runs.
+	 */
+	public static boolean isOriginalGame() {
+		if (moddedRun || randomizerRun || isCustomRun() || isRandomizerRun()) {
+			return false;
+		}
+		int slot = GamesInProgress.curSlot;
+		if (GamesInProgress.isModdedSlot(slot)
+				|| GamesInProgress.isRandomizerSlot(slot)
+				|| GamesInProgress.isCustomSlot(slot)) {
+			return false;
+		}
+		if (SPDSettings.moddedMode() || SPDSettings.randomizerMode() || SPDSettings.customMode()) {
+			return false;
+		}
+		return !com.shatteredpixel.shatteredpixeldungeon.Customizations.isActiveCustomGameplay();
+	}
+
+	/**
 	 * Syncs current mode metadata (challenges, customizer mods, hero class, active mods, chaos) into customRunStats.
 	 */
 	private static void syncAchievementRunMetadata() {

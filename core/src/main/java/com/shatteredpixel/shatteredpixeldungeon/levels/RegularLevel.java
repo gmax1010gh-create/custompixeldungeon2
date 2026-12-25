@@ -606,37 +606,39 @@ public abstract class RegularLevel extends Level {
 			}
 		Random.popGenerator();
 
-		//guide pages
+		//guide pages (original game only)
 		Random.pushGenerator( Random.Long() );
-			Collection<String> allPages = Document.ADVENTURERS_GUIDE.pageNames();
-			ArrayList<String> missingPages = new ArrayList<>();
-			for ( String page : allPages){
-				if (!Document.ADVENTURERS_GUIDE.isPageFound(page)){
-					missingPages.add(page);
+			if (Dungeon.isOriginalGame()) {
+				Collection<String> allPages = Document.ADVENTURERS_GUIDE.pageNames();
+				ArrayList<String> missingPages = new ArrayList<>();
+				for ( String page : allPages){
+					if (!Document.ADVENTURERS_GUIDE.isPageFound(page)){
+						missingPages.add(page);
+					}
 				}
-			}
 
-			//a total of 6 pages drop randomly, the rest are specially dropped or are given at the start
-			missingPages.remove(Document.GUIDE_SEARCHING);
+				//a total of 6 pages drop randomly, the rest are specially dropped or are given at the start
+				missingPages.remove(Document.GUIDE_SEARCHING);
 
-			//chance to find a page is 0/25/50/75/100% for floors 1/2/3/4/5+
-			float dropChance = 0.25f*(Dungeon.depth-1);
-			if (!missingPages.isEmpty() && Random.Float() < dropChance){
-				GuidePage p = new GuidePage();
-				p.page(missingPages.get(0));
-				int cell = randomDropCell();
-				if (map[cell] == Terrain.HIGH_GRASS || map[cell] == Terrain.FURROWED_GRASS) {
-					map[cell] = Terrain.GRASS;
-					losBlocking[cell] = false;
+				//chance to find a page is 0/25/50/75/100% for floors 1/2/3/4/5+
+				float dropChance = 0.25f*(Dungeon.depth-1);
+				if (!missingPages.isEmpty() && Random.Float() < dropChance){
+					GuidePage p = new GuidePage();
+					p.page(missingPages.get(0));
+					int cell = randomDropCell();
+					if (map[cell] == Terrain.HIGH_GRASS || map[cell] == Terrain.FURROWED_GRASS) {
+						map[cell] = Terrain.GRASS;
+						losBlocking[cell] = false;
+					}
+					drop( p, cell );
 				}
-				drop( p, cell );
 			}
 		Random.popGenerator();
 
 		//lore pages
 		//TODO a fair bit going on here, I might want to refactor/externalize this in the future
 		Random.pushGenerator( Random.Long() );
-			if (Document.ADVENTURERS_GUIDE.allPagesFound()){
+			if (!Dungeon.isOriginalGame() || Document.ADVENTURERS_GUIDE.allPagesFound()){
 
 				int region = 1+(Dungeon.depth-1)/5;
 

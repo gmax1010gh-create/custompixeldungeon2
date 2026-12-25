@@ -121,10 +121,14 @@ public class WndJournal extends WndTabbed {
 		
 		resize(width, height);
 		
-		guideTab = new GuideTab();
-		add(guideTab);
-		guideTab.setRect(0, 0, width, height);
-		guideTab.updateList();
+		boolean showGuide = Dungeon.isOriginalGame();
+
+		if (showGuide) {
+			guideTab = new GuideTab();
+			add(guideTab);
+			guideTab.setRect(0, 0, width, height);
+			guideTab.updateList();
+		}
 		
 		alchemyTab = new AlchemyTab();
 		add(alchemyTab);
@@ -145,76 +149,82 @@ public class WndJournal extends WndTabbed {
 		badgesTab.setRect(0, 0, width, height);
 		badgesTab.updateList();
 		
-		Tab[] tabs = {
-				new IconTab( Icons.JOURNAL.get() ) {
-					protected void select( boolean value ) {
-						super.select( value );
-						notesTab.active = notesTab.visible = value;
-						if (value) last_index = 0;
-					}
+		ArrayList<Tab> tabList = new ArrayList<>();
+		tabList.add(new IconTab( Icons.JOURNAL.get() ) {
+			protected void select( boolean value ) {
+				super.select( value );
+				notesTab.active = notesTab.visible = value;
+				if (value) last_index = 0;
+			}
 
-					@Override
-					protected String hoverText() {
-						return Messages.get(notesTab, "title");
-					}
-				},
-				new IconTab( new ItemSprite(ItemSpriteSheet.MASTERY, null) ) {
-					protected void select( boolean value ) {
-						super.select( value );
-						guideTab.active = guideTab.visible = value;
-						if (value) last_index = 1;
-					}
-
-					@Override
-					protected String hoverText() {
-						return Messages.get(guideTab, "title");
-					}
-				},
-				new IconTab( Icons.ALCHEMY.get() ) {
-					protected void select( boolean value ) {
-						super.select( value );
-						alchemyTab.active = alchemyTab.visible = value;
-						if (value) last_index = 2;
-					}
-
-					@Override
-					protected String hoverText() {
-						return Messages.get(alchemyTab, "title");
-					}
-				},
-				new IconTab( Icons.CATALOG.get() ) {
-					protected void select( boolean value ) {
-						super.select( value );
-						catalogTab.active = catalogTab.visible = value;
-						if (value) last_index = 3;
-					}
-
-					@Override
-					protected String hoverText() {
-						return Messages.get(catalogTab, "title");
-					}
-				},
-				new IconTab( Icons.BADGES.get() ) {
-					protected void select( boolean value ) {
-						super.select( value );
-						badgesTab.active = badgesTab.visible = value;
-						if (value) last_index = 4;
-					}
-
-					@Override
-					protected String hoverText() {
-						return Messages.get(badgesTab, "title");
-					}
+			@Override
+			protected String hoverText() {
+				return Messages.get(notesTab, "title");
+			}
+		});
+		if (showGuide) {
+			tabList.add(new IconTab( new ItemSprite(ItemSpriteSheet.MASTERY, null) ) {
+				protected void select( boolean value ) {
+					super.select( value );
+					guideTab.active = guideTab.visible = value;
+					if (value) last_index = 1;
 				}
-		};
 
-		for (Tab tab : tabs) {
+				@Override
+				protected String hoverText() {
+					return Messages.get(guideTab, "title");
+				}
+			});
+		}
+		tabList.add(new IconTab( Icons.ALCHEMY.get() ) {
+			protected void select( boolean value ) {
+				super.select( value );
+				alchemyTab.active = alchemyTab.visible = value;
+				if (value) last_index = 2;
+			}
+
+			@Override
+			protected String hoverText() {
+				return Messages.get(alchemyTab, "title");
+			}
+		});
+		tabList.add(new IconTab( Icons.CATALOG.get() ) {
+			protected void select( boolean value ) {
+				super.select( value );
+				catalogTab.active = catalogTab.visible = value;
+				if (value) last_index = 3;
+			}
+
+			@Override
+			protected String hoverText() {
+				return Messages.get(catalogTab, "title");
+			}
+		});
+		tabList.add(new IconTab( Icons.BADGES.get() ) {
+			protected void select( boolean value ) {
+				super.select( value );
+				badgesTab.active = badgesTab.visible = value;
+				if (value) last_index = 4;
+			}
+
+			@Override
+			protected String hoverText() {
+				return Messages.get(badgesTab, "title");
+			}
+		});
+
+		for (Tab tab : tabList) {
 			add( tab );
 		}
 		
 		layoutTabs();
 		
-		select(last_index);
+		if (!showGuide) {
+			if (last_index == 1) last_index = 0;
+			select(last_index >= 2 ? last_index - 1 : 0);
+		} else {
+			select(last_index);
+		}
 
 		INSTANCE = this;
 	}
@@ -232,7 +242,7 @@ public class WndJournal extends WndTabbed {
 	@Override
 	public void offset(int xOffset, int yOffset) {
 		super.offset(xOffset, yOffset);
-		guideTab.layout();
+		if (guideTab != null) guideTab.layout();
 		alchemyTab.layout();
 		notesTab.layout();
 		catalogTab.layout();

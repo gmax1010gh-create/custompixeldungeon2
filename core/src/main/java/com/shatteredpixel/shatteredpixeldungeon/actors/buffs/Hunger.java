@@ -204,7 +204,7 @@ public class Hunger extends Buff implements Hero.Doom {
 
 					GLog.w( Messages.get(this, "onhungry") );
 
-					if (!Document.ADVENTURERS_GUIDE.isPageRead(Document.GUIDE_FOOD)){
+					if (Dungeon.isOriginalGame() && !Document.ADVENTURERS_GUIDE.isPageRead(Document.GUIDE_FOOD)){
 						GameScene.flashForDocument(Document.ADVENTURERS_GUIDE, Document.GUIDE_FOOD);
 					}
 

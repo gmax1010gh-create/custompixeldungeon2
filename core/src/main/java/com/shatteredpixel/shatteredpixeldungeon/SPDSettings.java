@@ -718,7 +718,7 @@ public class SPDSettings extends GameSettings {
 	}
 
 	public static boolean customMode() {
-		return getBoolean(KEY_CUSTOM_MODE, false);
+		return GameSettings.getBoolean(KEY_CUSTOM_MODE, false);
 	}
 
 	public static final String KEY_RANDOMIZER_MODE = "randomizer_mode";
@@ -743,7 +743,7 @@ public class SPDSettings extends GameSettings {
 	}
 
 	public static boolean randomizerMode() {
-		return getBoolean(KEY_RANDOMIZER_MODE, false);
+		return GameSettings.getBoolean(KEY_RANDOMIZER_MODE, false);
 	}
 
 	public static final String KEY_MODDED_MODE = "modded_mode";
@@ -768,7 +768,7 @@ public class SPDSettings extends GameSettings {
 	}
 
 	public static boolean moddedMode() {
-		return getBoolean(KEY_MODDED_MODE, false);
+		return GameSettings.getBoolean(KEY_MODDED_MODE, false);
 	}
 
 	public static void clearAllModes() {

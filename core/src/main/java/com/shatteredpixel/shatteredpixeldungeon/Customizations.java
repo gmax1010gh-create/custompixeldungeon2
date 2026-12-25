@@ -32,6 +32,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfUpgrade;
 import com.shatteredpixel.shatteredpixeldungeon.items.stones.Runestone;
 import com.watabou.utils.Bundle;
+import com.watabou.utils.GameSettings;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -268,9 +269,21 @@ public class Customizations {
 		}
 	}
 
+	private static boolean rawModdedMode() {
+		return GameSettings.getBoolean(SPDSettings.KEY_MODDED_MODE, false);
+	}
+
+	private static boolean rawRandomizerMode() {
+		return GameSettings.getBoolean(SPDSettings.KEY_RANDOMIZER_MODE, false);
+	}
+
+	private static boolean rawCustomMode() {
+		return GameSettings.getBoolean(SPDSettings.KEY_CUSTOM_MODE, false);
+	}
+
 	public static boolean isActiveCustomGameplay() {
-		if (SPDSettings.moddedMode() || SPDSettings.randomizerMode()) return false;
-		if (!SPDSettings.customMode() && activeSnapshot == null) return false;
+		if (rawModdedMode() || rawRandomizerMode()) return false;
+		if (!rawCustomMode() && activeSnapshot == null) return false;
 		if (hasActiveEnabledMods()) return false;
 		return true;
 	}
@@ -366,7 +379,7 @@ public class Customizations {
 	}
 
 	public static String theme() {
-		if (SPDSettings.moddedMode() || SPDSettings.randomizerMode()) return "default";
+		if (rawModdedMode() || rawRandomizerMode()) return "default";
 		if (activeSnapshot != null && !hasActiveEnabledMods()) {
 			if (activeSnapshot.theme != null) return activeSnapshot.theme;
 			String t = activeSnapshot.strings.get(KEY_THEME);
@@ -380,27 +393,27 @@ public class Customizations {
 	// =========================================================================
 
 	public static boolean hasActive() {
-		return activeSnapshot != null && !SPDSettings.moddedMode() && !SPDSettings.randomizerMode();
+		return activeSnapshot != null && !rawModdedMode() && !rawRandomizerMode();
 	}
 
 	public static Boolean overrideBool(String key) {
-		if (activeSnapshot == null || SPDSettings.moddedMode() || SPDSettings.randomizerMode() || CustomizationKeys.isGlobalPreference(key)) return null;
-		if (KEY_CUSTOM_MODE.equals(key) || SPDSettings.KEY_MODDED_MODE.equals(key) || SPDSettings.KEY_RANDOMIZER_MODE.equals(key)) return null;
+		if (key == null || KEY_CUSTOM_MODE.equals(key) || SPDSettings.KEY_MODDED_MODE.equals(key) || SPDSettings.KEY_RANDOMIZER_MODE.equals(key)) return null;
+		if (activeSnapshot == null || CustomizationKeys.isGlobalPreference(key) || rawModdedMode() || rawRandomizerMode()) return null;
 		return activeSnapshot.bools.get(key);
 	}
 
 	public static Integer overrideInt(String key) {
-		if (activeSnapshot == null || SPDSettings.moddedMode() || SPDSettings.randomizerMode() || CustomizationKeys.isGlobalPreference(key)) return null;
+		if (key == null || activeSnapshot == null || CustomizationKeys.isGlobalPreference(key) || rawModdedMode() || rawRandomizerMode()) return null;
 		return activeSnapshot.ints.get(key);
 	}
 
 	public static Float overrideFloat(String key) {
-		if (activeSnapshot == null || SPDSettings.moddedMode() || SPDSettings.randomizerMode() || CustomizationKeys.isGlobalPreference(key)) return null;
+		if (key == null || activeSnapshot == null || CustomizationKeys.isGlobalPreference(key) || rawModdedMode() || rawRandomizerMode()) return null;
 		return activeSnapshot.floats.get(key);
 	}
 
 	public static String overrideString(String key) {
-		if (activeSnapshot == null || SPDSettings.moddedMode() || SPDSettings.randomizerMode() || CustomizationKeys.isGlobalPreference(key)) return null;
+		if (key == null || activeSnapshot == null || CustomizationKeys.isGlobalPreference(key) || rawModdedMode() || rawRandomizerMode()) return null;
 		if (SPDSettings.KEY_THEME.equals(key)) {
 			if (activeSnapshot.theme != null) return activeSnapshot.theme;
 			return activeSnapshot.strings.get(SPDSettings.KEY_THEME);

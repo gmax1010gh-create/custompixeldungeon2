@@ -83,8 +83,10 @@ public class SurpriseEvents {
 			eventCooldown = COOLDOWNS[idx];
 			if (Dungeon.customRunStats != null) {
 				Dungeon.customRunStats.surpriseEventsSurvived++;
-				com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock
-						.checkAndUnlockLive(Dungeon.customRunStats, Dungeon.customRunConfig);
+				try {
+					com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock
+							.checkAndUnlockLive(Dungeon.customRunStats, Dungeon.customRunConfig);
+				} catch (Throwable ignored) {}
 			}
 		}
 	}

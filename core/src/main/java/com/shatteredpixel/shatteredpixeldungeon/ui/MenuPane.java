@@ -219,6 +219,9 @@ public class MenuPane extends Component {
 	}
 
 	public void flashForPage( Document doc, String page ){
+		if (doc == Document.ADVENTURERS_GUIDE && !Dungeon.isOriginalGame()) {
+			return;
+		}
 		btnJournal.flashingDoc = doc;
 		btnJournal.flashingPage = page;
 	}
@@ -328,7 +331,9 @@ public class MenuPane extends Component {
 			time = 0;
 			keyIcon.am = journalIcon.am = 1;
 			if (flashingPage != null){
-				if (flashingDoc == Document.ALCHEMY_GUIDE){
+				if (flashingDoc == Document.ADVENTURERS_GUIDE && !Dungeon.isOriginalGame()) {
+					GameScene.show( new WndJournal() );
+				} else if (flashingDoc == Document.ALCHEMY_GUIDE){
 					WndJournal.last_index = 2;
 					GameScene.show( new WndJournal() );
 				} else if (flashingDoc.pageNames().contains(flashingPage)){

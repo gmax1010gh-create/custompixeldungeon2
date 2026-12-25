@@ -197,11 +197,12 @@ public class InterlevelScene extends PixelScene {
 
 		int loadingCenter = 400;
 
+		String defaultLoadingAsset;
 		// for portrait users, each run the splashes change what details they focus on
 		Random.pushGenerator(seed + lastRegion);
 		switch (lastRegion) {
 			case 1:
-				loadingAsset = Assets.Splashes.getSplash(Assets.Splashes.SEWERS);
+				defaultLoadingAsset = Assets.Splashes.SEWERS;
 				switch (Random.Int(2)) {
 					case 0:
 						loadingCenter = 180;
@@ -212,7 +213,7 @@ public class InterlevelScene extends PixelScene {
 				}
 				break;
 			case 2:
-				loadingAsset = Assets.Splashes.getSplash(Assets.Splashes.PRISON);
+				defaultLoadingAsset = Assets.Splashes.PRISON;
 				switch (Random.Int(3)) {
 					case 0:
 						loadingCenter = 190;
@@ -223,7 +224,7 @@ public class InterlevelScene extends PixelScene {
 				}
 				break;
 			case 3:
-				loadingAsset = Assets.Splashes.getSplash(Assets.Splashes.CAVES);
+				defaultLoadingAsset = Assets.Splashes.CAVES;
 				switch (Random.Int(3)) {
 					case 0:
 						loadingCenter = 340;
@@ -234,7 +235,7 @@ public class InterlevelScene extends PixelScene {
 				}
 				break;
 			case 4:
-				loadingAsset = Assets.Splashes.getSplash(Assets.Splashes.CITY);
+				defaultLoadingAsset = Assets.Splashes.CITY;
 				switch (Random.Int(3)) {
 					case 0:
 						loadingCenter = 275;
@@ -246,7 +247,7 @@ public class InterlevelScene extends PixelScene {
 				break;
 			case 5:
 			default:
-				loadingAsset = Assets.Splashes.getSplash(Assets.Splashes.HALLS);
+				defaultLoadingAsset = Assets.Splashes.HALLS;
 				switch (Random.Int(3)) {
 					case 0:
 						loadingCenter = 145;
@@ -257,6 +258,7 @@ public class InterlevelScene extends PixelScene {
 				}
 				break;
 		}
+		loadingAsset = Assets.Splashes.getSplash(defaultLoadingAsset);
 		Random.popGenerator();
 
 		if (DeviceCompat.isDebug()) {
@@ -268,13 +270,32 @@ public class InterlevelScene extends PixelScene {
 		int w = (int) (Camera.main.width - insets.left - insets.right);
 		int h = (int) (Camera.main.height - insets.top - insets.bottom);
 
-		background = new Image(loadingAsset);
+		try {
+			background = new Image(loadingAsset);
+		} catch (Throwable t) {
+			ShatteredPixelDungeon.reportException(t);
+			background = null;
+		}
+		if (background == null || background.texture == null || background.height <= 0) {
+			if (!defaultLoadingAsset.equals(loadingAsset)) {
+				try {
+					background = new Image(defaultLoadingAsset);
+				} catch (Throwable t) {
+					ShatteredPixelDungeon.reportException(t);
+					background = null;
+				}
+			}
+		}
+		if (background == null || background.texture == null || background.height <= 0) {
+			background = new Image(TextureCache.createSolid(0xFF1A1A22), 0, 0, 800, 450);
+		}
 		background.scale.set(Camera.main.height / background.height);
 
+		float scaledCenter = loadingCenter * (background.width / 800f);
 		if (Camera.main.width >= background.width()) {
 			background.x = (Camera.main.width - background.width()) / 2f;
 		} else {
-			background.x = Camera.main.width / 2f - loadingCenter * background.scale.x;
+			background.x = Camera.main.width / 2f - scaledCenter * background.scale.x;
 			background.x = GameMath.gate(Camera.main.width - background.width(), background.x, 0);
 		}
 		background.y = (Camera.main.height - background.height()) / 2f;
@@ -694,8 +715,10 @@ public class InterlevelScene extends PixelScene {
 			if (level instanceof com.shatteredpixel.shatteredpixeldungeon.levels.VaultLevel) {
 				Dungeon.customRunStats.onVaultEntered();
 			}
-			com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock
-					.checkAndUnlockLive(Dungeon.customRunStats, Dungeon.customRunConfig);
+			try {
+				com.shatteredpixel.shatteredpixeldungeon.customruns.AchievementUnlock
+						.checkAndUnlockLive(Dungeon.customRunStats, Dungeon.customRunConfig);
+			} catch (Throwable ignored) {}
 		}
 		if (Dungeon.isRandomizerRun() && level != null) {
 			com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.RandomizationCoordinator
