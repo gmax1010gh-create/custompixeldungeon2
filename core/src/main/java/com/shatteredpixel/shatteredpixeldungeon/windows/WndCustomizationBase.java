@@ -106,6 +106,8 @@ public abstract class WndCustomizationBase extends Window {
 	private final Icons windowIcon;
 
 	private boolean compact;
+	private RenderedTextBlock titleTxt;
+	private float titleLeftPos;
 	private RenderedTextBlock modifiedBadge;
 	private ExitButton btnExit;
 
@@ -274,27 +276,38 @@ public abstract class WndCustomizationBase extends Window {
 	 * Subclasses MUST call this at the end of their constructor.
 	 */
 	protected final void initUI() {
-		Camera cam = Camera.main != null ? Camera.main : PixelScene.uiCamera;
-
-		RectF all = Game.platform.getSafeInsets(PlatformSupport.INSET_ALL);
+		// Always size relative to the UI camera / Window camera zoom (PixelScene.defaultZoom),
+		// never Camera.main (which in GameScene is the zoomed dungeon world camera!).
 		RectF blk = Game.platform.getSafeInsets(PlatformSupport.INSET_BLK);
-		all.left = blk.left;
-		all.right = blk.right;
-		RectF scaled = all.scale(1f / PixelScene.defaultZoom);
+		float zoom = PixelScene.defaultZoom > 0 ? PixelScene.defaultZoom : 1f;
+		int screenW = (int) (Game.width - blk.left - blk.right);
+		int screenH = (int) (Game.height - blk.top - blk.bottom);
+		int availW = Math.max(100, (int) (screenW / zoom));
+		int availH = Math.max(120, (int) (screenH / zoom));
 
-		int availW = Math.max(120, (int) (cam.width - scaled.left - scaled.right));
-		int availH = Math.max(140, (int) (cam.height - scaled.top - scaled.bottom));
+		if (PixelScene.uiCamera != null && PixelScene.uiCamera.width > 0 && PixelScene.uiCamera.height > 0) {
+			RectF scaled = new RectF(blk).scale(1f / zoom);
+			int uiW = Math.max(100, (int) (PixelScene.uiCamera.width - scaled.left - scaled.right));
+			int uiH = Math.max(120, (int) (PixelScene.uiCamera.height - scaled.top - scaled.bottom));
+			availW = Math.min(availW, uiW);
+			availH = Math.min(availH, uiH);
+		}
+
+		int chromeHor = chrome != null ? chrome.marginHor() : 10;
+		int chromeVer = chrome != null ? chrome.marginVer() : 10;
+		int maxSafeW = Math.max(100, availW - chromeHor - 4);
+		int maxSafeH = Math.max(120, availH - chromeVer - 8);
 
 		compact = availW < 210;
 
 		int w;
 		int h;
 		if (compact) {
-			w = Math.max(120, Math.min(availW - 8, 200));
-			h = Math.max(140, Math.min((int) (availH * 0.90f), availH - 12));
+			w = Math.min(maxSafeW, 200);
+			h = Math.min(maxSafeH, Math.max(120, (int) (availH * 0.90f)));
 		} else {
-			w = Math.max(210, Math.min((int) (availW * 0.88f), getPreferredMaxWidth()));
-			h = Math.max(140, Math.min((int) (availH * 0.88f), getPreferredMaxHeight()));
+			w = Math.min(maxSafeW, Math.max(210, Math.min((int) (availW * 0.88f), getPreferredMaxWidth())));
+			h = Math.min(maxSafeH, Math.max(140, Math.min((int) (availH * 0.88f), getPreferredMaxHeight())));
 		}
 		resize(w, h);
 
@@ -361,13 +374,14 @@ public abstract class WndCustomizationBase extends Window {
 		add(modifiedBadge);
 
 		// Title
-		RenderedTextBlock titleTxt = PixelScene.renderTextBlock(windowTitle, compact ? 8 : 9);
+		titleLeftPos = titleLeft;
+		titleTxt = PixelScene.renderTextBlock(windowTitle, compact ? 7 : 9);
 		titleTxt.hardlight(TITLE_COLOR);
-		float maxTitleW = Math.max(40, btnExit.left() - titleLeft - (compact ? 26 : 44));
+		float maxTitleW = Math.max(32, btnExit.left() - titleLeftPos - (compact ? 32 : 48));
 		if (titleTxt.width() > maxTitleW) {
 			titleTxt.maxWidth((int) maxTitleW);
 		}
-		titleTxt.setPos(titleLeft, (HEADER_H - titleTxt.height()) / 2f);
+		titleTxt.setPos(titleLeftPos, (HEADER_H - titleTxt.height()) / 2f);
 		PixelScene.align(titleTxt);
 		add(titleTxt);
 	}
@@ -659,6 +673,13 @@ public abstract class WndCustomizationBase extends Window {
 				btnExit.left() - modifiedBadge.width() - 4,
 				(HEADER_H - modifiedBadge.height()) / 2f);
 		PixelScene.align(modifiedBadge);
+
+		if (titleTxt != null) {
+			float maxTitleW = Math.max(24, modifiedBadge.left() - titleLeftPos - 3);
+			titleTxt.maxWidth((int) maxTitleW);
+			titleTxt.setPos(titleLeftPos, (HEADER_H - titleTxt.height()) / 2f);
+			PixelScene.align(titleTxt);
+		}
 	}
 
 	// =========================================================================

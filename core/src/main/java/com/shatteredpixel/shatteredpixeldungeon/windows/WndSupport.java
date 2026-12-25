@@ -10,17 +10,21 @@ import com.watabou.utils.RectF;
 public class WndSupport extends Window {
     public WndSupport() {
         super();
-        // CRITICAL FIX: Camera.main null check with PixelScene.uiCamera fallback
-        Camera cam = Camera.main != null ? Camera.main : PixelScene.uiCamera;
+        Camera cam = PixelScene.uiCamera != null ? PixelScene.uiCamera : Camera.main;
 
         RectF all = com.watabou.noosa.Game.platform.getSafeInsets(PlatformSupport.INSET_ALL);
         RectF blk = com.watabou.noosa.Game.platform.getSafeInsets(PlatformSupport.INSET_BLK);
         all.left = blk.left; all.right = blk.right;
-        RectF scaled = all.scale(1f/PixelScene.defaultZoom);
-        int availW = (int)(cam.width - scaled.left - scaled.right);
-        int availH = (int)(cam.height - scaled.top - scaled.bottom);
-        int w = (int)(availW * 0.8f);
-        int h = (int)(availH * 0.8f);
+        float zoom = PixelScene.defaultZoom > 0 ? PixelScene.defaultZoom : 1f;
+        RectF scaled = all.scale(1f / zoom);
+        int rawW = cam != null && cam.width > 0 ? cam.width : (int) (com.watabou.noosa.Game.width / zoom);
+        int rawH = cam != null && cam.height > 0 ? cam.height : (int) (com.watabou.noosa.Game.height / zoom);
+        int availW = Math.max(100, (int) (rawW - scaled.left - scaled.right));
+        int availH = Math.max(120, (int) (rawH - scaled.top - scaled.bottom));
+        int chromeHor = chrome != null ? chrome.marginHor() : 10;
+        int chromeVer = chrome != null ? chrome.marginVer() : 10;
+        int w = Math.min(Math.max(100, availW - chromeHor - 4), (int) (availW * 0.8f));
+        int h = Math.min(Math.max(120, availH - chromeVer - 8), (int) (availH * 0.8f));
         resize(w, h);
         // Add content for support here
         ExitButton btnExit = new ExitButton() {

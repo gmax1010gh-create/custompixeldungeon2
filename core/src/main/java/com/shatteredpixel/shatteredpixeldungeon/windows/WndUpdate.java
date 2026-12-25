@@ -50,8 +50,17 @@ public class WndUpdate extends Window {
     public WndUpdate(AvailableUpdateData update) {
         super();
 
-        int maxW = Camera.main != null ? Math.min(200, Math.max(120, Camera.main.width - 16)) : 120;
-        int maxH = Camera.main != null ? Math.max(140, Camera.main.height - 24) : 200;
+        float zoom = PixelScene.defaultZoom > 0 ? PixelScene.defaultZoom : 1f;
+        int availW = PixelScene.uiCamera != null && PixelScene.uiCamera.width > 0
+                ? PixelScene.uiCamera.width
+                : (int) (com.watabou.noosa.Game.width / zoom);
+        int availH = PixelScene.uiCamera != null && PixelScene.uiCamera.height > 0
+                ? PixelScene.uiCamera.height
+                : (int) (com.watabou.noosa.Game.height / zoom);
+        int chromeHor = chrome != null ? chrome.marginHor() : 10;
+        int chromeVer = chrome != null ? chrome.marginVer() : 10;
+        int maxW = Math.min(200, Math.max(100, availW - chromeHor - 8));
+        int maxH = Math.max(120, availH - chromeVer - 16);
         int w = maxW;
 
         // Title with icon
