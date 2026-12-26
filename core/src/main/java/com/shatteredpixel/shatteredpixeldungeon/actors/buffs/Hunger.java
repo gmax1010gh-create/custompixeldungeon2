@@ -107,7 +107,7 @@ public class Hunger extends Buff implements Hero.Doom {
 		if (Dungeon.level.locked
 				|| Dungeon.level instanceof VaultLevel
 				|| target.buff(WellFed.class) != null
-				|| SPDSettings.intro()
+				|| (SPDSettings.intro() && Dungeon.isOriginalGame())
 				|| target.buff(ScrollOfChallenge.ChallengeArena.class) != null
 				|| com.shatteredpixel.shatteredpixeldungeon.Customizations.heroInfiniteHunger()){
 			spend(TICK);

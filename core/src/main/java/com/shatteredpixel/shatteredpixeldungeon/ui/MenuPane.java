@@ -349,7 +349,7 @@ public class MenuPane extends Component {
 						@Override
 						public void hide() {
 							super.hide();
-							if (SPDSettings.intro()){
+							if (SPDSettings.intro() && Dungeon.isOriginalGame()){
 								GameScene.endIntro();
 							}
 						}
