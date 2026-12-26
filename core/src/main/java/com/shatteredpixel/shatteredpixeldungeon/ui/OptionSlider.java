@@ -310,6 +310,9 @@ public abstract class OptionSlider extends Component {
 
 			@Override
 			protected void onPointerDown(PointerEvent event) {
+				if (!OptionSlider.this.exists || !OptionSlider.this.alive || OptionSlider.this.parent == null) {
+					return;
+				}
 				pressed = true;
 				dragStartVal = selectedVal;
 				PointF p = camera().screenToCamera((int) event.current.x, (int) event.current.y);
@@ -329,6 +332,9 @@ public abstract class OptionSlider extends Component {
 			protected void onPointerUp(PointerEvent event) {
 				if (pressed) {
 					pressed = false;
+					if (!OptionSlider.this.exists || !OptionSlider.this.alive || OptionSlider.this.parent == null) {
+						return;
+					}
 					applyThemeKnobTint();
 
 					if (event != null && event.type == PointerEvent.Type.CANCEL) {
@@ -356,6 +362,10 @@ public abstract class OptionSlider extends Component {
 			@Override
 			protected void onDrag(PointerEvent event) {
 				if (pressed) {
+					if (!OptionSlider.this.exists || !OptionSlider.this.alive || OptionSlider.this.parent == null) {
+						pressed = false;
+						return;
+					}
 					PointF p = camera().screenToCamera((int) event.current.x, (int) event.current.y);
 					sliderNode.x = GameMath.gate(sliderBG.x - sliderNode.width() / 2f,
 							p.x - sliderNode.width() / 2f,

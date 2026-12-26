@@ -138,7 +138,7 @@ public class ModificationsScene extends PixelScene {
     }
 
     private void rebuildBody() {
-        bodyContent.clear();
+        bodyContent.destroyAll();
 
         ModRegistry registry = ModRegistry.getInstance();
         List<Mod> enabledMods = registry.getEnabledModsInLoadOrder();

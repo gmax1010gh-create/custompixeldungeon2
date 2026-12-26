@@ -134,6 +134,7 @@ public abstract class WndCustomizationBase extends Window {
 
 	private Runnable onDismissCallback;
 	private boolean dismissNotified = false;
+	private boolean destroyed = false;
 
 	// Tracked bindings for automatic refreshAll() & modified-count detection
 	private interface ControlBinding {
@@ -538,13 +539,13 @@ public abstract class WndCustomizationBase extends Window {
 	 * Clears and rebuilds the active scrollable content (respecting the Custom Mode gate).
 	 */
 	public void rebuildContent() {
-		if (scrollContent == null || scrollPane == null) return;
+		if (destroyed || scrollContent == null || scrollPane == null) return;
 
 		bindings.clear();
 		lastSlider = null;
 		lastCheckBox = null;
 		lastDropdown = null;
-		scrollContent.clear();
+		scrollContent.destroyAll();
 
 		float cw = contentWidth();
 		float contentH;
@@ -649,6 +650,7 @@ public abstract class WndCustomizationBase extends Window {
 	 * Refresh all bound controls in-place from SPDSettings without tearing down scroll position.
 	 */
 	public void refreshAll() {
+		if (destroyed) return;
 		for (ControlBinding b : bindings) {
 			b.refresh();
 		}
@@ -660,7 +662,7 @@ public abstract class WndCustomizationBase extends Window {
 	 * Update the header modified-count pill ("3 mod" / "Default").
 	 */
 	public void updateModifiedBadge() {
-		if (modifiedBadge == null || btnExit == null) return;
+		if (destroyed || modifiedBadge == null || btnExit == null) return;
 		int count = getModifiedCount();
 		if (count > 0) {
 			modifiedBadge.text(count + (compact ? " mod" : " modified"));
@@ -823,6 +825,7 @@ public abstract class WndCustomizationBase extends Window {
 		OptionSlider slider = new OptionSlider("", minLabel, maxLabel, 0, maxIdx, OptionSlider.SliderType.NONE) {
 			@Override
 			protected void onChange() {
+				if (destroyed) return;
 				float newVal = roundToStep(minVal + getSelectedValue() * safeStep, safeStep);
 				newVal = Math.max(minVal, Math.min(maxVal, newVal));
 				if (onChange != null) {
@@ -930,6 +933,7 @@ public abstract class WndCustomizationBase extends Window {
 		OptionSlider slider = new OptionSlider("", minLabel, maxLabel, 0, maxIdx, OptionSlider.SliderType.NONE) {
 			@Override
 			protected void onChange() {
+				if (destroyed) return;
 				int newVal = Math.max(minVal, Math.min(maxVal, minVal + getSelectedValue() * safeStep));
 				if (onChange != null) {
 					onChange.accept(newVal);
@@ -1331,7 +1335,10 @@ public abstract class WndCustomizationBase extends Window {
 
 	@Override
 	public void destroy() {
+		destroyed = true;
 		super.destroy();
+		modifiedBadge = null;
+		titleTxt = null;
 		if (tabCycleListener != null) {
 			KeyEvent.removeKeyListener(tabCycleListener);
 			tabCycleListener = null;

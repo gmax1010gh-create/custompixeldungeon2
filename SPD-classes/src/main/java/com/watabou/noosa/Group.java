@@ -292,6 +292,23 @@ public class Group extends Gizmo {
 		members.clear();
 		length = 0;
 	}
+
+	/**
+	 * Destroys every member before clearing the group, ensuring nested PointerArea
+	 * and KeyEvent listeners are unregistered instead of leaking on UI rebuilds.
+	 */
+	public synchronized void destroyAll() {
+		if (members == null || length == 0) return;
+		for (int i = 0; i < length; i++) {
+			Gizmo g = members.get(i);
+			if (g != null) {
+				g.parent = null;
+				g.destroy();
+			}
+		}
+		members.clear();
+		length = 0;
+	}
 	
 	public synchronized Gizmo bringToFront( Gizmo g ) {
 		if (members.contains( g )) {

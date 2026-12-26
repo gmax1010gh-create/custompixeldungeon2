@@ -431,7 +431,7 @@ public class RandomizerScene extends PixelScene {
 	}
 
 	private void buildOptions() {
-		content.clear();
+		content.destroyAll();
 		float y = 1f;
 
 		if (twoColumn) {

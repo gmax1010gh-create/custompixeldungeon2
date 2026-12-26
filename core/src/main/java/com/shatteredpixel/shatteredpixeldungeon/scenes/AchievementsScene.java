@@ -390,7 +390,7 @@ public class AchievementsScene extends PixelScene {
 	}
 
 	private void rebuildAchievementsList(boolean scrollToTop) {
-		content.clear();
+		content.destroyAll();
 		cardHits.clear();
 
 		float w = listWidth;
