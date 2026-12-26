@@ -1,0 +1,101 @@
+name: Build Windows MSI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    paths:
+      - '.github/workflows/build-windows-msi.yml'
+      - 'core/**'
+      - 'desktop/**'
+      - 'SPD-classes/**'
+      - 'services/**'
+      - 'build.gradle'
+
+jobs:
+  build-msi:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Ensure WiX Toolset v3 is available
+        shell: pwsh
+        run: |
+          if (-not (Get-Command candle.exe -ErrorAction SilentlyContinue)) {
+            $wixBin = Get-ChildItem "C:\Program Files (x86)\WiX Toolset v3*\bin" -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $wixBin) {
+              choco install wixtoolset -y --no-progress
+              $wixBin = Get-ChildItem "C:\Program Files (x86)\WiX Toolset v3*\bin" -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
+            }
+            if (-not $wixBin) {
+              throw "WiX Toolset v3 bin directory not found after install."
+            }
+            Write-Host "Using WiX at $($wixBin.FullName)"
+            echo "$($wixBin.FullName)" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          } else {
+            Write-Host "WiX candle.exe already on PATH: $((Get-Command candle.exe).Source)"
+          }
+
+      - name: Build desktop fat JAR
+        shell: pwsh
+        run: .\gradlew.bat :desktop:release --no-daemon
+
+      - name: Build Windows MSI installer with jpackage
+        shell: pwsh
+        run: |
+          $jar = Get-ChildItem "desktop\build\libs\desktop-*.jar" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $jar) { throw "Desktop JAR not found in desktop\build\libs\" }
+
+          $buildGradle = Get-Content "build.gradle" -Raw
+          if ($buildGradle -match "appVersionName\s*=\s*'(\d+\.\d+\.\d+)") {
+            $appVer = $Matches[1]
+          } else {
+            $appVer = "2.3.0"
+          }
+
+          $inputDir = "desktop\build\jpackage-input"
+          $outDir = "desktop\build\msi"
+          Remove-Item -Recurse -Force $inputDir, $outDir -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $inputDir, $outDir | Out-Null
+          Copy-Item $jar.FullName -Destination $inputDir
+
+          $jpackage = Join-Path $env:JAVA_HOME "bin\jpackage.exe"
+          & $jpackage `
+            --type msi `
+            --name "Custom Pixel Dungeon 2" `
+            --app-version $appVer `
+            --vendor "Custom Pixel Dungeon Team" `
+            --description "Custom Pixel Dungeon 2" `
+            --input $inputDir `
+            --main-jar $jar.Name `
+            --main-class "com.shatteredpixel.shatteredpixeldungeon.desktop.DesktopLauncher" `
+            --icon "desktop\src\main\assets\icons\windows.ico" `
+            --dest $outDir `
+            --add-modules "java.base,java.desktop,java.logging,jdk.unsupported,jdk.crypto.cryptoki,jdk.crypto.ec,jdk.management" `
+            --jlink-options "--strip-debug --compress 2 --no-header-files --no-man-pages --strip-native-commands" `
+            --java-options "-XX:+IgnoreUnrecognizedVMOptions" `
+            --win-dir-chooser `
+            --win-shortcut `
+            --win-menu `
+            --win-menu-group "Custom Pixel Dungeon 2" `
+            --win-upgrade-uuid "d9e1a4a2-7c43-4f2b-9b7a-8e3e2c61b5a1"
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "jpackage failed with exit code $LASTEXITCODE"
+          }
+          Get-ChildItem $outDir | Format-Table Name, Length
+
+      - name: Upload MSI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-msi
+          path: desktop/build/msi/*.msi
+          retention-days: 30
