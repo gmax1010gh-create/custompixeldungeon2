@@ -268,6 +268,18 @@ public class WndActiveRandomizations extends WndCustomizationBase {
 			for (String desc : descriptions) {
 				if (desc == null || desc.trim().isEmpty()) continue;
 
+				if (Dungeon.isRandomizerRun() && Dungeon.depth > 0) {
+					if (desc.startsWith("Random Level Sizes") && rand.randomLevelSize) {
+						float rolledSize = com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.MechanicalRandomizer
+								.getRandomizedLevelSize(rand, seed, Dungeon.depth);
+						desc = String.format(Locale.ROOT, "Random Level Sizes (Floor %d: %.1fx)", Dungeon.depth, rolledSize);
+					} else if (desc.startsWith("Random Hunger Rate") && rand.randomHunger) {
+						float rolledHunger = com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.MechanicalRandomizer
+								.getRandomizedHungerRate(rand, seed, Dungeon.depth);
+						desc = String.format(Locale.ROOT, "Random Hunger Rate (Floor %d: %.1fx)", Dungeon.depth, rolledHunger);
+					}
+				}
+
 				RenderedTextBlock itemTxt = PixelScene.renderTextBlock(desc, isCompact() ? 6 : 7);
 				itemTxt.hardlight(0xFFEAE4F5);
 				itemTxt.maxWidth((int) Math.max(40f, cw - 12f));

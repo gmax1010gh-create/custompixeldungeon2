@@ -136,20 +136,43 @@ public class MechanicalRandomizer {
     // ========================================================================
 
     /**
-     * Returns the exact hunger rate multiplier (0.0f = no hunger, 1.0f = normal, up to 3.0f).
+     * Returns the deterministic per-floor hunger rate multiplier.
+     * When randomHunger is enabled, rolls a seeded value in [0.5x, 2.5x] (step 0.1x) per floor.
+     * Never disables hunger (returns 1.0f when disabled).
+     */
+    public static float getRandomizedHungerRate(CustomRunConfig.RandomizationModifiers rand, long seed, int depth) {
+        if (rand == null || !rand.randomHunger) {
+            return 1.0f;
+        }
+        int safeDepth = Math.max(0, depth);
+        long mixed = seed ^ (safeDepth * 0x9E3779B97F4A7C15L) ^ 0x517CC1B727220A95L;
+        java.util.Random rng = new java.util.Random(mixed);
+        int step = rng.nextInt(21); // 0..20 => 0.5x..2.5x
+        return Math.round((0.5f + step * 0.1f) * 10f) / 10f;
+    }
+
+    /**
+     * Returns the deterministic per-floor level size multiplier.
+     * When randomLevelSize is enabled, rolls a seeded value in [0.6x, 1.8x] (step 0.1x) per floor.
+     * Returns 1.0f when disabled.
+     */
+    public static float getRandomizedLevelSize(CustomRunConfig.RandomizationModifiers rand, long seed, int depth) {
+        if (rand == null || !rand.randomLevelSize) {
+            return 1.0f;
+        }
+        int safeDepth = Math.max(0, depth);
+        long mixed = seed ^ (safeDepth * 0x9E3779B97F4A7C15L) ^ 0xBF58476D1CE4E5B9L;
+        java.util.Random rng = new java.util.Random(mixed);
+        int step = rng.nextInt(13); // 0..12 => 0.6x..1.8x
+        return Math.round((0.6f + step * 0.1f) * 10f) / 10f;
+    }
+
+    /**
+     * Returns the hunger rate multiplier for the current floor (1.0f when toggle is off).
      */
     public static float getHungerMultiplier(CustomRunConfig.RandomizationModifiers rand) {
-        if (rand == null) {
-            return 1.0f;
-        }
-        float rate = rand.randomHungerRate;
-        if (Float.isNaN(rate) || Float.isInfinite(rate)) {
-            return 1.0f;
-        }
-        if (rate <= 0.01f) {
-            return 0.0f;
-        }
-        return Math.max(0.0f, Math.min(3.0f, rate));
+        return getRandomizedHungerRate(rand, com.shatteredpixel.shatteredpixeldungeon.Dungeon.seed,
+                com.shatteredpixel.shatteredpixeldungeon.Dungeon.depth);
     }
 
     public static float calculateHungerStep(float baseStep, CustomRunConfig.RandomizationModifiers rand) {

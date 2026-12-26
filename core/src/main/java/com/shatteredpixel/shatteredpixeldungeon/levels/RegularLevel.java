@@ -133,13 +133,15 @@ public abstract class RegularLevel extends Level {
 			standards = (int)Math.ceil(standards * 1.5f);
 		}
 
-		// Apply random level size multiplier if enabled (true shrinking 0.6x..0.99x and expansion 1.01x..2.0x)
+		// Apply randomized per-floor level size multiplier (0.6x..1.8x, seeded per floor)
 		float randSizeMult = 1.0f;
 		if (Dungeon.isRandomizerRun() && Dungeon.customRunConfig != null
-				&& Dungeon.customRunConfig.randomization != null) {
-			float rawMult = Dungeon.customRunConfig.randomization.randomLevelSizes;
-			if (rawMult > 0f && Math.abs(rawMult - 1.0f) > 0.01f) {
-				randSizeMult = Math.max(0.6f, Math.min(2.0f, rawMult));
+				&& Dungeon.customRunConfig.randomization != null
+				&& Dungeon.customRunConfig.randomization.randomLevelSize) {
+			float rolled = com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.MechanicalRandomizer
+					.getRandomizedLevelSize(Dungeon.customRunConfig.randomization, Dungeon.seed, Dungeon.depth);
+			if (Math.abs(rolled - 1.0f) > 0.01f) {
+				randSizeMult = Math.max(0.6f, Math.min(1.8f, rolled));
 				standards = Math.max(2, Math.round(standards * randSizeMult));
 			}
 		}

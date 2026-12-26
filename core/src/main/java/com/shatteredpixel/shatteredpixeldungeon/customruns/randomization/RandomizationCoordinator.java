@@ -288,7 +288,9 @@ public class RandomizationCoordinator {
 
     public float getLevelSizeMultiplier() {
         if (!isActive() || rand == null) return 1.0f;
-        return rand.randomLevelSizes;
+        return MechanicalRandomizer.getRandomizedLevelSize(rand,
+                com.shatteredpixel.shatteredpixeldungeon.Dungeon.seed,
+                com.shatteredpixel.shatteredpixeldungeon.Dungeon.depth);
     }
 
     public Mob getRandomMob(int depth) {

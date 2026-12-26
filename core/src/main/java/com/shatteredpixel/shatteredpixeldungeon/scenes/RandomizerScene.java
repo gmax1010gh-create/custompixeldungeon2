@@ -562,31 +562,9 @@ public class RandomizerScene extends PixelScene {
 				"Shuffles trap types and hazards across depths.",
 				v -> { rand.randomTraps = v; onOptionChanged(); });
 
-		float clampedSize = Math.max(0.6f, Math.min(2.0f, rand.randomLevelSizes));
-		int initSizeIdx = Math.max(6, Math.min(20, Math.round(clampedSize * 10f)));
-		RenderedTextBlock sizeReadout = b.addSliderHeader("Level Size",
-				formatMultiplier(initSizeIdx / 10f),
-				"Scales dungeon floor size from compact (0.6x) to sprawling (2.0x). 1.0x is normal.");
-
-		OptionSlider sliderSize = new OptionSlider("", "0.6x", "2.0x", 6, 20, OptionSlider.SliderType.NONE) {
-			@Override
-			protected void onChange() {
-				float val = getSelectedValue() / 10f;
-				config.randomization.randomLevelSizes = val;
-				sizeReadout.text(formatMultiplier(val));
-				sizeReadout.hardlight(Math.abs(val - 1.0f) > 0.05f ? 0xFFFFCC44 : 0xFFCCCCCC);
-				b.alignReadout(sizeReadout);
-				onOptionChanged();
-			}
-		};
-		sliderSize.setLiveValueListener(v -> {
-			float val = v / 10f;
-			sizeReadout.text(formatMultiplier(val));
-			sizeReadout.hardlight(Math.abs(val - 1.0f) > 0.05f ? 0xFFFFCC44 : 0xFFCCCCCC);
-			b.alignReadout(sizeReadout);
-		});
-		sliderSize.setSelectedValue(initSizeIdx);
-		b.addSliderBody(sliderSize);
+		b.addToggle("Random Level Sizes", rand.randomLevelSize,
+				"Randomizes each floor's size between 0.6x and 1.8x (seeded per floor).",
+				v -> { rand.randomLevelSize = v; onOptionChanged(); });
 
 		return b.build();
 	}
@@ -636,31 +614,9 @@ public class RandomizerScene extends PixelScene {
 				"Shuffles looping background music tracks across dungeon biomes.",
 				v -> { rand.randomMusicTracks = v; onOptionChanged(); });
 
-		float clampedHunger = Math.max(0.0f, Math.min(3.0f, rand.randomHungerRate));
-		int initHungerIdx = Math.max(0, Math.min(30, Math.round(clampedHunger * 10f)));
-		RenderedTextBlock hungerReadout = b.addSliderHeader("Hunger Rate",
-				formatHunger(initHungerIdx / 10f),
-				"Scales hunger drain from 0.0x (Off) to 3.0x (Starving). 1.0x is normal.");
-
-		OptionSlider sliderHunger = new OptionSlider("", "Off", "3.0x", 0, 30, OptionSlider.SliderType.NONE) {
-			@Override
-			protected void onChange() {
-				float val = getSelectedValue() / 10f;
-				config.randomization.randomHungerRate = val;
-				hungerReadout.text(formatHunger(val));
-				hungerReadout.hardlight(Math.abs(val - 1.0f) > 0.05f ? 0xFFFFCC44 : 0xFFCCCCCC);
-				b.alignReadout(hungerReadout);
-				onOptionChanged();
-			}
-		};
-		sliderHunger.setLiveValueListener(v -> {
-			float val = v / 10f;
-			hungerReadout.text(formatHunger(val));
-			hungerReadout.hardlight(Math.abs(val - 1.0f) > 0.05f ? 0xFFFFCC44 : 0xFFCCCCCC);
-			b.alignReadout(hungerReadout);
-		});
-		sliderHunger.setSelectedValue(initHungerIdx);
-		b.addSliderBody(sliderHunger);
+		b.addToggle("Random Hunger Rate", rand.randomHunger,
+				"Randomizes hunger drain each floor between 0.5x and 2.5x (seeded per floor). Never disables hunger.",
+				v -> { rand.randomHunger = v; onOptionChanged(); });
 
 		int initSurprise = Math.max(0, Math.min(4, rand.randomSurpriseEvents));
 		RenderedTextBlock surpriseReadout = b.addSliderHeader("Surprise Events",
@@ -893,16 +849,6 @@ public class RandomizerScene extends PixelScene {
 			case 3: return "High";
 			default: return "Med";
 		}
-	}
-
-	private static String formatMultiplier(float v) {
-		return String.format(Locale.ROOT, "%.1fx", v);
-	}
-
-	private static String formatHunger(float v) {
-		if (v <= 0.01f) return "Off";
-		if (Math.abs(v - 1.0f) < 0.05f) return "1.0x";
-		return String.format(Locale.ROOT, "%.1fx", v);
 	}
 
 	private static String formatSurprise(int v) {

@@ -546,7 +546,7 @@ public class AchievementUnlock implements Bundlable {
 			case CHAOS_CURIOUS:
 				return (liveConfig != null && liveConfig.randomization != null
 						&& (liveConfig.randomization.hasAnyRandomization()
-						|| Math.abs(liveConfig.randomization.randomHungerRate - 1.0f) > 0.05f)) ? 1 : 0;
+						|| liveConfig.randomization.randomHunger)) ? 1 : 0;
 			case SURPRISE_SURVIVOR:
 				return liveStats != null ? liveStats.surpriseEventsSurvived : 0;
 			case CHAOS_VETERAN:

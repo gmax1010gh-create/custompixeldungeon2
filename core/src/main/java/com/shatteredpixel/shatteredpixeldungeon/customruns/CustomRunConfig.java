@@ -491,7 +491,8 @@ public class CustomRunConfig implements Bundlable {
 		public boolean randomChampionEnemies = false;
 		public boolean randomBossEncounters = false;
 		public boolean randomTraps = false;
-		public float randomLevelSizes = 1.0f; // 0.6x - 2.0x (1.0f = normal)
+		public boolean randomLevelSize = false;
+		public float randomLevelSizes = 1.0f; // Legacy fixed slider field (migrated on load)
 		public boolean randomEnemyTypes = false; // Legacy field, synced with randomEnemySpawns
 		public boolean shuffledBosses = false; // Legacy field, synced with randomBossEncounters
 		public boolean randomLevelTypes = false; // Legacy field, synced with randomFloorThemes
@@ -508,7 +509,8 @@ public class CustomRunConfig implements Bundlable {
 
 		// === MECHANICAL RANDOMIZATION ===
 		public boolean randomMusicTracks = false;
-		public float randomHungerRate = 1.0f; // 0.0 (no hunger) - 1.0 (normal) - 3.0 (extreme)
+		public boolean randomHunger = false;
+		public float randomHungerRate = 1.0f; // Legacy fixed slider field (migrated on load; never disables hunger)
 		public int randomSurpriseEvents = 0; // 0=Off, 1=Rare, 2=Moderate, 3=Frequent, 4=Constant
 		public boolean lockSeed = false; // Not counted as a chaos option
 		public String customSeedText = ""; // Not counted as a chaos option
@@ -532,7 +534,7 @@ public class CustomRunConfig implements Bundlable {
 			if (randomChampionEnemies) count++;
 			if (randomBossEncounters) count++;
 			if (randomTraps) count++;
-			if (Math.abs(randomLevelSizes - 1.0f) > 0.05f) count++;
+			if (randomLevelSize) count++;
 			// Items (7)
 			if (randomDropTables) count++;
 			if (randomEnchantsGlyphs) count++;
@@ -543,7 +545,7 @@ public class CustomRunConfig implements Bundlable {
 			if (randomShopInventory) count++;
 			// Mechanics (3)
 			if (randomMusicTracks) count++;
-			if (Math.abs(randomHungerRate - 1.0f) > 0.05f) count++;
+			if (randomHunger) count++;
 			if (randomSurpriseEvents > 0) count++;
 			return count;
 		}
@@ -569,10 +571,7 @@ public class CustomRunConfig implements Bundlable {
 			if (randomChampionEnemies) points += 4;
 			if (randomBossEncounters) points += 4;
 			if (randomTraps) points += 3;
-			if (Math.abs(randomLevelSizes - 1.0f) > 0.05f) {
-				float dist = Math.abs(randomLevelSizes - 1.0f);
-				points += dist >= 0.45f ? 2 : 1;
-			}
+			if (randomLevelSize) points += 2;
 			// Items (max 16)
 			if (randomDropTables) points += 2;
 			if (randomEnchantsGlyphs) points += 1;
@@ -583,11 +582,7 @@ public class CustomRunConfig implements Bundlable {
 			if (randomShopInventory) points += 2;
 			// Mechanics (max 8)
 			if (randomMusicTracks) points += 1;
-			if (Math.abs(randomHungerRate - 1.0f) > 0.05f) {
-				if (randomHungerRate >= 2.0f) points += 3;
-				else if (randomHungerRate > 1.05f) points += 2;
-				else points += 1;
-			}
+			if (randomHunger) points += 3;
 			int clampedEvents = Math.max(0, Math.min(4, randomSurpriseEvents));
 			points += clampedEvents;
 
@@ -640,9 +635,7 @@ public class CustomRunConfig implements Bundlable {
 			if (randomChampionEnemies) list.add("Champion & Rare Variants");
 			if (randomBossEncounters) list.add("Shuffled Boss Encounters");
 			if (randomTraps) list.add("Random Traps & Hazards");
-			if (Math.abs(randomLevelSizes - 1.0f) > 0.05f) {
-				list.add(String.format(Locale.US, "Level Size %.1fx", randomLevelSizes));
-			}
+			if (randomLevelSize) list.add("Random Level Sizes (0.6x-1.8x/floor)");
 			if (randomDropTables) list.add("Random Drop Tables");
 			if (randomEnchantsGlyphs) list.add("Random Enchants & Glyphs");
 			if (shuffleConsumableEffects) list.add("Shuffled Consumables (Safe Progression)");
@@ -651,13 +644,7 @@ public class CustomRunConfig implements Bundlable {
 			if (shuffleWeaponTypes) list.add("Shuffled Weapon Types");
 			if (randomShopInventory) list.add("Random Shop Inventory & Prices");
 			if (randomMusicTracks) list.add("Random Looping Music Tracks");
-			if (Math.abs(randomHungerRate - 1.0f) > 0.05f) {
-				if (randomHungerRate <= 0.01f) {
-					list.add("Hunger Disabled (0.0x)");
-				} else {
-					list.add(String.format(Locale.US, "Hunger Rate %.1fx", randomHungerRate));
-				}
-			}
+			if (randomHunger) list.add("Random Hunger Rate (0.5x-2.5x/floor)");
 			if (randomSurpriseEvents > 0) {
 				String[] names = { "Off", "Rare", "Moderate", "Frequent", "Constant" };
 				int idx = Math.max(0, Math.min(4, randomSurpriseEvents));
@@ -679,6 +666,7 @@ public class CustomRunConfig implements Bundlable {
 			randomChampionEnemies = false;
 			randomBossEncounters = false;
 			randomTraps = false;
+			randomLevelSize = false;
 			randomLevelSizes = 1.0f;
 			randomEnemyTypes = false;
 			shuffledBosses = false;
@@ -694,6 +682,7 @@ public class CustomRunConfig implements Bundlable {
 			randomShopInventory = false;
 
 			randomMusicTracks = false;
+			randomHunger = false;
 			randomHungerRate = 1.0f;
 			randomSurpriseEvents = 0;
 			lockSeed = false;
@@ -702,14 +691,8 @@ public class CustomRunConfig implements Bundlable {
 
 		public void sanitize() {
 			randomHeroStatsIntensity = Math.max(1, Math.min(3, randomHeroStatsIntensity));
-			if (Float.isNaN(randomLevelSizes) || Float.isInfinite(randomLevelSizes)) {
-				randomLevelSizes = 1.0f;
-			}
-			randomLevelSizes = Math.max(0.6f, Math.min(2.0f, randomLevelSizes));
-			if (Float.isNaN(randomHungerRate) || Float.isInfinite(randomHungerRate)) {
-				randomHungerRate = 1.0f;
-			}
-			randomHungerRate = Math.max(0.0f, Math.min(3.0f, randomHungerRate));
+			randomLevelSizes = 1.0f;
+			randomHungerRate = 1.0f;
 			randomSurpriseEvents = Math.max(0, Math.min(4, randomSurpriseEvents));
 			if (customSeedText == null) {
 				customSeedText = "";
@@ -732,7 +715,8 @@ public class CustomRunConfig implements Bundlable {
 			bundle.put("randChamp", randomChampionEnemies);
 			bundle.put("randBoss", randomBossEncounters);
 			bundle.put("randTraps", randomTraps);
-			bundle.put("randLevelSize", randomLevelSizes);
+			bundle.put("randLevelSizeOn", randomLevelSize);
+			bundle.put("randLevelSize", 1.0f);
 			bundle.put("randEnemyType", randomEnemyTypes);
 			bundle.put("shuffleBoss", shuffledBosses);
 			bundle.put("randLevel", randomLevelTypes);
@@ -749,7 +733,8 @@ public class CustomRunConfig implements Bundlable {
 
 			// Mechanical randomization
 			bundle.put("randMusic", randomMusicTracks);
-			bundle.put("randHunger", randomHungerRate);
+			bundle.put("randHungerOn", randomHunger);
+			bundle.put("randHunger", 1.0f);
 			bundle.put("randSurprise", randomSurpriseEvents);
 			bundle.put("lockSeed", lockSeed);
 			bundle.put("customSeedText", customSeedText != null ? customSeedText : "");
@@ -777,7 +762,16 @@ public class CustomRunConfig implements Bundlable {
 			randomChampionEnemies = bundle.contains("randChamp") && bundle.getBoolean("randChamp");
 			randomBossEncounters = bundle.contains("randBoss") && bundle.getBoolean("randBoss");
 			randomTraps = bundle.contains("randTraps") && bundle.getBoolean("randTraps");
-			randomLevelSizes = bundle.contains("randLevelSize") ? bundle.getFloat("randLevelSize") : 1.0f;
+			if (bundle.contains("randLevelSizeOn")) {
+				randomLevelSize = bundle.getBoolean("randLevelSizeOn");
+			} else if (bundle.contains("randLevelSize")) {
+				float legacySize = bundle.getFloat("randLevelSize");
+				randomLevelSize = !Float.isNaN(legacySize) && !Float.isInfinite(legacySize)
+						&& Math.abs(legacySize - 1.0f) > 0.05f;
+			} else {
+				randomLevelSize = false;
+			}
+			randomLevelSizes = 1.0f;
 
 			randomEnemyTypes = bundle.contains("randEnemyType") && bundle.getBoolean("randEnemyType");
 			shuffledBosses = bundle.contains("shuffleBoss") && bundle.getBoolean("shuffleBoss");
@@ -803,7 +797,17 @@ public class CustomRunConfig implements Bundlable {
 
 			// Mechanical randomization
 			randomMusicTracks = bundle.contains("randMusic") && bundle.getBoolean("randMusic");
-			randomHungerRate = bundle.contains("randHunger") ? bundle.getFloat("randHunger") : 1.0f;
+			if (bundle.contains("randHungerOn")) {
+				randomHunger = bundle.getBoolean("randHungerOn");
+			} else if (bundle.contains("randHunger")) {
+				float legacyHunger = bundle.getFloat("randHunger");
+				// Migrate non-default legacy rates to random toggle; legacy 0.0x safely resets to normal 1.0x
+				randomHunger = !Float.isNaN(legacyHunger) && !Float.isInfinite(legacyHunger)
+						&& legacyHunger > 0.05f && Math.abs(legacyHunger - 1.0f) > 0.05f;
+			} else {
+				randomHunger = false;
+			}
+			randomHungerRate = 1.0f;
 			randomSurpriseEvents = bundle.contains("randSurprise") ? bundle.getInt("randSurprise") : 0;
 			lockSeed = bundle.contains("lockSeed") && bundle.getBoolean("lockSeed");
 			customSeedText = bundle.contains("customSeedText") ? bundle.getString("customSeedText") : "";
@@ -951,6 +955,21 @@ public class CustomRunConfig implements Bundlable {
 			if (cfg.items == null) cfg.items = new ItemModifiers();
 			if (cfg.meta == null) cfg.meta = new MetaModifiers();
 			if (cfg.randomization == null) cfg.randomization = new RandomizationModifiers();
+			// Migrate legacy JSON drafts that only stored fixed sliders (randomLevelSizes / randomHungerRate)
+			if (!json.contains("\"randomLevelSize\"")) {
+				float legacySize = cfg.randomization.randomLevelSizes;
+				if (!Float.isNaN(legacySize) && !Float.isInfinite(legacySize)
+						&& Math.abs(legacySize - 1.0f) > 0.05f) {
+					cfg.randomization.randomLevelSize = true;
+				}
+			}
+			if (!json.contains("\"randomHunger\"")) {
+				float legacyHunger = cfg.randomization.randomHungerRate;
+				if (!Float.isNaN(legacyHunger) && !Float.isInfinite(legacyHunger)
+						&& legacyHunger > 0.05f && Math.abs(legacyHunger - 1.0f) > 0.05f) {
+					cfg.randomization.randomHunger = true;
+				}
+			}
 			cfg.randomization.sanitize();
 			return cfg;
 		} catch (Exception e) {
@@ -982,9 +1001,11 @@ public class CustomRunConfig implements Bundlable {
 		if (r.randomShopInventory) flags |= 1 << 16;
 		if (r.randomMusicTracks) flags |= 1 << 17;
 		if (r.lockSeed) flags |= 1 << 18;
+		if (r.randomLevelSize) flags |= 1 << 19;
+		if (r.randomHunger) flags |= 1 << 20;
 
-		int levelSizeTenths = Math.round(r.randomLevelSizes * 10f);
-		int hungerTenths = Math.round(r.randomHungerRate * 10f);
+		int levelSizeTenths = 10;
+		int hungerTenths = 10;
 		String seedPart = (r.customSeedText != null && !r.customSeedText.isEmpty())
 				? r.customSeedText.replace("|", "")
 				: (configSeed != 0 ? Long.toHexString(configSeed) : "");
@@ -1045,10 +1066,12 @@ public class CustomRunConfig implements Bundlable {
 			r.randomShopInventory = (flags & (1 << 16)) != 0;
 			r.randomMusicTracks = (flags & (1 << 17)) != 0;
 			r.lockSeed = (flags & (1 << 18)) != 0;
+			r.randomLevelSize = (flags & (1 << 19)) != 0 || (levelSizeTenths != 10);
+			r.randomHunger = (flags & (1 << 20)) != 0 || (hungerTenths > 0 && hungerTenths != 10);
 
 			r.randomHeroStatsIntensity = intensity;
-			r.randomLevelSizes = levelSizeTenths / 10f;
-			r.randomHungerRate = hungerTenths / 10f;
+			r.randomLevelSizes = 1.0f;
+			r.randomHungerRate = 1.0f;
 			r.randomSurpriseEvents = surpriseEvents;
 			r.customSeedText = seedPart;
 			r.sanitize();
@@ -1176,7 +1199,7 @@ public class CustomRunConfig implements Bundlable {
 				r.shuffleConsumableEffects = true;
 				r.shuffleWeaponTypes = true;
 				r.randomTraps = true;
-				r.randomLevelSizes = 1.2f;
+				r.randomLevelSize = true;
 				break;
 
 			case "BOSS_RUSH":
@@ -1186,7 +1209,7 @@ public class CustomRunConfig implements Bundlable {
 				r.randomTraps = true;
 				r.randomFloorThemes = true;
 				r.randomMusicTracks = true;
-				r.randomLevelSizes = 0.7f;
+				r.randomLevelSize = true;
 				r.randomShopInventory = true;
 				r.randomSurpriseEvents = 2;
 				break;
@@ -1200,7 +1223,7 @@ public class CustomRunConfig implements Bundlable {
 				r.randomChampionEnemies = true;
 				r.randomEnchantsGlyphs = true;
 				r.shuffleConsumableEffects = true;
-				r.randomHungerRate = 1.5f;
+				r.randomHunger = true;
 				r.randomSurpriseEvents = 3;
 				break;
 
@@ -1240,7 +1263,7 @@ public class CustomRunConfig implements Bundlable {
 				r.randomChampionEnemies = true;
 				r.randomBossEncounters = true;
 				r.randomTraps = true;
-				r.randomLevelSizes = 1.6f;
+				r.randomLevelSize = true;
 				r.randomDropTables = true;
 				r.randomEnchantsGlyphs = true;
 				r.shuffleConsumableEffects = true;
@@ -1249,7 +1272,7 @@ public class CustomRunConfig implements Bundlable {
 				r.shuffleWeaponTypes = true;
 				r.randomShopInventory = true;
 				r.randomMusicTracks = true;
-				r.randomHungerRate = 2.0f;
+				r.randomHunger = true;
 				r.randomSurpriseEvents = 4;
 				break;
 		}

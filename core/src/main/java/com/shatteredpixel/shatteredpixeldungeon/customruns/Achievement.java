@@ -593,7 +593,7 @@ public enum Achievement {
 			return false;
 		}
 		CustomRunConfig.RandomizationModifiers r = config.randomization;
-		return r.hasAnyRandomization() || Math.abs(r.randomHungerRate - 1.0f) > 0.05f;
+		return r.hasAnyRandomization() || r.randomHunger;
 	}
 
 	/**

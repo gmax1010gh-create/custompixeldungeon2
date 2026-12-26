@@ -645,8 +645,8 @@ public class CustomRunScoring {
 		if (rand.randomChampionEnemies) mult += 0.35f;
 		if (rand.randomBossEncounters) mult += 0.35f;
 		if (rand.randomTraps) mult += 0.22f;
-		if (Math.abs(rand.randomLevelSizes - 1.0f) > 0.05f) {
-			mult += Math.abs(rand.randomLevelSizes - 1.0f) >= 0.45f ? 0.15f : 0.08f;
+		if (rand.randomLevelSize) {
+			mult += 0.12f;
 		}
 
 		// Items
@@ -660,13 +660,7 @@ public class CustomRunScoring {
 
 		// Mechanics
 		if (rand.randomMusicTracks) mult += 0.02f;
-		if (rand.randomHungerRate <= 0.01f) {
-			mult -= 0.10f; // Easier with no hunger
-		} else if (rand.randomHungerRate < 0.95f) {
-			mult -= 0.05f;
-		} else if (rand.randomHungerRate >= 2.0f) {
-			mult += 0.25f;
-		} else if (rand.randomHungerRate > 1.05f) {
+		if (rand.randomHunger) {
 			mult += 0.12f;
 		}
 

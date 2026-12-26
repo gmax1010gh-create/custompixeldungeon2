@@ -10,6 +10,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.DungeonRandomizer;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.HeroRandomizer;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.ItemRandomizer;
+import com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.MechanicalRandomizer;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfStrength;
@@ -71,6 +72,8 @@ public class RandomizerSystemTests {
         CustomRunConfig.RandomizationModifiers r = config.randomization;
 
         assertNotNull(r);
+        assertFalse(r.randomHunger);
+        assertFalse(r.randomLevelSize);
         assertEquals(1.0f, r.randomHungerRate, 0.0001f);
         assertEquals(1.0f, r.randomLevelSizes, 0.0001f);
         assertEquals(1, r.randomHeroStatsIntensity);
@@ -130,14 +133,19 @@ public class RandomizerSystemTests {
         assertNotNull(config.items);
         assertNotNull(config.meta);
         assertNotNull(config.randomization);
+        assertFalse(config.randomization.randomHunger);
+        assertFalse(config.randomization.randomLevelSize);
         assertEquals(1.0f, config.randomization.randomHungerRate, 0.0001f);
         assertFalse(config.isRandomizerRun);
 
         // Also test restoring RandomizationModifiers directly from empty bundle
         CustomRunConfig.RandomizationModifiers r = new CustomRunConfig.RandomizationModifiers();
-        r.randomHungerRate = 2.5f;
+        r.randomHunger = true;
+        r.randomLevelSize = true;
         r.randomEnemySpawns = true;
         r.restoreFromBundle(new Bundle());
+        assertFalse(r.randomHunger);
+        assertFalse(r.randomLevelSize);
         assertEquals(1.0f, r.randomHungerRate, 0.0001f);
         assertEquals(1.0f, r.randomLevelSizes, 0.0001f);
         assertEquals(1, r.randomHeroStatsIntensity);
@@ -436,9 +444,69 @@ public class RandomizerSystemTests {
                 Achievement.CHAOS_CURIOUS.isEarned(stats, randomized, 0f));
 
         CustomRunConfig hungerChanged = new CustomRunConfig();
-        hungerChanged.randomization.randomHungerRate = 1.5f;
-        assertTrue("CHAOS_CURIOUS must unlock when hunger rate is altered",
+        hungerChanged.randomization.randomHunger = true;
+        assertTrue("CHAOS_CURIOUS must unlock when random hunger is enabled",
                 Achievement.CHAOS_CURIOUS.isEarned(stats, hungerChanged, 0f));
+    }
+
+    @Test
+    public void testSeededPerFloorHungerAndLevelSize() {
+        CustomRunConfig.RandomizationModifiers r = new CustomRunConfig.RandomizationModifiers();
+        assertEquals(1.0f, MechanicalRandomizer.getRandomizedHungerRate(r, 12345L, 1), 0.0001f);
+        assertEquals(1.0f, MechanicalRandomizer.getRandomizedLevelSize(r, 12345L, 1), 0.0001f);
+
+        r.randomHunger = true;
+        r.randomLevelSize = true;
+
+        float h1a = MechanicalRandomizer.getRandomizedHungerRate(r, 12345L, 1);
+        float h1b = MechanicalRandomizer.getRandomizedHungerRate(r, 12345L, 1);
+        assertEquals("Hunger roll must be deterministic per (seed, depth)", h1a, h1b, 0.0001f);
+
+        float s1a = MechanicalRandomizer.getRandomizedLevelSize(r, 12345L, 1);
+        float s1b = MechanicalRandomizer.getRandomizedLevelSize(r, 12345L, 1);
+        assertEquals("Level size roll must be deterministic per (seed, depth)", s1a, s1b, 0.0001f);
+
+        boolean sawHungerVariance = false;
+        boolean sawSizeVariance = false;
+        for (int depth = 1; depth <= 25; depth++) {
+            float h = MechanicalRandomizer.getRandomizedHungerRate(r, 12345L, depth);
+            float s = MechanicalRandomizer.getRandomizedLevelSize(r, 12345L, depth);
+            assertTrue("Randomized hunger must be in [0.5, 2.5], got " + h, h >= 0.5f && h <= 2.5f);
+            assertTrue("Randomized level size must be in [0.6, 1.8], got " + s, s >= 0.6f && s <= 1.8f);
+            if (Math.abs(h - h1a) > 0.05f) sawHungerVariance = true;
+            if (Math.abs(s - s1a) > 0.05f) sawSizeVariance = true;
+        }
+        assertTrue("Hunger rate should vary across floors", sawHungerVariance);
+        assertTrue("Level size should vary across floors", sawSizeVariance);
+    }
+
+    @Test
+    public void testLegacyMigrationResetsZeroHunger() {
+        // Legacy bundle with 0.0x hunger must migrate safely to randomHunger = false (normal 1.0x)
+        Bundle zeroBundle = new Bundle();
+        zeroBundle.put("randHunger", 0.0f);
+        zeroBundle.put("randLevelSize", 1.0f);
+        CustomRunConfig.RandomizationModifiers rZero = new CustomRunConfig.RandomizationModifiers();
+        rZero.restoreFromBundle(zeroBundle);
+        assertFalse(rZero.randomHunger);
+        assertFalse(rZero.randomLevelSize);
+        assertEquals(1.0f, rZero.randomHungerRate, 0.0001f);
+
+        // Legacy bundle with non-default positive rates migrates to toggles enabled
+        Bundle legacyBundle = new Bundle();
+        legacyBundle.put("randHunger", 1.5f);
+        legacyBundle.put("randLevelSize", 1.3f);
+        CustomRunConfig.RandomizationModifiers rLegacy = new CustomRunConfig.RandomizationModifiers();
+        rLegacy.restoreFromBundle(legacyBundle);
+        assertTrue(rLegacy.randomHunger);
+        assertTrue(rLegacy.randomLevelSize);
+
+        // Legacy JSON draft with randomHungerRate = 0.0 migrates to randomHunger = false
+        String legacyZeroJson = "{\"randomization\":{\"randomHungerRate\":0.0,\"randomLevelSizes\":1.4}}";
+        CustomRunConfig parsedZero = CustomRunConfig.fromJson(legacyZeroJson);
+        assertNotNull(parsedZero);
+        assertFalse(parsedZero.randomization.randomHunger);
+        assertTrue(parsedZero.randomization.randomLevelSize);
     }
 
     // ========================================================================
@@ -523,7 +591,7 @@ public class RandomizerSystemTests {
         r.randomChampionEnemies = true;
         r.randomBossEncounters = true;
         r.randomTraps = true;
-        r.randomLevelSizes = 1.4f;
+        r.randomLevelSize = true;
         r.randomDropTables = true;
         r.randomEnchantsGlyphs = true;
         r.shuffleConsumableEffects = true;
@@ -532,7 +600,7 @@ public class RandomizerSystemTests {
         r.shuffleWeaponTypes = true;
         r.randomShopInventory = true;
         r.randomMusicTracks = true;
-        r.randomHungerRate = 1.7f;
+        r.randomHunger = true;
         r.randomSurpriseEvents = 3;
         r.lockSeed = true;
         r.customSeedText = seedText;
@@ -554,7 +622,7 @@ public class RandomizerSystemTests {
         assertEquals(e.randomChampionEnemies, a.randomChampionEnemies);
         assertEquals(e.randomBossEncounters, a.randomBossEncounters);
         assertEquals(e.randomTraps, a.randomTraps);
-        assertEquals(e.randomLevelSizes, a.randomLevelSizes, 0.0001f);
+        assertEquals(e.randomLevelSize, a.randomLevelSize);
         assertEquals(e.randomDropTables, a.randomDropTables);
         assertEquals(e.randomEnchantsGlyphs, a.randomEnchantsGlyphs);
         assertEquals(e.shuffleConsumableEffects, a.shuffleConsumableEffects);
@@ -563,7 +631,7 @@ public class RandomizerSystemTests {
         assertEquals(e.shuffleWeaponTypes, a.shuffleWeaponTypes);
         assertEquals(e.randomShopInventory, a.randomShopInventory);
         assertEquals(e.randomMusicTracks, a.randomMusicTracks);
-        assertEquals(e.randomHungerRate, a.randomHungerRate, 0.0001f);
+        assertEquals(e.randomHunger, a.randomHunger);
         assertEquals(e.randomSurpriseEvents, a.randomSurpriseEvents);
         assertEquals(e.lockSeed, a.lockSeed);
         assertEquals(e.customSeedText, a.customSeedText);

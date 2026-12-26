@@ -167,13 +167,10 @@ public class Hunger extends Buff implements Hero.Doom {
 
 				float hungerGain = 1f / hungerDelay;
 				if (Dungeon.isRandomizerRun()) {
-					if (Dungeon.customRunConfig != null && Dungeon.customRunConfig.randomization != null) {
-						float randHungerRate = Dungeon.customRunConfig.randomization.randomHungerRate;
-						if (randHungerRate <= 0.01f) {
-							// 0.0x = No Hunger
-							spend(TICK);
-							return true;
-						}
+					if (Dungeon.customRunConfig != null && Dungeon.customRunConfig.randomization != null
+							&& Dungeon.customRunConfig.randomization.randomHunger) {
+						float randHungerRate = com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.MechanicalRandomizer
+								.getRandomizedHungerRate(Dungeon.customRunConfig.randomization, Dungeon.seed, Dungeon.depth);
 						hungerGain *= randHungerRate;
 					}
 				} else {
