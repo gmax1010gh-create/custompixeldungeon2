@@ -44,6 +44,16 @@ public class MarketplaceClient {
 
     public static final String KEY_CUSTOM_REGISTRY_URL = "mod_registry_url";
 
+    public static final String ENDLESS_MOD_ID = "endlessmode";
+    public static final String ENDLESS_ASSET_PATH = "mods/EndlessMode-1.0.0.zip";
+    public static final String ENDLESS_DOWNLOAD_URL =
+            "https://raw.githubusercontent.com/gmax1010gh-create/custompixeldungeon2/main/mods/EndlessMode-1.0.0.zip";
+    public static final String ENDLESS_SOURCE_URL =
+            "https://github.com/gmax1010gh-create/custompixeldungeon2/tree/main/mods_source/endlessmode";
+    public static final String ENDLESS_SHA256 =
+            "2d127a6c6e4d61b066551f8ab3c377be577a862c245bc5aeca575c9f0a9baee0";
+    public static final long ENDLESS_FILE_SIZE_BYTES = 2508L;
+
     private static final String CACHE_FILE_NAME = "registry_cache.json";
     private static final long MEMORY_CACHE_TTL_MS = 5 * 60 * 1000L;
 
@@ -231,6 +241,9 @@ public class MarketplaceClient {
                     String json = readAll(conn.getInputStream());
                     RegistryInfo parsed = parseRegistryJson(json);
                     if (parsed != null && parsed.mods != null) {
+                        if (DEFAULT_REGISTRY_URL.equals(targetUrl)) {
+                            ensureOfficialBundledMods(parsed.mods);
+                        }
                         saveDiskCache(json);
                         updateMemoryCache(targetUrl, parsed);
                         if (callback != null) {
@@ -256,6 +269,9 @@ public class MarketplaceClient {
                 if (cachedJson != null && !cachedJson.isEmpty()) {
                     RegistryInfo parsed = parseRegistryJson(cachedJson);
                     if (parsed != null && parsed.mods != null && !parsed.mods.isEmpty()) {
+                        if (DEFAULT_REGISTRY_URL.equals(targetUrl)) {
+                            ensureOfficialBundledMods(parsed.mods);
+                        }
                         updateMemoryCache(targetUrl, parsed);
                         if (callback != null) {
                             callback.onSuccess(
@@ -398,21 +414,43 @@ public class MarketplaceClient {
     // === DOWNLOAD & INSTALL ===
 
     /**
+     * Returns the bundled offline asset path for an official mod if present in app assets.
+     */
+    public static String getBundledAssetPath(CommunityMod mod) {
+        if (mod == null || mod.id == null) return null;
+        if (ENDLESS_MOD_ID.equalsIgnoreCase(mod.id.trim())
+                && ModDownloadManager.hasBundledAsset(ENDLESS_ASSET_PATH)) {
+            return ENDLESS_ASSET_PATH;
+        }
+        return null;
+    }
+
+    /**
      * Downloads, verifies SHA-256 (if provided), validates, and installs a listed free community mod.
+     * Official mods with a bundled copy (such as Endless Mode) automatically fall back offline.
      */
     public String downloadAndInstall(CommunityMod mod, DownloadCallback callback) {
-        if (mod == null || mod.downloadUrl == null || mod.downloadUrl.trim().isEmpty()) {
+        if (mod == null) {
             if (callback != null) callback.onError("This mod has no download URL configured.");
             return null;
         }
-        return downloadAndInstallFromUrl(mod.id, mod.downloadUrl, mod.sha256, callback);
+        String fallbackAsset = getBundledAssetPath(mod);
+        String targetUrl = mod.downloadUrl != null ? mod.downloadUrl.trim() : "";
+        if (targetUrl.isEmpty() && fallbackAsset != null) {
+            targetUrl = ModDownloadManager.ASSET_URL_PREFIX + fallbackAsset;
+        }
+        if (targetUrl.isEmpty()) {
+            if (callback != null) callback.onError("This mod has no download URL configured.");
+            return null;
+        }
+        return downloadAndInstallFromUrl(mod.id, targetUrl, mod.sha256, fallbackAsset, callback);
     }
 
     /**
      * Downloads, validates, and installs a free mod from any direct HTTPS `.zip` / `.c2mod` URL.
      */
     public String downloadAndInstallFromUrl(String directZipUrl, DownloadCallback callback) {
-        return downloadAndInstallFromUrl(null, directZipUrl, null, callback);
+        return downloadAndInstallFromUrl(null, directZipUrl, null, null, callback);
     }
 
     /**
@@ -420,6 +458,16 @@ public class MarketplaceClient {
      */
     public String downloadAndInstallFromUrl(String modIdHint, String directZipUrl,
                                             String expectedSha256, DownloadCallback callback) {
+        return downloadAndInstallFromUrl(modIdHint, directZipUrl, expectedSha256, null, callback);
+    }
+
+    /**
+     * Downloads, verifies optional SHA-256, validates, and installs a mod from a direct URL
+     * (or {@code asset://} URI) with optional bundled asset fallback.
+     */
+    public String downloadAndInstallFromUrl(String modIdHint, String directZipUrl,
+                                            String expectedSha256, String fallbackAssetPath,
+                                            DownloadCallback callback) {
         ModDownloadManager.DownloadCallback bridge = new ModDownloadManager.DownloadCallback() {
             @Override
             public void onProgress(long bytesDownloaded, long totalBytes, float percentComplete) {
@@ -439,7 +487,7 @@ public class MarketplaceClient {
 
         if (modIdHint != null && !modIdHint.trim().isEmpty()) {
             return ModDownloadManager.getInstance()
-                    .downloadAndInstallFromUrl(modIdHint, directZipUrl, expectedSha256, bridge);
+                    .downloadAndInstallFromUrl(modIdHint, directZipUrl, expectedSha256, fallbackAssetPath, bridge);
         }
         return ModDownloadManager.getInstance()
                 .downloadAndInstallFromUrl(directZipUrl, expectedSha256, bridge);
@@ -608,10 +656,50 @@ public class MarketplaceClient {
     }
 
     /**
+     * Ensures official bundled mods (such as Endless Mode) appear even if a cached or
+     * pre-push remote copy of the default registry does not yet list them.
+     */
+    private static void ensureOfficialBundledMods(List<CommunityMod> mods) {
+        if (mods == null) return;
+        for (CommunityMod m : mods) {
+            if (m != null && ENDLESS_MOD_ID.equalsIgnoreCase(m.id)) {
+                return;
+            }
+        }
+        if (ModDownloadManager.hasBundledAsset(ENDLESS_ASSET_PATH)) {
+            mods.add(0, buildEndlessModeEntry());
+        }
+    }
+
+    private static CommunityMod buildEndlessModeEntry() {
+        CommunityMod endless = new CommunityMod();
+        endless.id = ENDLESS_MOD_ID;
+        endless.name = "Endless Mode";
+        endless.author = "CustomPD2 Team";
+        endless.version = "1.0.0";
+        endless.category = "Gameplay";
+        endless.tags.add("endless");
+        endless.tags.add("infinite");
+        endless.tags.add("scaling");
+        endless.tags.add("free");
+        endless.description = "100% free endless dungeon mode: no floor theme, no hero level cap, no boss floors, and endlessly scaling floors and enemies.";
+        endless.minGameVersion = "3.0.0";
+        endless.downloadUrl = ENDLESS_DOWNLOAD_URL;
+        endless.sha256 = ENDLESS_SHA256;
+        endless.sourceUrl = ENDLESS_SOURCE_URL;
+        endless.homepage = "https://github.com/gmax1010gh-create/custompixeldungeon2";
+        endless.fileSizeBytes = ENDLESS_FILE_SIZE_BYTES;
+        endless.updatedAt = "2026-12-27";
+        return endless;
+    }
+
+    /**
      * Built-in offline starter catalog mirroring {@code mods_registry.json}.
      */
     private static List<CommunityMod> buildStarterCatalog() {
         List<CommunityMod> list = new ArrayList<>();
+
+        list.add(buildEndlessModeEntry());
 
         CommunityMod hello = new CommunityMod();
         hello.id = "helloworld";
@@ -622,11 +710,12 @@ public class MarketplaceClient {
         hello.tags.add("example");
         hello.tags.add("starter");
         hello.tags.add("lua");
+        hello.tags.add("free");
         hello.description = "Starter Lua mod demonstrating basic scripting, HUD log messages, and game lifecycle hooks.";
         hello.minGameVersion = "2.3.0";
         hello.downloadUrl = "https://raw.githubusercontent.com/gmax1010gh-create/custompixeldungeon2/main/core/src/test/resources/mods/SimpleMod.zip";
         hello.sourceUrl = "https://github.com/gmax1010gh-create/custompixeldungeon2/tree/main/temp_mods/helloworld";
-        hello.fileSizeBytes = 953;
+        hello.fileSizeBytes = 799;
         hello.updatedAt = "2026-12-23";
         list.add(hello);
 
@@ -639,11 +728,12 @@ public class MarketplaceClient {
         dmg.tags.add("combat");
         dmg.tags.add("damage");
         dmg.tags.add("hooks");
+        dmg.tags.add("free");
         dmg.description = "Example combat mod showing how to hook hero and mob damage calculations.";
         dmg.minGameVersion = "2.3.0";
         dmg.downloadUrl = "https://raw.githubusercontent.com/gmax1010gh-create/custompixeldungeon2/main/core/src/test/resources/mods/DamageMod.zip";
         dmg.sourceUrl = "https://github.com/gmax1010gh-create/custompixeldungeon2/tree/main/temp_mods/damagemod";
-        dmg.fileSizeBytes = 1252;
+        dmg.fileSizeBytes = 893;
         dmg.updatedAt = "2026-12-23";
         list.add(dmg);
 
@@ -656,11 +746,12 @@ public class MarketplaceClient {
         loot.tags.add("loot");
         loot.tags.add("drops");
         loot.tags.add("items");
+        loot.tags.add("free");
         loot.description = "Example loot mod demonstrating item drop rate and reward hooks.";
         loot.minGameVersion = "2.3.0";
         loot.downloadUrl = "https://raw.githubusercontent.com/gmax1010gh-create/custompixeldungeon2/main/core/src/test/resources/mods/LootMod.zip";
         loot.sourceUrl = "https://github.com/gmax1010gh-create/custompixeldungeon2/tree/main/temp_mods/lootmod";
-        loot.fileSizeBytes = 1513;
+        loot.fileSizeBytes = 809;
         loot.updatedAt = "2026-12-23";
         list.add(loot);
 

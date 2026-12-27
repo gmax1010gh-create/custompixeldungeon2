@@ -276,7 +276,9 @@ public class ShopRoom extends SpecialRoom {
 
 		MeleeWeapon w;
 		MissileWeapon m;
-		switch (Dungeon.depth) {
+		int shopDepthKey = (com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isActive() && Dungeon.depth > 21)
+				? 21 : Dungeon.depth;
+		switch (shopDepthKey) {
 		case 6: default:
 			w = (MeleeWeapon) Generator.random(Generator.wepTiers[1]);
 			m = (MissileWeapon) Generator.random(Generator.misTiers[1]);

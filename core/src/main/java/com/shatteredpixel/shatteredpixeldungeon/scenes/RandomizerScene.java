@@ -28,6 +28,7 @@ import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig;
 import com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunScoring;
+import com.shatteredpixel.shatteredpixeldungeon.customruns.seeds.SeedEntry;
 import com.shatteredpixel.shatteredpixeldungeon.ui.CheckBox;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ExitButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.IconButton;
@@ -45,6 +46,8 @@ import com.shatteredpixel.shatteredpixeldungeon.windows.WndMessage;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndRandomizerPresets;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndRewards;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndSeedFinder;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndSeedTracker;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndTextInput;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndTitledMessage;
 import com.watabou.noosa.Camera;
@@ -731,6 +734,8 @@ public class RandomizerScene extends PixelScene {
 				"Randomizer Seed",
 				body,
 				"Enter Custom Seed",
+				"Seed Finder",
+				"Seed Tracker",
 				"Generate Random Seed",
 				rand.lockSeed ? "Unlock Seed" : "Lock Seed",
 				"Clear Seed") {
@@ -761,13 +766,33 @@ public class RandomizerScene extends PixelScene {
 						}
 					});
 				} else if (index == 1) {
+					WndCustomizationBase.showModal(new WndSeedFinder(
+							SeedEntry.MODE_RANDOMIZER,
+							config,
+							(seed, seedCode) -> {
+								rand.lockSeed = true;
+								rand.customSeedText = seedCode;
+								config.configSeed = seed;
+								onOptionChanged();
+							}));
+				} else if (index == 2) {
+					WndCustomizationBase.showModal(new WndSeedTracker(
+							SeedEntry.MODE_RANDOMIZER,
+							rand.customSeedText,
+							(seed, seedCode) -> {
+								rand.lockSeed = true;
+								rand.customSeedText = seedCode;
+								config.configSeed = seed;
+								onOptionChanged();
+							}));
+				} else if (index == 3) {
 					long newSeed = DungeonSeed.randomSeed();
 					rand.customSeedText = DungeonSeed.convertToCode(newSeed);
 					rand.lockSeed = true;
 					config.configSeed = newSeed;
 					onOptionChanged();
 					WndCustomizationBase.showModal(new WndMessage("Locked random seed:\n" + rand.customSeedText));
-				} else if (index == 2) {
+				} else if (index == 4) {
 					rand.lockSeed = !rand.lockSeed;
 					if (rand.lockSeed && (rand.customSeedText == null || rand.customSeedText.trim().isEmpty())) {
 						long newSeed = DungeonSeed.randomSeed();
@@ -775,7 +800,7 @@ public class RandomizerScene extends PixelScene {
 						config.configSeed = newSeed;
 					}
 					onOptionChanged();
-				} else if (index == 3) {
+				} else if (index == 5) {
 					rand.customSeedText = "";
 					rand.lockSeed = false;
 					config.configSeed = 0;

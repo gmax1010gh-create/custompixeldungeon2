@@ -145,6 +145,14 @@ public abstract class Mob extends Char {
 	protected boolean firstAdded = true;
 	protected boolean provoked = false;
 
+	// Endless Mode per-mob scaling (persisted so save/load never double-scales)
+	public float endlessStatScale = 1f;
+	public float endlessDmgScale = 1f;
+	public float endlessAccScale = 1f;
+	public float endlessEvaScale = 1f;
+	public float endlessDefScale = 1f;
+	public boolean endlessScaled = false;
+
 	protected void onAdd() {
 		if (firstAdded) {
 			// modify health for ascension challenge if applicable, only on first add
@@ -202,6 +210,15 @@ public abstract class Mob extends Char {
 			}
 
 			HP = Math.max(1, Math.round(HT * percent));
+
+			// Apply continuous Endless Mode scaling (floor + hero level) strictly once per mob
+			if (alignment == Alignment.ENEMY && !isObject && !endlessScaled
+					&& com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isScalingEnemies()) {
+				int heroLvl = Dungeon.hero != null ? Dungeon.hero.lvl : 1;
+				com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.applyScalingToMob(
+						this, Dungeon.depth, heroLvl);
+			}
+
 			firstAdded = false;
 		}
 	}
@@ -221,6 +238,13 @@ public abstract class Mob extends Char {
 	private static final String INVEST_TURNS = "invest_turns";
 	private static final String WANDER_POSITIONS = "wander_positions";
 	private static final String WANDER_POS_IDX = "wander_pos_idx";
+
+	private static final String ENDLESS_SCALED = "endless_scaled";
+	private static final String ENDLESS_STAT_SCALE = "endless_stat_scale";
+	private static final String ENDLESS_DMG_SCALE = "endless_dmg_scale";
+	private static final String ENDLESS_ACC_SCALE = "endless_acc_scale";
+	private static final String ENDLESS_EVA_SCALE = "endless_eva_scale";
+	private static final String ENDLESS_DEF_SCALE = "endless_def_scale";
 	@Override
 	public void storeInBundle(Bundle bundle) {
 
@@ -249,6 +273,15 @@ public abstract class Mob extends Char {
 
 		bundle.put(SWARM_TIME, timeSeenAt);
 		bundle.put(PROVOKED, provoked);
+
+		if (endlessScaled) {
+			bundle.put(ENDLESS_SCALED, true);
+			bundle.put(ENDLESS_STAT_SCALE, endlessStatScale);
+			bundle.put(ENDLESS_DMG_SCALE, endlessDmgScale);
+			bundle.put(ENDLESS_ACC_SCALE, endlessAccScale);
+			bundle.put(ENDLESS_EVA_SCALE, endlessEvaScale);
+			bundle.put(ENDLESS_DEF_SCALE, endlessDefScale);
+		}
 
 		bundle.put( USING_STEALTH, usingStealthGamePlay );
 		if (usingStealthGamePlay){
@@ -302,6 +335,15 @@ public abstract class Mob extends Char {
 
 		timeSeenAt = bundle.getFloat( SWARM_TIME );
 		provoked = bundle.getBoolean(PROVOKED);
+
+		endlessScaled = bundle.contains(ENDLESS_SCALED) && bundle.getBoolean(ENDLESS_SCALED);
+		if (endlessScaled) {
+			endlessStatScale = bundle.contains(ENDLESS_STAT_SCALE) ? bundle.getFloat(ENDLESS_STAT_SCALE) : 1f;
+			endlessDmgScale = bundle.contains(ENDLESS_DMG_SCALE) ? bundle.getFloat(ENDLESS_DMG_SCALE) : 1f;
+			endlessAccScale = bundle.contains(ENDLESS_ACC_SCALE) ? bundle.getFloat(ENDLESS_ACC_SCALE) : 1f;
+			endlessEvaScale = bundle.contains(ENDLESS_EVA_SCALE) ? bundle.getFloat(ENDLESS_EVA_SCALE) : 1f;
+			endlessDefScale = bundle.contains(ENDLESS_DEF_SCALE) ? bundle.getFloat(ENDLESS_DEF_SCALE) : 1f;
+		}
 
 		//no need to actually save this, must be false
 		firstAdded = false;
@@ -1188,7 +1230,9 @@ public abstract class Mob extends Char {
 
 				AscensionChallenge.processEnemyKill(this);
 
-				int exp = Dungeon.hero.lvl <= maxLvl ? EXP : 0;
+				int exp = (Dungeon.hero.lvl <= maxLvl
+						|| (maxLvl > 0 && com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isNoLevelCap()))
+						? EXP : 0;
 
 				// during ascent, under-levelled enemies grant 10 xp each until level 30
 				// after this enemy kills which reduce the amulet curse still grant 10 effective

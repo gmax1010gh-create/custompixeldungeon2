@@ -163,6 +163,7 @@ public class LuaGameAPI {
         ENEMY_DAMAGE_MODS.remove(modId);
         ENEMY_HEALTH_MODS.remove(modId);
         DROP_RATE_MODS.remove(modId);
+        EndlessModeHelper.clearForMod(modId);
     }
 
     public static void clearAllModifiers() {
@@ -170,6 +171,7 @@ public class LuaGameAPI {
         ENEMY_DAMAGE_MODS.clear();
         ENEMY_HEALTH_MODS.clear();
         DROP_RATE_MODS.clear();
+        EndlessModeHelper.clearAll();
     }
 
     // ==================== HERO INFORMATION ====================
@@ -689,6 +691,70 @@ public class LuaGameAPI {
         } catch (Exception e) {
             logError("isCustomRun", e);
             return false;
+        }
+    }
+
+    // ==================== ENDLESS MODE API ====================
+
+    /**
+     * Enable or disable Endless Mode for this mod with all default Endless Mode rules enabled:
+     * no floor theme, no hero level cap, no boss floors, scaling floors, and scaling enemies.
+     */
+    public boolean setEndlessMode(boolean enabled) {
+        return setEndlessMode(enabled, true, true, true, true, true);
+    }
+
+    /**
+     * Enable or disable Endless Mode for this mod with explicit per-rule configuration.
+     */
+    public boolean setEndlessMode(boolean enabled, boolean noFloorTheme, boolean noLevelCap,
+                                  boolean noBosses, boolean scalingFloors, boolean scalingEnemies) {
+        try {
+            EndlessModeHelper.setModEnabled(modId, enabled, noFloorTheme, noLevelCap, noBosses, scalingFloors, scalingEnemies);
+            logMessage("Endless Mode " + (enabled ? "enabled" : "disabled")
+                    + " (theme=" + !noFloorTheme + ", lvlCap=" + !noLevelCap
+                    + ", bosses=" + !noBosses + ", scaleFloors=" + scalingFloors
+                    + ", scaleEnemies=" + scalingEnemies + ")");
+            return true;
+        } catch (Exception e) {
+            logError("setEndlessMode", e);
+            return false;
+        }
+    }
+
+    public boolean isEndlessMode() {
+        try {
+            return EndlessModeHelper.isActive();
+        } catch (Exception e) {
+            logError("isEndlessMode", e);
+            return false;
+        }
+    }
+
+    public float getEndlessScale() {
+        try {
+            return EndlessModeHelper.getCurrentCombinedScale();
+        } catch (Exception e) {
+            logError("getEndlessScale", e);
+            return 1.0f;
+        }
+    }
+
+    public float getEndlessFloorScale() {
+        try {
+            return EndlessModeHelper.getCurrentFloorScale();
+        } catch (Exception e) {
+            logError("getEndlessFloorScale", e);
+            return 1.0f;
+        }
+    }
+
+    public float getEndlessLevelScale() {
+        try {
+            return EndlessModeHelper.getCurrentLevelScale();
+        } catch (Exception e) {
+            logError("getEndlessLevelScale", e);
+            return 1.0f;
         }
     }
 

@@ -145,6 +145,15 @@ public abstract class RegularLevel extends Level {
 				standards = Math.max(2, Math.round(standards * randSizeMult));
 			}
 		}
+		// Apply safe memory/generation bounds when Endless Mode floor scaling is active
+		boolean endlessScaling = com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isActive()
+				&& com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isScalingFloors();
+		if (endlessScaling) {
+			int cap = feeling == Feeling.LARGE
+					? com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.MAX_STANDARD_ROOMS_LARGE
+					: com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.MAX_STANDARD_ROOMS;
+			standards = Math.min(cap, Math.max(com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.MIN_STANDARD_ROOMS, standards));
+		}
 		for (int i = 0; i < standards; i++) {
 			StandardRoom s;
 			do {
@@ -167,10 +176,14 @@ public abstract class RegularLevel extends Level {
 		if (Math.abs(randSizeMult - 1.0f) > 0.01f) {
 			specials = Math.max(0, Math.round(specials * randSizeMult));
 		}
+		if (endlessScaling) {
+			specials = Math.min(com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.MAX_SPECIAL_ROOMS, specials);
+		}
 		SpecialRoom.initForFloor();
 		for (int i = 0; i < specials; i++) {
+			if (SpecialRoom.floorSpecials.isEmpty()) break;
 			SpecialRoom s = SpecialRoom.createRoom();
-			if (s instanceof PitRoom) specials++;
+			if (s instanceof PitRoom && specials < com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.MAX_SPECIAL_ROOMS + 2) specials++;
 			initRooms.add(s);
 		}
 		
@@ -210,6 +223,9 @@ public abstract class RegularLevel extends Level {
 	protected abstract Painter painter();
 	
 	protected int nTraps() {
+		if (com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isActive()) {
+			return Random.NormalIntRange( 2, com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.getEndlessMaxTraps(Dungeon.depth) );
+		}
 		return Random.NormalIntRange( 2, 3 + (Dungeon.depth/5) );
 	}
 	
@@ -640,7 +656,8 @@ public abstract class RegularLevel extends Level {
 		//lore pages
 		//TODO a fair bit going on here, I might want to refactor/externalize this in the future
 		Random.pushGenerator( Random.Long() );
-			if (!Dungeon.isOriginalGame() || Document.ADVENTURERS_GUIDE.allPagesFound()){
+			if (!com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isNoFloorTheme()
+					&& (!Dungeon.isOriginalGame() || Document.ADVENTURERS_GUIDE.allPagesFound())){
 
 				int region = 1+(Dungeon.depth-1)/5;
 

@@ -71,7 +71,7 @@ public class WndModMarketplace extends WndCustomizationBase {
 	private String catalogSourceLabel = "Loading catalog...";
 	private String searchQuery = "";
 	private String selectedCategory = "All";
-	private SortMode sortMode = SortMode.NAME;
+	private SortMode sortMode = SortMode.NEWEST;
 
 	// Active downloads: modId -> status text
 	private final Map<String, String> downloadStatus = new ConcurrentHashMap<>();
@@ -130,7 +130,7 @@ public class WndModMarketplace extends WndCustomizationBase {
 			RenderedTextBlock badge = (RenderedTextBlock) f.get(this);
 			Component exitBtn = (Component) exitF.get(this);
 			if (badge != null && exitBtn != null) {
-				badge.text("100% FREE");
+				badge.text(isCompact() ? "FREE" : "100% FREE");
 				badge.hardlight(COLOR_FREE);
 				badge.setPos(exitBtn.left() - badge.width() - 4, (HEADER_H - badge.height()) / 2f);
 				PixelScene.align(badge);
@@ -192,41 +192,77 @@ public class WndModMarketplace extends WndCustomizationBase {
 		parent.add(btnRefresh);
 		y += btnH + gap;
 
-		// Row 2: Category + Sort + Registry URL
+		// Row 2: Category + Sort (+ Registry Source)
 		List<String> categories = MarketplaceClient.getAvailableCategories(allMods);
-		float regW = isCompact() ? 44 : 52;
-		float splitW = (cw - regW - gap * 2) / 2f;
+		if (isCompact()) {
+			float halfW = (cw - gap) / 2f;
 
-		StyledButton btnCat = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Cat: " + selectedCategory, 6) {
-			@Override
-			protected void onClick() {
-				int idx = categories.indexOf(selectedCategory);
-				selectedCategory = categories.get((idx + 1) % categories.size());
-				rebuildContent();
-			}
-		};
-		btnCat.setRect(padX(), y, splitW, btnH);
-		parent.add(btnCat);
+			StyledButton btnCat = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Cat: " + selectedCategory, 6) {
+				@Override
+				protected void onClick() {
+					int idx = categories.indexOf(selectedCategory);
+					selectedCategory = categories.get((idx + 1) % categories.size());
+					rebuildContent();
+				}
+			};
+			btnCat.setRect(padX(), y, halfW, btnH);
+			parent.add(btnCat);
 
-		StyledButton btnSort = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Sort: " + sortMode.label, 6) {
-			@Override
-			protected void onClick() {
-				sortMode = sortMode.next();
-				rebuildContent();
-			}
-		};
-		btnSort.setRect(padX() + splitW + gap, y, splitW, btnH);
-		parent.add(btnSort);
+			StyledButton btnSort = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Sort: " + sortMode.label, 6) {
+				@Override
+				protected void onClick() {
+					sortMode = sortMode.next();
+					rebuildContent();
+				}
+			};
+			btnSort.setRect(padX() + halfW + gap, y, halfW, btnH);
+			parent.add(btnSort);
+			y += btnH + gap;
 
-		StyledButton btnRegistry = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Source", 6) {
-			@Override
-			protected void onClick() {
-				promptCustomRegistryUrl();
-			}
-		};
-		btnRegistry.setRect(padX() + (splitW + gap) * 2, y, regW, btnH);
-		parent.add(btnRegistry);
-		y += btnH + 5;
+			StyledButton btnRegistry = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Registry Source", 6) {
+				@Override
+				protected void onClick() {
+					promptCustomRegistryUrl();
+				}
+			};
+			btnRegistry.setRect(padX(), y, cw, btnH);
+			parent.add(btnRegistry);
+			y += btnH + 5;
+		} else {
+			float regW = 52;
+			float splitW = (cw - regW - gap * 2) / 2f;
+
+			StyledButton btnCat = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Cat: " + selectedCategory, 6) {
+				@Override
+				protected void onClick() {
+					int idx = categories.indexOf(selectedCategory);
+					selectedCategory = categories.get((idx + 1) % categories.size());
+					rebuildContent();
+				}
+			};
+			btnCat.setRect(padX(), y, splitW, btnH);
+			parent.add(btnCat);
+
+			StyledButton btnSort = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Sort: " + sortMode.label, 6) {
+				@Override
+				protected void onClick() {
+					sortMode = sortMode.next();
+					rebuildContent();
+				}
+			};
+			btnSort.setRect(padX() + splitW + gap, y, splitW, btnH);
+			parent.add(btnSort);
+
+			StyledButton btnRegistry = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Source", 6) {
+				@Override
+				protected void onClick() {
+					promptCustomRegistryUrl();
+				}
+			};
+			btnRegistry.setRect(padX() + (splitW + gap) * 2, y, regW, btnH);
+			parent.add(btnRegistry);
+			y += btnH + 5;
+		}
 
 		// Filtered list
 		List<CommunityMod> filtered = MarketplaceClient.filterAndSort(
@@ -343,17 +379,18 @@ public class WndModMarketplace extends WndCustomizationBase {
 			actionLabel = "Cancel";
 			actionEnabled = true;
 		} else if (hasUpdate) {
-			actionLabel = "Update Free";
+			actionLabel = isCompact() ? "Update" : "Update Free";
 			actionEnabled = true;
 		} else if (isInstalled) {
 			actionLabel = "Installed";
 			actionEnabled = false;
 		} else {
-			actionLabel = "Download & Install";
-			actionEnabled = mod.downloadUrl != null && !mod.downloadUrl.trim().isEmpty();
+			actionLabel = isCompact() ? "Install" : "Download & Install";
+			actionEnabled = (mod.downloadUrl != null && !mod.downloadUrl.trim().isEmpty())
+					|| MarketplaceClient.getBundledAssetPath(mod) != null;
 		}
 
-		float detailsW = isCompact() ? 48 : 54;
+		float detailsW = isCompact() ? 34 : 54;
 		float actionW = innerW - detailsW - 3;
 
 		RedButton btnAction = new RedButton(actionLabel, 6) {
@@ -373,7 +410,8 @@ public class WndModMarketplace extends WndCustomizationBase {
 		btnAction.setRect(padX() + pad, cy, actionW, btnH);
 		parent.add(btnAction);
 
-		StyledButton btnDetails = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Details", 6) {
+		StyledButton btnDetails = new StyledButton(Chrome.Type.GREY_BUTTON_TR,
+				isCompact() ? "Info" : "Details", 6) {
 			@Override
 			protected void onClick() {
 				showCommunityModDetails(mod);
@@ -394,6 +432,9 @@ public class WndModMarketplace extends WndCustomizationBase {
 		}
 		if (!mod.getFormattedSize().isEmpty()) {
 			body.append("Size: ").append(mod.getFormattedSize()).append("\n");
+		}
+		if (MarketplaceClient.getBundledAssetPath(mod) != null) {
+			body.append("Offline: Bundled copy included\n");
 		}
 		if (mod.tags != null && !mod.tags.isEmpty()) {
 			body.append("Tags: ").append(joinStrings(mod.tags)).append("\n");

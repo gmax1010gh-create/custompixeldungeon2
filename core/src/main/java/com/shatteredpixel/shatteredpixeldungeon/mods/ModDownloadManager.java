@@ -1,9 +1,14 @@
 package com.shatteredpixel.shatteredpixeldungeon.mods;
 
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.files.FileHandle;
+
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.RandomAccessFile;
 import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
@@ -22,16 +27,19 @@ import java.util.concurrent.TimeUnit;
 /**
  * Manages free community mod downloads using platform-safe storage
  * ({@link ModStorageManager}) with HTTP redirect support, optional resume,
- * full-file SHA-256 verification, and 1-click package validation + install.
+ * full-file SHA-256 verification, bundled offline asset fallback, and 1-click
+ * package validation + install.
  */
 public class ModDownloadManager {
+
+    public static final String ASSET_URL_PREFIX = "asset://";
 
     private static final int BUFFER_SIZE = 8192;
     private static final int MAX_RETRIES = 3;
     private static final int MAX_REDIRECTS = 5;
     private static final int CONNECT_TIMEOUT_MS = 20000;
     private static final int READ_TIMEOUT_MS = 60000;
-    private static final String USER_AGENT = "CustomPD2-ModClient/2.0";
+    private static final String USER_AGENT = "CustomPD2-ModClient/3.0";
 
     private static ModDownloadManager instance;
 
@@ -95,16 +103,21 @@ public class ModDownloadManager {
         final String modId;
         final String downloadUrl;
         final String expectedHash;
+        final String fallbackAssetPath;
+        final int maxRetries;
         final DownloadProgressListener progressListener;
         final DownloadCompleteListener completeListener;
         volatile boolean cancelled = false;
 
         ActiveDownload(String downloadId, String modId, String downloadUrl, String expectedHash,
+                       String fallbackAssetPath, int maxRetries,
                        DownloadProgressListener progressListener, DownloadCompleteListener completeListener) {
             this.downloadId = downloadId;
             this.modId = modId;
             this.downloadUrl = downloadUrl;
             this.expectedHash = expectedHash;
+            this.fallbackAssetPath = fallbackAssetPath;
+            this.maxRetries = Math.max(1, maxRetries);
             this.progressListener = progressListener;
             this.completeListener = completeListener;
         }
@@ -128,7 +141,7 @@ public class ModDownloadManager {
      * Start downloading a mod archive into {@link ModStorageManager#getDownloadsDir()}.
      *
      * @param modId        Safe identifier used for temp/destination filenames
-     * @param downloadUrl  Direct HTTP(S) URL (redirects supported)
+     * @param downloadUrl  Direct HTTP(S) URL (redirects supported) or {@code asset://} path
      * @param expectedHash Optional expected SHA-256 hex hash (null/empty skips comparison)
      * @param progress     Optional progress listener
      * @param complete     Required completion listener
@@ -136,16 +149,34 @@ public class ModDownloadManager {
      */
     public String downloadMod(String modId, String downloadUrl, String expectedHash,
                               DownloadProgressListener progress, DownloadCompleteListener complete) {
+        return downloadMod(modId, downloadUrl, expectedHash, null, progress, complete);
+    }
+
+    /**
+     * Start downloading a mod archive with an optional bundled asset fallback path
+     * (e.g. {@code "mods/EndlessMode-1.0.0.zip"}) used if the remote URL cannot be reached.
+     */
+    public String downloadMod(String modId, String downloadUrl, String expectedHash,
+                              String fallbackAssetPath,
+                              DownloadProgressListener progress, DownloadCompleteListener complete) {
         String safeId = sanitizeId(modId);
         String downloadId = UUID.randomUUID().toString();
+        String cleanFallback = normalizeAssetPath(fallbackAssetPath);
+        int retries = (cleanFallback != null && hasBundledAsset(cleanFallback)) ? 1 : MAX_RETRIES;
 
         ActiveDownload download = new ActiveDownload(
-                downloadId, safeId, downloadUrl, expectedHash, progress, complete);
+                downloadId, safeId, downloadUrl, expectedHash, cleanFallback, retries, progress, complete);
         activeDownloads.put(downloadId, download);
 
         executor.submit(() -> {
             try {
-                performDownload(download);
+                if (downloadUrl != null && downloadUrl.trim().startsWith(ASSET_URL_PREFIX)) {
+                    String assetPath = normalizeAssetPath(
+                            downloadUrl.trim().substring(ASSET_URL_PREFIX.length()));
+                    installFromBundledAsset(download, assetPath, null);
+                } else {
+                    performDownload(download);
+                }
             } finally {
                 activeDownloads.remove(downloadId);
             }
@@ -163,7 +194,7 @@ public class ModDownloadManager {
                                             DownloadCallback callback) {
         String tempId = "url_" + Math.abs(downloadUrl != null ? downloadUrl.hashCode() : 0)
                 + "_" + System.currentTimeMillis();
-        return downloadAndInstallFromUrl(tempId, downloadUrl, expectedSha256, callback);
+        return downloadAndInstallFromUrl(tempId, downloadUrl, expectedSha256, null, callback);
     }
 
     /**
@@ -172,13 +203,27 @@ public class ModDownloadManager {
      */
     public String downloadAndInstallFromUrl(String modId, String downloadUrl, String expectedSha256,
                                             DownloadCallback callback) {
+        return downloadAndInstallFromUrl(modId, downloadUrl, expectedSha256, null, callback);
+    }
+
+    /**
+     * Downloads a mod archive from HTTPS/HTTP or {@code asset://}, falling back to a bundled
+     * asset copy if offline or unavailable remotely (verified against {@code expectedSha256}
+     * when provided), then validates and installs it into {@link ModRegistry}.
+     */
+    public String downloadAndInstallFromUrl(String modId, String downloadUrl, String expectedSha256,
+                                            String fallbackAssetPath, DownloadCallback callback) {
         if (downloadUrl == null || downloadUrl.trim().isEmpty()) {
             if (callback != null) callback.onError("Please enter a valid download URL.");
             return null;
         }
         String trimmedUrl = downloadUrl.trim();
-        if (!trimmedUrl.startsWith("https://") && !trimmedUrl.startsWith("http://")) {
-            if (callback != null) callback.onError("URL must start with https:// or http://");
+        if (!trimmedUrl.startsWith("https://")
+                && !trimmedUrl.startsWith("http://")
+                && !trimmedUrl.startsWith(ASSET_URL_PREFIX)) {
+            if (callback != null) {
+                callback.onError("URL must start with https://, http://, or asset://");
+            }
             return null;
         }
 
@@ -186,6 +231,7 @@ public class ModDownloadManager {
                 modId,
                 trimmedUrl,
                 expectedSha256,
+                fallbackAssetPath,
                 (bytes, total, pct) -> {
                     if (callback != null) callback.onProgress(bytes, total, pct);
                 },
@@ -226,6 +272,67 @@ public class ModDownloadManager {
         );
     }
 
+    /**
+     * Returns true if a bundled mod archive exists at the given asset path.
+     */
+    public static boolean hasBundledAsset(String assetPath) {
+        String clean = normalizeAssetPath(assetPath);
+        if (clean == null) return false;
+        try {
+            if (Gdx.files != null) {
+                FileHandle fh = Gdx.files.internal(clean);
+                if (fh != null && fh.exists()) return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        File direct = new File("core/src/main/assets/" + clean);
+        if (direct.exists() && direct.isFile()) return true;
+        File parent = new File("../core/src/main/assets/" + clean);
+        if (parent.exists() && parent.isFile()) return true;
+        try {
+            return ModDownloadManager.class.getClassLoader().getResource(clean) != null;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static InputStream openBundledAsset(String cleanPath) throws IOException {
+        try {
+            if (Gdx.files != null) {
+                FileHandle fh = Gdx.files.internal(cleanPath);
+                if (fh != null && fh.exists()) {
+                    return fh.read();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        File direct = new File("core/src/main/assets/" + cleanPath);
+        if (direct.exists() && direct.isFile()) {
+            return new FileInputStream(direct);
+        }
+        File parent = new File("../core/src/main/assets/" + cleanPath);
+        if (parent.exists() && parent.isFile()) {
+            return new FileInputStream(parent);
+        }
+        InputStream resource = ModDownloadManager.class.getClassLoader().getResourceAsStream(cleanPath);
+        if (resource != null) {
+            return resource;
+        }
+        throw new IOException("Bundled mod asset not found: " + cleanPath);
+    }
+
+    private static String normalizeAssetPath(String raw) {
+        if (raw == null) return null;
+        String clean = raw.trim().replace('\\', '/');
+        while (clean.startsWith("/")) {
+            clean = clean.substring(1);
+        }
+        if (clean.isEmpty() || clean.contains("..")) {
+            return null;
+        }
+        return clean;
+    }
+
     public void cancelDownload(String downloadId) {
         if (downloadId == null) return;
         ActiveDownload download = activeDownloads.get(downloadId);
@@ -249,11 +356,80 @@ public class ModDownloadManager {
 
     // === INTERNAL DOWNLOAD LOGIC ===
 
+    private void installFromBundledAsset(ActiveDownload download, String assetPath, DownloadError remoteError) {
+        if (assetPath == null || !hasBundledAsset(assetPath)) {
+            DownloadError err = remoteError != null ? remoteError
+                    : new DownloadError(DownloadError.Type.FILE_NOT_FOUND,
+                    "Bundled mod package not found: " + assetPath);
+            download.completeListener.onFailure(err);
+            return;
+        }
+
+        ModStorageManager storage = ModStorageManager.getInstance();
+        File finalFile = getFinalDownloadFile(storage, download.modId, assetPath);
+        ensureParentDir(finalFile);
+
+        try {
+            long totalCopied = 0L;
+            try (InputStream in = openBundledAsset(assetPath);
+                 OutputStream out = new FileOutputStream(finalFile)) {
+                byte[] buffer = new byte[BUFFER_SIZE];
+                int read;
+                while ((read = in.read(buffer)) != -1 && !download.cancelled) {
+                    out.write(buffer, 0, read);
+                    totalCopied += read;
+                }
+            }
+
+            if (download.cancelled) {
+                deleteQuietly(finalFile);
+                download.completeListener.onFailure(new DownloadError(
+                        DownloadError.Type.UNKNOWN, "Download cancelled."));
+                return;
+            }
+
+            if (download.expectedHash != null && !download.expectedHash.trim().isEmpty()) {
+                String expected = download.expectedHash.trim();
+                String actualHash = calculateFileHash(finalFile);
+                if (!actualHash.equalsIgnoreCase(expected)) {
+                    deleteQuietly(finalFile);
+                    String reason = remoteError != null
+                            ? remoteError.message + " (bundled copy hash mismatch: expected " + expected + ", got " + actualHash + ")"
+                            : "SHA-256 mismatch on bundled package! Expected: " + expected + ", got: " + actualHash;
+                    download.completeListener.onFailure(new DownloadError(
+                            DownloadError.Type.HASH_MISMATCH, reason));
+                    return;
+                }
+            }
+
+            if (download.progressListener != null && totalCopied > 0) {
+                download.progressListener.onProgress(totalCopied, totalCopied, 100f);
+            }
+            download.completeListener.onSuccess(finalFile);
+        } catch (Exception e) {
+            deleteQuietly(finalFile);
+            DownloadError err = remoteError != null ? remoteError
+                    : new DownloadError(DownloadError.Type.STORAGE_ERROR,
+                    "Failed to extract bundled mod package: " + e.getMessage(), e);
+            download.completeListener.onFailure(err);
+        }
+    }
+
+    private void failOrFallback(ActiveDownload download, DownloadError error) {
+        if (!download.cancelled
+                && download.fallbackAssetPath != null
+                && hasBundledAsset(download.fallbackAssetPath)) {
+            installFromBundledAsset(download, download.fallbackAssetPath, error);
+            return;
+        }
+        download.completeListener.onFailure(error);
+    }
+
     private void performDownload(ActiveDownload download) {
         ModStorageManager storage = ModStorageManager.getInstance();
         int retryCount = 0;
 
-        while (retryCount < MAX_RETRIES && !download.cancelled) {
+        while (retryCount < download.maxRetries && !download.cancelled) {
             HttpURLConnection connection = null;
             InputStream inputStream = null;
             RandomAccessFile outputFile = null;
@@ -352,42 +528,48 @@ public class ModDownloadManager {
                     // Partial file is stale/corrupt; wipe and retry cleanly
                     deleteQuietly(partialFile);
                     retryCount++;
+                    if (retryCount >= download.maxRetries) {
+                        failOrFallback(download, new DownloadError(
+                                DownloadError.Type.NETWORK_ERROR,
+                                "HTTP 416: Range Not Satisfiable"));
+                        return;
+                    }
 
                 } else if (responseCode == HttpURLConnection.HTTP_NOT_FOUND) {
-                    download.completeListener.onFailure(new DownloadError(
+                    failOrFallback(download, new DownloadError(
                             DownloadError.Type.FILE_NOT_FOUND,
                             "File not found (HTTP 404). Check the download URL."));
                     return;
 
                 } else if (responseCode >= 400 && responseCode < 500) {
-                    download.completeListener.onFailure(new DownloadError(
+                    failOrFallback(download, new DownloadError(
                             DownloadError.Type.NETWORK_ERROR,
                             "HTTP " + responseCode + ": " + safeMessage(connection)));
                     return;
 
                 } else {
                     retryCount++;
-                    if (retryCount >= MAX_RETRIES) {
-                        download.completeListener.onFailure(new DownloadError(
+                    if (retryCount >= download.maxRetries) {
+                        failOrFallback(download, new DownloadError(
                                 DownloadError.Type.NETWORK_ERROR,
-                                "HTTP " + responseCode + " after " + MAX_RETRIES + " retries."));
+                                "HTTP " + responseCode + " after " + download.maxRetries + " retries."));
                         return;
                     }
                     sleepBackoff(retryCount);
                 }
 
             } catch (MalformedURLException e) {
-                download.completeListener.onFailure(new DownloadError(
+                failOrFallback(download, new DownloadError(
                         DownloadError.Type.INVALID_URL,
                         "Invalid download URL: " + download.downloadUrl, e));
                 return;
 
             } catch (java.net.SocketTimeoutException e) {
                 retryCount++;
-                if (retryCount >= MAX_RETRIES) {
-                    download.completeListener.onFailure(new DownloadError(
+                if (retryCount >= download.maxRetries) {
+                    failOrFallback(download, new DownloadError(
                             DownloadError.Type.TIMEOUT,
-                            "Connection timed out after " + MAX_RETRIES + " retries.", e));
+                            "Connection timed out after " + download.maxRetries + " retries.", e));
                     return;
                 }
                 if (!sleepBackoff(retryCount)) {
@@ -398,8 +580,8 @@ public class ModDownloadManager {
 
             } catch (IOException e) {
                 retryCount++;
-                if (retryCount >= MAX_RETRIES) {
-                    download.completeListener.onFailure(new DownloadError(
+                if (retryCount >= download.maxRetries) {
+                    failOrFallback(download, new DownloadError(
                             DownloadError.Type.NETWORK_ERROR,
                             "Network error: " + e.getMessage(), e));
                     return;
@@ -411,7 +593,7 @@ public class ModDownloadManager {
                 }
 
             } catch (Exception e) {
-                download.completeListener.onFailure(new DownloadError(
+                failOrFallback(download, new DownloadError(
                         DownloadError.Type.UNKNOWN,
                         "Unexpected error: " + e.getMessage(), e));
                 return;

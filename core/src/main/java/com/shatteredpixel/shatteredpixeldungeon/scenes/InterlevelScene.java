@@ -270,24 +270,29 @@ public class InterlevelScene extends PixelScene {
 		int w = (int) (Camera.main.width - insets.left - insets.right);
 		int h = (int) (Camera.main.height - insets.top - insets.bottom);
 
-		try {
-			background = new Image(loadingAsset);
-		} catch (Throwable t) {
-			ShatteredPixelDungeon.reportException(t);
-			background = null;
-		}
-		if (background == null || background.texture == null || background.height <= 0) {
-			if (!defaultLoadingAsset.equals(loadingAsset)) {
-				try {
-					background = new Image(defaultLoadingAsset);
-				} catch (Throwable t) {
-					ShatteredPixelDungeon.reportException(t);
-					background = null;
+		boolean endlessNoTheme = com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isNoFloorTheme();
+		if (endlessNoTheme) {
+			background = new Image(TextureCache.createSolid(0xFF1D2026), 0, 0, 800, 450);
+		} else {
+			try {
+				background = new Image(loadingAsset);
+			} catch (Throwable t) {
+				ShatteredPixelDungeon.reportException(t);
+				background = null;
+			}
+			if (background == null || background.texture == null || background.height <= 0) {
+				if (!defaultLoadingAsset.equals(loadingAsset)) {
+					try {
+						background = new Image(defaultLoadingAsset);
+					} catch (Throwable t) {
+						ShatteredPixelDungeon.reportException(t);
+						background = null;
+					}
 				}
 			}
-		}
-		if (background == null || background.texture == null || background.height <= 0) {
-			background = new Image(TextureCache.createSolid(0xFF1A1A22), 0, 0, 800, 450);
+			if (background == null || background.texture == null || background.height <= 0) {
+				background = new Image(TextureCache.createSolid(0xFF1A1A22), 0, 0, 800, 450);
+			}
 		}
 		background.scale.set(Camera.main.height / background.height);
 
@@ -321,7 +326,7 @@ public class InterlevelScene extends PixelScene {
 			@Override
 			public void update() {
 				super.update();
-				if (lastRegion == 6)
+				if (!endlessNoTheme && lastRegion == 6)
 					aa = 1;
 				else if (phase == Phase.FADE_IN)
 					aa = Math.max(0, 2 * (timeLeft - (fadeTime - 0.333f)));
@@ -345,7 +350,7 @@ public class InterlevelScene extends PixelScene {
 		align(loadingText);
 		add(loadingText);
 
-		if (mode == Mode.DESCEND && lastRegion <= 5 && !DeviceCompat.isDebug()) {
+		if (!endlessNoTheme && mode == Mode.DESCEND && lastRegion <= 5 && !DeviceCompat.isDebug()) {
 			if (Dungeon.hero == null || (loadingDepth > Statistics.deepestFloor && loadingDepth % 5 == 1)) {
 				storyMessage = PixelScene.renderTextBlock(Document.INTROS.pageBody(region), 6);
 				storyMessage.maxWidth(PixelScene.landscape() ? 180 : 125);

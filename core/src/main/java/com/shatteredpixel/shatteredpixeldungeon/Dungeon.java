@@ -67,6 +67,7 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.CityBossLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.CityLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.DeadEndLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.HallsBossLevel;
+import com.shatteredpixel.shatteredpixeldungeon.levels.EndlessLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.HallsLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.LastLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
@@ -378,6 +379,14 @@ public class Dungeon {
 		}
 
 		randomizerRunRecorded = true;
+		try {
+			if (!daily && !moddedRun && (isRandomizerRun() || isCustomRun()
+					|| GamesInProgress.isCustomSlot(GamesInProgress.curSlot) || SPDSettings.customMode())) {
+				com.shatteredpixel.shatteredpixeldungeon.customruns.seeds.SeedTrackerStore.recordRunEnd(
+						seed, isRandomizerRun() ? "randomizer" : "custom",
+						Statistics.deepestFloor, Statistics.totalScore, won);
+			}
+		} catch (Throwable ignored) {}
 		if (isRandomizerRun() && customRunConfig != null) {
 			try {
 				com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunScoring.recordCompletedRun(
@@ -567,6 +576,14 @@ public class Dungeon {
 		branch = 0;
 		generatedLevels.clear();
 
+		try {
+			if (!daily && !moddedRun && (isRandomizerRun() || isCustomRun()
+					|| GamesInProgress.isCustomSlot(GamesInProgress.curSlot) || SPDSettings.customMode())) {
+				com.shatteredpixel.shatteredpixeldungeon.customruns.seeds.SeedTrackerStore.recordRunStart(
+						seed, isRandomizerRun() ? "randomizer" : "custom");
+			}
+		} catch (Throwable ignored) {}
+
 		// Reset randomized boss shuffle for new run
 		resetShuffledBosses();
 
@@ -716,6 +733,13 @@ public class Dungeon {
 
 			if (depth > Statistics.deepestFloor && branch == 0) {
 				Statistics.deepestFloor = depth;
+				try {
+					if (!daily && !moddedRun && (isRandomizerRun() || isCustomRun()
+							|| GamesInProgress.isCustomSlot(GamesInProgress.curSlot) || SPDSettings.customMode())) {
+						com.shatteredpixel.shatteredpixeldungeon.customruns.seeds.SeedTrackerStore.recordDepth(
+								seed, isRandomizerRun() ? "randomizer" : "custom", depth);
+					}
+				} catch (Throwable ignored) {}
 
 				if (Statistics.qualifiedForNoKilling) {
 					Statistics.completedWithNoKilling = true;
@@ -773,6 +797,24 @@ public class Dungeon {
 	 * Used when randomization is disabled or as fallback.
 	 */
 	private static Level getDefaultLevel(int depth) {
+		if (com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isActive()) {
+			if (com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isNoFloorTheme()) {
+				return new EndlessLevel();
+			}
+			// If Endless Mode is active with themes kept on, cycle regional levels safely past depth 25 without bosses/LastLevel
+			if (com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isNoBosses() || depth >= 26) {
+				int cycled = ((Math.max(1, depth) - 1) % 24) + 1;
+				switch ((cycled - 1) / 4) {
+					case 0: return new SewerLevel();
+					case 1: return new PrisonLevel();
+					case 2: return new CavesLevel();
+					case 3: return new CityLevel();
+					case 4:
+					default: return new HallsLevel();
+				}
+			}
+		}
+
 		// Check if boss randomization is enabled
 		boolean randomBosses = isRandomizerRun() &&
 				customRunConfig.randomization.randomBossEncounters;
@@ -907,6 +949,12 @@ public class Dungeon {
 	}
 
 	public static long seedForDepth(int depth, int branch) {
+		if (depth > 30 || com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isActive()) {
+			long h = seed ^ (depth * 0x9E3779B97F4A7C15L) ^ (branch * 0xBF58476D1CE4E5B9L);
+			h = (h ^ (h >>> 30)) * 0xBF58476D1CE4E5B9L;
+			h = (h ^ (h >>> 27)) * 0x94D049BB133111EBL;
+			return h ^ (h >>> 31);
+		}
 		int lookAhead = depth;
 		lookAhead += 30 * branch; // Assumes depth is always 1-30, and branch is always 0 or higher
 
@@ -922,6 +970,9 @@ public class Dungeon {
 	}
 
 	public static boolean shopOnLevel() {
+		if (com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isActive()) {
+			return depth > 1 && depth % 5 == 1;
+		}
 		return depth == 6 || depth == 11 || depth == 16;
 	}
 
@@ -930,6 +981,9 @@ public class Dungeon {
 	}
 
 	public static boolean bossLevel(int depth) {
+		if (com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isNoBosses()) {
+			return false;
+		}
 		return depth == 5 || depth == 10 || depth == 15 || depth == 20 || depth == 25;
 	}
 
@@ -1111,7 +1165,7 @@ public class Dungeon {
 				int floorsVisited = depth - 5;
 				if (floorsVisited > 4)
 					floorsVisited--; // skip floor 10
-				return Random.Int(9 - floorsVisited) == 0; // 1/8 chance each floor
+				return Random.Int(Math.max(1, 9 - floorsVisited)) == 0; // 1/8 chance each floor
 			}
 		}
 		return false;
@@ -1444,7 +1498,8 @@ public class Dungeon {
 			}
 
 			droppedItems = new SparseArray<>();
-			for (int i = 1; i <= 26; i++) {
+			int maxDropDepth = Math.max(26, bundle.getInt(DEPTH) + 2);
+			for (int i = 1; i <= maxDropDepth; i++) {
 
 				// dropped items
 				ArrayList<Item> items = new ArrayList<>();

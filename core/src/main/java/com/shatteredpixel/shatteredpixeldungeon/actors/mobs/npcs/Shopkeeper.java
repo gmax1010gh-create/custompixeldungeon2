@@ -328,6 +328,9 @@ public class Shopkeeper extends NPC {
 		if (Dungeon.hero.buff(AscensionChallenge.class) != null){
 			return Messages.get(this, "talk_ascent");
 		}
+		if (com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isNoFloorTheme()) {
+			return "Stocked up for the endless descent. Gold spends just the same down here.";
+		}
 		switch (Dungeon.depth){
 			case 6: default:
 				return Messages.get(this, "talk_prison_intro") + "\n\n" + Messages.get(this, "talk_prison_" + Dungeon.hero.heroClass.name());

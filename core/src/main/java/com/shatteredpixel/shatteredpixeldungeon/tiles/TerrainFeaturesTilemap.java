@@ -66,9 +66,10 @@ public class TerrainFeaturesTilemap extends DungeonTilemap {
 			return plants.get(pos).image + 7*16;
 		}
 
-		int stage = (Dungeon.depth-1)/5;
-		if (Dungeon.depth == 21 && Dungeon.level instanceof LastShopLevel) stage--;
-		stage = Math.min(stage, 4);
+		int stage = com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.safeRegionIndex(Dungeon.depth);
+		if (!com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isNoFloorTheme()
+				&& Dungeon.depth == 21 && Dungeon.level instanceof LastShopLevel) stage--;
+		stage = Math.max(0, Math.min(stage, 4));
 		if (tile == Terrain.HIGH_GRASS){
 			if (DungeonTileSheet.getVisualWithAlts(DungeonTileSheet.RAISED_HIGH_GRASS, pos) == DungeonTileSheet.RAISED_HIGH_GRASS_ALT){
 				return 128 + 16*stage + 1;

@@ -2381,7 +2381,7 @@ public class Hero extends Char {
 				buff(Talent.WandPreservationCounter.class).detach();
 			}
 
-			if (lvl < MAX_LEVEL) {
+			if (lvl < MAX_LEVEL || com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isNoLevelCap()) {
 				// HERO_LEVEL_UP hook (before level up)
 				try {
 					if (HookManager.getInstance().hasHooksForPoint(HookPoint.HERO_LEVEL_UP)) {
@@ -2465,6 +2465,9 @@ public class Hero extends Char {
 	}
 
 	public static int maxExp(int lvl) {
+		if (lvl >= MAX_LEVEL && com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isNoLevelCap()) {
+			return com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.endlessMaxExp(lvl);
+		}
 		int baseExp = 5 + lvl * 5; // Original formula
 
 		// Apply XP curve modifier (System 3.4)

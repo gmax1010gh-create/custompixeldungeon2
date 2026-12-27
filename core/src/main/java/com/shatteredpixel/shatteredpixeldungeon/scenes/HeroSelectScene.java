@@ -246,6 +246,7 @@ public class HeroSelectScene extends PixelScene {
 		}
 
 		boolean inRandomizer = SPDSettings.randomizerMode();
+		boolean inCustom = SPDSettings.customMode();
 		if (inRandomizer) {
 			com.shatteredpixel.shatteredpixeldungeon.customruns.CustomRunConfig rCfg = resolveRandomizerConfig();
 			if (rCfg != null && rCfg.randomization != null
@@ -253,7 +254,7 @@ public class HeroSelectScene extends PixelScene {
 					&& !rCfg.randomization.customSeedText.trim().isEmpty()) {
 				SPDSettings.customSeed(DungeonSeed.formatText(rCfg.randomization.customSeedText.trim()));
 			}
-		} else if (!Badges.isUnlocked(Badges.Badge.VICTORY) && !DeviceCompat.isDebug()){
+		} else if (!inCustom && !Badges.isUnlocked(Badges.Badge.VICTORY) && !DeviceCompat.isDebug()){
 			Dungeon.challenges = 0;
 			SPDSettings.challenges(0);
 			SPDSettings.customSeed("");

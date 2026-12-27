@@ -442,6 +442,10 @@ public abstract class Char extends Actor {
 		} else if (hit(this, enemy, accMulti, false)) {
 
 			int dr = Math.round(enemy.drRoll() * AscensionChallenge.statModifier(enemy));
+			if (enemy instanceof Mob && enemy.alignment == Alignment.ENEMY
+					&& com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isScalingEnemies()) {
+				dr = Math.round(dr * ((Mob) enemy).endlessDefScale);
+			}
 
 			if (this instanceof Hero) {
 				Hero h = (Hero) this;
@@ -657,6 +661,9 @@ public abstract class Char extends Actor {
 					}
 				} else if (this.alignment == Alignment.ENEMY) {
 					float eMult = com.shatteredpixel.shatteredpixeldungeon.mods.LuaGameAPI.getAggregateEnemyDamageMultiplier();
+					if (this instanceof Mob && com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isScalingEnemies()) {
+						eMult *= ((Mob) this).endlessDmgScale;
+					}
 					if (Math.abs(eMult - 1.0f) > 0.001f) {
 						effectiveDamage = Math.round(effectiveDamage * eMult);
 					}
@@ -822,6 +829,14 @@ public abstract class Char extends Actor {
 	public static boolean hit(Char attacker, Char defender, float accMulti, boolean magic) {
 		float acuStat = attacker.attackSkill(defender);
 		float defStat = defender.defenseSkill(attacker);
+		if (com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isScalingEnemies()) {
+			if (attacker instanceof Mob && attacker.alignment == Alignment.ENEMY && acuStat < INFINITE_ACCURACY) {
+				acuStat = Math.min(INFINITE_ACCURACY - 1, acuStat * ((Mob) attacker).endlessAccScale);
+			}
+			if (defender instanceof Mob && defender.alignment == Alignment.ENEMY && defStat < INFINITE_EVASION) {
+				defStat = Math.min(INFINITE_EVASION - 1, defStat * ((Mob) defender).endlessEvaScale);
+			}
+		}
 
 		if (defender instanceof Hero && ((Hero) defender).damageInterrupt) {
 			((Hero) defender).interrupt();

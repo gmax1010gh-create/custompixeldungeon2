@@ -43,11 +43,11 @@ public class WndChangelog extends WndCustomizationBase {
 	private static final int CARD_BG = 0xAA181424;
 
 	public WndChangelog() {
-		super("CHANGELOG v" + (Game.version != null ? Game.version : "2.3.0"), Icons.NEWS);
+		super("CHANGELOG v" + (Game.version != null ? Game.version : "3.0.0"), Icons.NEWS);
 
-		addTab("v2.3.0", this::buildHighlightsTab);
-		addTab("Custom/Rand", this::buildCustomAndRandTab);
-		addTab("Mods/Achv", this::buildModsAndAchvTab);
+		addTab("v3.0.0", this::buildV3HighlightsTab);
+		addTab("v2.3.0", this::buildV23HighlightsTab);
+		addTab("Systems", this::buildSystemsTab);
 		addTab("Fixes", this::buildFixesTab);
 
 		initUI();
@@ -78,15 +78,41 @@ public class WndChangelog extends WndCustomizationBase {
 		return 0;
 	}
 
-	private float buildHighlightsTab(Component content, float width) {
+	private float buildV3HighlightsTab(Component content, float width) {
 		float y = 4f;
 
 		y = addCard(content, y, ACCENT_GOLD,
-				"Custom Pixel Dungeon 2 v2.3.0",
-				"Major update bringing Shattered Pixel Dungeon v4.0.4, complete overhauls of Customization, Randomization, Free Mods, and Achievements, plus an authentic animated SPD Customizer hub.");
+				"Custom Pixel Dungeon 2 v3.0.0",
+				"Major update introducing Seed Finder & Seed Tracker in both Customizer and Randomizer, the downloadable Endless Mode mod in the free Mod Market, plus mobile, UI, crash, and Guidebook fixes.");
 
 		y = addCard(content, y, ACCENT_BLUE,
-				"Shattered PD v4.0.4 Base Upgrade",
+				"Seed Finder & Seed Tracker",
+				"• Accessible right inside the Customizations menu and Randomizer Seed menu (cleaner main Custom Mode hub with Enter Custom Dungeon moved into Customizations).\n"
+				+ "• Shows active Custom tweaks or Randomizer settings and lets you 1-tap track your active seed.\n"
+				+ "• Scans seeds deterministically in the background without mutating live game state.\n"
+				+ "• Saves favorites/notes/run stats locally, and Custom Mode seeds no longer require the Victory badge.");
+
+		y = addCard(content, y, ACCENT_PURPLE,
+				"Endless Mode Mod (Free Mod Market)",
+				"• Available as a free downloadable mod right inside the Mod Market — works both online and offline via bundled fallback.\n"
+				+ "• Strips dungeon floor themes and removes boss floors for pure endless descent past depth 26.\n"
+				+ "• Removes the hero level cap past 30 with endless scaling floor layouts and continuously scaling enemies.");
+
+		y = addCard(content, y, ACCENT_GREEN,
+				"Key Fixes & Polish in v3.0.0",
+				"• Fixed Randomizer portrait card overlap, modal sizing on mobile (uiCamera), and leaked slider NPEs on UI rebuild.\n"
+				+ "• Fixed Custom run StackOverflowError crash on launch/load and tagged Custom achievements accurately.\n"
+				+ "• Gated the Adventurer's Guidebook, intro hunger freeze, and menu locks strictly to Original game runs.\n"
+				+ "• Downscaled 5 oversized custom splash PNGs from ~32 MB to ~2.8 MB to cut APK size and VRAM usage.");
+
+		return y + 4f;
+	}
+
+	private float buildV23HighlightsTab(Component content, float width) {
+		float y = 4f;
+
+		y = addCard(content, y, ACCENT_GOLD,
+				"Shattered PD v4.0.4 Base (v2.3.0)",
 				"• Upgraded engine from v3.2.4 to v4.0.4 (libGDX 1.14.2).\n"
 				+ "• Includes Cleric hero class, Vault quest branch, Skeleton Key artifact, Worn Key rename, new enchantments, and updated translations.\n"
 				+ "• Updated Android & Desktop crash handlers and Android SDK compatibility.");
@@ -105,7 +131,7 @@ public class WndChangelog extends WndCustomizationBase {
 		return y + 4f;
 	}
 
-	private float buildCustomAndRandTab(Component content, float width) {
+	private float buildSystemsTab(Component content, float width) {
 		float y = 4f;
 
 		y = addCard(content, y, ACCENT_GOLD,
@@ -118,34 +144,37 @@ public class WndChangelog extends WndCustomizationBase {
 				"Randomization Menu Overhaul",
 				"• Unified seed-deterministic Randomization engine with full save/reload persistence (configs, shuffled bosses, themes, item mappings, and cooldowns).\n"
 				+ "• Real tier-preserving Talent Tree shuffling, Starting Gear with Preserve Class Identity, cohesive Floor Themes + looping all-biome music (incl. Vault & Mining).\n"
-				+ "• New modifiers: Random Traps & Hazards, Random Shop Inventory & Pricing (0.6x-1.6x), and Champion & Rare Variant Chaos.\n"
+				+ "• Modifiers include Random Traps, Random Shop Inventory & Pricing (0.6x-1.6x), Champion Chaos, and seeded per-floor Hunger Rate & Level Size toggles.\n"
 				+ "• Added 8 curated presets + RND1: share codes, live HUD score pill, and in-run Active Randomizations viewer.");
-
-		return y + 4f;
-	}
-
-	private float buildModsAndAchvTab(Component content, float width) {
-		float y = 4f;
 
 		y = addCard(content, y, ACCENT_BLUE,
 				"100% Free Community Mod System",
 				"• Real Lua runtime (spd.* API, hero/mob/item hooks, persisted mod data) + external PNG/OGG/MP3/WAV asset overrides on Desktop and Android.\n"
-				+ "• Built-in Mod Creator, Lua Code Editor, Asset Editor, local .zip importer/exporter, and free GitHub registry + direct HTTPS .zip downloads.\n"
-				+ "• 6-category Conflict Tracker with 1-click Disable/Enable/Prefer resolution.\n"
-				+ "• Removed all paid-mod, billing, licensing, and DRM code; mods are 100% free.\n"
+				+ "• Built-in Mod Creator, Lua Code Editor, Asset Editor, local .zip importer/exporter, free GitHub registry + offline bundled Endless Mode mod.\n"
+				+ "• 6-category Conflict Tracker with 1-click Disable/Enable/Prefer resolution. Mods are 100% free with zero billing or DRM.\n"
 				+ "• Customization Menu automatically deactivates whenever mods are active.");
 
 		y = addCard(content, y, ACCENT_GOLD,
 				"56 Achievements & Live Toast Banners",
 				"• Unified achievements.dat with automatic migration from legacy files and full tracking across Custom, Randomizer, and Modded runs.\n"
-				+ "• Fixed every dead/broken/false-positive achievement and added 7 new v4.0.4/mode achievements (Cleric, Vault Raider, Daily Chaos, Challenge Conqueror, Trap Dodger, Black Market, Champion Slayer).\n"
-				+ "• Overhauled Achievements screen with category/status filters, progress bars, secret hints, detail modal, reward point integration, and live slide-down unlock banners.");
+				+ "• Includes 7 v4.0.4/mode achievements (Cleric, Vault Raider, Daily Chaos, Challenge Conqueror, Trap Dodger, Black Market, Champion Slayer).\n"
+				+ "• Category/status filters, progress bars, secret hints, detail modal, reward point integration, and live slide-down unlock banners.");
 
 		return y + 4f;
 	}
 
 	private float buildFixesTab(Component content, float width) {
 		float y = 4f;
+
+		y = addCard(content, y, ACCENT_BLUE,
+				"Stability & UI Fixes (v3.0.0)",
+				"• Fixed fatal StackOverflowError on Custom run launch/load caused by recursive mode-flag lookups in Customizations/SPDSettings.\n"
+				+ "• Fixed RandomizerScene portrait overlapping category cards, gutter width, header collisions, and compact WndActiveRandomizations/WndRandomizerPresets layouts.\n"
+				+ "• Converted Randomizer hunger rate and level size sliders into seeded per-floor toggles.\n"
+				+ "• Fixed in-game modal sizing using uiCamera instead of Camera.main across WndCustomizationBase, WndSupport, and WndUpdate.\n"
+				+ "• Fixed leaked slider NPEs by destroying UI container children on rebuild (Group.destroyAll).\n"
+				+ "• Gated Adventurer's Guidebook spawns, pickups, flashes, journal tabs, intro hunger freeze, and menu locks strictly to Original game runs (lore pages remain unlocked).\n"
+				+ "• Added splash load fallback + downscaled 5 custom region splashes (~32 MB to ~2.8 MB) and added Windows MSI GitHub Actions workflow.");
 
 		y = addCard(content, y, ACCENT_GREEN,
 				"Gameplay & Stability Fixes (v2.3.0)",

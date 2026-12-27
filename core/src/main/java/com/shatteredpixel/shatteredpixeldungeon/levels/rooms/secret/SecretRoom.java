@@ -65,8 +65,12 @@ public abstract class SecretRoom extends SpecialRoom {
 	
 	public static int secretsForFloor(int depth){
 		if (depth == 1) return 0;
+		if (com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isActive()
+				&& com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isNoFloorTheme()) {
+			return com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.getEndlessSecretRooms(depth);
+		}
 		
-		int region = depth/5;
+		int region = Math.max(0, Math.min(regionSecretsThisRun.length - 1, depth/5));
 		int floor = depth%5;
 		
 		int floorsLeft = 5 - floor;
@@ -84,7 +88,7 @@ public abstract class SecretRoom extends SpecialRoom {
 		}
 		
 		regionSecretsThisRun[region] -= (int)secrets;
-		return (int)secrets;
+		return Math.max(0, (int)secrets);
 	}
 	
 	public static SecretRoom createRoom(){

@@ -66,7 +66,10 @@ public class TrapsRoom extends SpecialRoom {
 				trapClass = null;
 				break;
 			default:
-				trapClass = Random.oneOf(levelTraps[Dungeon.depth/5]);
+				int trapTier = com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isNoFloorTheme()
+						? Random.Int(levelTraps.length)
+						: Math.max(0, Math.min(levelTraps.length - 1, Dungeon.depth/5));
+				trapClass = Random.oneOf(levelTraps[trapTier]);
 				break;
 		}
 

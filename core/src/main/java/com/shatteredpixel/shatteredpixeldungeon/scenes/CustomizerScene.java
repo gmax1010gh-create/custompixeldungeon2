@@ -209,21 +209,20 @@ public class CustomizerScene extends PixelScene {
 		};
 		btnAchievements.icon(Icons.get(Icons.BADGES));
 
-		StyledButton btnEnter = new StyledButton(
-				Chrome.Type.GREY_BUTTON_TR,
-				modsActive ? "Enter Modded Dungeon" : "Enter Custom Dungeon",
-				btnTextSize) {
-			@Override
-			protected void onClick() {
-				if (modsActive) {
+		StyledButton btnEnter = null;
+		if (modsActive) {
+			btnEnter = new StyledButton(
+					Chrome.Type.GREY_BUTTON_TR,
+					"Enter Modded Dungeon",
+					btnTextSize) {
+				@Override
+				protected void onClick() {
 					enterModdedDungeon();
-				} else {
-					enterCustomDungeon();
 				}
-			}
-		};
-		btnEnter.icon(Icons.get(Icons.ENTER));
-		btnEnter.textColor(modsActive ? 0x66DDFF : Window.TITLE_COLOR);
+			};
+			btnEnter.icon(Icons.get(Icons.ENTER));
+			btnEnter.textColor(0x66DDFF);
+		}
 
 		StyledButton btnExit = new StyledButton(
 				Chrome.Type.GREY_BUTTON_TR,
@@ -295,10 +294,14 @@ public class CustomizerScene extends PixelScene {
 			float yExit = yDonate - gap - btnH;
 			btnExit.setRect(left, yExit, btnAreaW, btnH);
 
-			float yEnter = yExit - gap - enterH;
-			btnEnter.setRect(left, yEnter, btnAreaW, enterH);
+			float nextBottom = yExit;
+			if (btnEnter != null) {
+				float yEnter = yExit - gap - enterH;
+				btnEnter.setRect(left, yEnter, btnAreaW, enterH);
+				nextBottom = yEnter;
+			}
 
-			float yRow2 = yEnter - (gap + 4) - btnH;
+			float yRow2 = nextBottom - (gap + 2) - btnH;
 			btnRandomizations.setRect(left, yRow2, halfW, btnH);
 			btnAchievements.setRect(btnRandomizations.right() + 2, yRow2, btnAreaW - halfW - 2, btnH);
 
@@ -334,7 +337,7 @@ public class CustomizerScene extends PixelScene {
 			btnMods.setRect(btnSettings.right() + gap, topY, topBtnW, btnH);
 			btnRandomizations.setRect(btnMods.right() + gap, topY, topBtnW, btnH);
 
-			// Bottom region: Left (Changelog/Achievements), Center (Enter/Exit + Status), Right (Donate/Support)
+			// Bottom region: Left (Changelog/Achievements), Center (optional Enter Modded / Exit + Status), Right (Donate/Support)
 			float sideW = Math.max(50f, Math.min(82f, safeW * 0.22f));
 			float leftW = Math.max(sideW, Math.min(112f, safeW * 0.28f));
 			float maxCenterW = Math.max(80f, safeW - leftW - sideW - 20f);
@@ -345,7 +348,11 @@ public class CustomizerScene extends PixelScene {
 			float bottomY = safeY + safeH - 6f;
 
 			btnExit.setRect(centerX, bottomY - btnH, centerW, btnH);
-			btnEnter.setRect(centerX, btnExit.top() - gap - btnH, centerW, btnH);
+			float centerTop = btnExit.top();
+			if (btnEnter != null) {
+				btnEnter.setRect(centerX, btnExit.top() - gap - btnH, centerW, btnH);
+				centerTop = btnEnter.top();
+			}
 
 			btnAchievements.setRect(safeX + 6f, bottomY - btnH, leftW, btnH);
 			btnChangelog.setRect(safeX + 6f, btnAchievements.top() - gap - btnH, leftW, btnH);
@@ -354,12 +361,12 @@ public class CustomizerScene extends PixelScene {
 			btnSupport.setRect(rightX, bottomY - btnH, sideW, btnH);
 			btnDonate.setRect(rightX, btnSupport.top() - gap - btnH, sideW, btnH);
 
-			// Status summary pill centered just above Enter Custom/Modded Dungeon
+			// Status summary pill centered just above center bottom button(s)
 			float pillW = Math.min(Math.max(centerW, statusLabel.width() + 12f), safeW - 20f);
 			statusLabel.maxWidth((int) (pillW - 8f));
 			float pillH = statusLabel.height() + 4f;
 			float pillX = safeX + (safeW - pillW) / 2f;
-			float pillY = btnEnter.top() - pillH - 4f;
+			float pillY = centerTop - pillH - 4f;
 			pillBg = new ColorBlock(pillW, pillH, 0x99000000);
 			pillBg.x = pillX;
 			pillBg.y = pillY;
@@ -449,7 +456,9 @@ public class CustomizerScene extends PixelScene {
 		add(btnRandomizations);
 		add(btnAchievements);
 		add(btnChangelog);
-		add(btnEnter);
+		if (btnEnter != null) {
+			add(btnEnter);
+		}
 		add(btnExit);
 		add(btnDonate);
 		add(btnSupport);
@@ -471,21 +480,6 @@ public class CustomizerScene extends PixelScene {
 		fb.paused = CustomizerSettings.shouldReduceMotion();
 		align(fb);
 		return fb;
-	}
-
-	private void enterCustomDungeon() {
-		SPDSettings.customMode(true);
-		GamesInProgress.clearCache();
-
-		ArrayList<GamesInProgress.Info> customGames = GamesInProgress.checkRange(
-				GamesInProgress.CUSTOM_SLOT_START, GamesInProgress.CUSTOM_SLOT_END);
-		if (customGames.isEmpty()) {
-			GamesInProgress.selectedClass = null;
-			GamesInProgress.curSlot = GamesInProgress.CUSTOM_SLOT_START;
-			ShatteredPixelDungeon.switchScene(HeroSelectScene.class);
-		} else {
-			ShatteredPixelDungeon.switchNoFade(StartScene.class);
-		}
 	}
 
 	private void enterModdedDungeon() {

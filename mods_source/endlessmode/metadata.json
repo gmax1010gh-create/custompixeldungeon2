@@ -1,0 +1,24 @@
+{
+  "id": "endlessmode",
+  "name": "Endless Mode",
+  "version": "1.0.0",
+  "author": "CustomPD2 Team",
+  "category": "Gameplay",
+  "tags": ["endless", "infinite", "scaling", "free", "open-source"],
+  "description": "100% free endless dungeon mode: no floor theme, no hero level cap, no boss floors, and endlessly scaling floors and enemies.",
+  "website": "https://github.com/gmax1010gh-create/custompixeldungeon2",
+  "minGameVersion": "3.0.0",
+  "maxGameVersion": "4.9.9",
+  "gameVersions": [],
+  "incompatibleVersions": [],
+  "conflicts": [],
+  "permissions": ["MODIFY_HERO", "MODIFY_ENEMIES", "MODIFY_LEVELS"],
+  "hooks": [
+    {"hookId": "GAME_START", "luaFunction": "onGameStart", "priority": 80},
+    {"hookId": "GAME_LOAD", "luaFunction": "onGameLoad", "priority": 80},
+    {"hookId": "LEVEL_ENTER", "luaFunction": "onDepthOrLevelEnter", "priority": 50},
+    {"hookId": "DEPTH_CHANGE", "luaFunction": "onDepthOrLevelEnter", "priority": 50},
+    {"hookId": "HERO_LEVEL_UP_POST", "luaFunction": "onHeroLevelUp", "priority": 50}
+  ],
+  "assets": []
+}

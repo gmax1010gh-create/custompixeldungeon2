@@ -46,7 +46,7 @@ public class RaisedTerrainTilemap extends DungeonTilemap {
 			return -1;
 		}
 
-		int region = (Dungeon.depth-1)/5;
+		int region = com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.safeRegionIndex(Dungeon.depth);
 		int regionOffset = region*8;
 
 		if (tile == Terrain.HIGH_GRASS){

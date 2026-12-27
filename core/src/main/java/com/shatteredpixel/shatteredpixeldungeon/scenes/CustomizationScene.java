@@ -29,6 +29,7 @@ import com.shatteredpixel.shatteredpixeldungeon.DifficultyPreset;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
+import com.shatteredpixel.shatteredpixeldungeon.customruns.seeds.SeedEntry;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Button;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ExitButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
@@ -44,9 +45,12 @@ import com.shatteredpixel.shatteredpixeldungeon.windows.WndCharacters;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndCustomizationBase;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndItems;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndMechanics;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndMessage;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndPerformance;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndPresets;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndSeedFinder;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndSeedTracker;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndVisuals;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.ColorBlock;
@@ -166,9 +170,10 @@ public class CustomizationScene extends PixelScene {
 		} else {
 			// === LIVE SUMMARY PILL ===
 			summaryPill = renderTextBlock("", 6);
+			summaryPill.maxWidth((int) contentW);
 			summaryPill.setPos(startX, pos);
 			add(summaryPill);
-			pos += 9f;
+			pos += portrait ? 13f : 9f;
 		}
 
 		// === TOP QUICK BAR: Presets + Reset All ===
@@ -205,7 +210,54 @@ public class CustomizationScene extends PixelScene {
 			btnResetAll.alpha(0.5f);
 		}
 		add(btnResetAll);
-		pos += quickH + 6f;
+		pos += quickH + 4f;
+
+		// === SEED TOOLS ROW: Seed Finder + Seed Tracker ===
+		int seedH = portrait ? 16 : 18;
+		int seedTextSize = portrait ? 6 : 8;
+		StyledButton btnSeedFinder = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Seed Finder", seedTextSize) {
+			@Override
+			protected void onClick() {
+				openSubWindow(new WndSeedFinder(
+						SeedEntry.MODE_CUSTOM,
+						CustomizationScene.this::applyCustomSeed));
+			}
+		};
+		Image finderIcon = Icons.get(Icons.MAGNIFY);
+		if (portrait && finderIcon.height() > 10f) {
+			finderIcon.scale.set(10f / finderIcon.height());
+		}
+		btnSeedFinder.icon(finderIcon);
+		btnSeedFinder.textColor(modsActive ? 0x888888 : 0xFF66DDFF);
+		btnSeedFinder.setRect(startX, pos, halfQuickW, seedH);
+		if (modsActive) {
+			btnSeedFinder.enable(false);
+			btnSeedFinder.alpha(0.5f);
+		}
+		add(btnSeedFinder);
+
+		StyledButton btnSeedTracker = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Seed Tracker", seedTextSize) {
+			@Override
+			protected void onClick() {
+				openSubWindow(new WndSeedTracker(
+						SeedEntry.MODE_CUSTOM,
+						SPDSettings.customSeed(),
+						CustomizationScene.this::applyCustomSeed));
+			}
+		};
+		Image trackerIcon = Icons.get(Icons.JOURNAL);
+		if (portrait && trackerIcon.height() > 10f) {
+			trackerIcon.scale.set(10f / trackerIcon.height());
+		}
+		btnSeedTracker.icon(trackerIcon);
+		btnSeedTracker.textColor(modsActive ? 0x888888 : Window.TITLE_COLOR);
+		btnSeedTracker.setRect(startX + halfQuickW + quickGap, pos, contentW - halfQuickW - quickGap, seedH);
+		if (modsActive) {
+			btnSeedTracker.enable(false);
+			btnSeedTracker.alpha(0.5f);
+		}
+		add(btnSeedTracker);
+		pos += seedH + 6f;
 
 		// === BOTTOM CTA ===
 		int bottomH = portrait ? 20 : 22;
@@ -338,14 +390,27 @@ public class CustomizationScene extends PixelScene {
 		}
 	}
 
+	private void applyCustomSeed(long seed, String seedCode) {
+		SPDSettings.customSeed(seedCode);
+		refreshStatusAndBadges();
+		WndCustomizationBase.showModal(new WndMessage("Custom seed set:\n" + seedCode));
+	}
+
 	public void refreshStatusAndBadges() {
 		int total = Customizations.countAllModified();
 		DifficultyPreset preset = DifficultyPreset.detectCurrentPreset();
+		String curSeed = SPDSettings.customSeed();
+		String seedSuffix = (curSeed != null && !curSeed.trim().isEmpty())
+				? ("  |  Seed: " + curSeed.trim())
+				: "";
 		if (summaryPill != null) {
 			if (total > 0) {
 				summaryPill.text(total + (total == 1 ? " active tweak" : " active tweaks")
-						+ "  |  Preset: " + preset.label);
+						+ "  |  Preset: " + preset.label + seedSuffix);
 				summaryPill.hardlight(Window.TITLE_COLOR);
+			} else if (!seedSuffix.isEmpty()) {
+				summaryPill.text("Vanilla defaults" + seedSuffix);
+				summaryPill.hardlight(0xFF66DDFF);
 			} else {
 				summaryPill.text("All settings at Vanilla defaults  |  Tap a category or Preset");
 				summaryPill.hardlight(0xAAAAAA);

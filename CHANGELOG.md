@@ -2,6 +2,34 @@
 
 All notable changes to Custom Pixel Dungeon 2 will be documented in this file.
 
+## [3.0.0] - 2026-12-27
+
+### Added
+
+- **Seed Finder & Seed Tracker (Customizations & Randomizer)**:
+  - Added deterministic background seed scanning with safe local RNG instances so live `Dungeon` state is never mutated.
+  - Added persistent local JSON seed tracking (favorites, notes, run stats/history) with responsive 135px portrait and desktop modals accessible from the **Customizations** menu (`CustomizationScene`) and **Randomizer → Seed** menu (`RandomizerScene`).
+  - Displays active Custom tweaks or Randomizer settings inside `WndSeedFinder`, adds a 1-tap **Track** banner for the active seed in `WndSeedTracker`, displays the active Custom seed in `CustomizationScene`, and allows seeded Custom Mode runs in `HeroSelectScene` without requiring the Victory badge.
+- **Endless Mode Mod (Free Mod Market)**:
+  - Added downloadable **Endless Mode** (`endlessmode` v1.0.0) as the featured free mod in the Mod Market (`mods_registry.json`, `mods/EndlessMode-1.0.0.zip`, `mods_source/endlessmode/`), with a bundled offline fallback so players can install it without internet access.
+  - Removes floor themes, removes boss floors, continues past depth 26 indefinitely, removes the hero level cap past 30, generates bounded endless scaling floor sizes, and scales enemies continuously with both depth and hero level — strictly isolated when enabled via the Lua API.
+- **Windows MSI CI Workflow**:
+  - Added `.github/workflows/build-windows-msi.yml` to build and upload Windows MSI installers via `jpackage` and WiX Toolset v3 on GitHub Actions.
+
+### Changed
+
+- **Cleaner Custom Mode Hub (`CustomizerScene`)**: Removed **Seed Finder**, **Seed Tracker**, and **Enter Custom Dungeon** from the main Custom Mode title screen (keeping **Enter Modded Dungeon** only when mods are active). Launch Custom runs and open Seed Finder/Tracker directly from the **Customizations** menu.
+- **Randomizer Per-Floor Toggles**: Converted Randomizer hunger rate and level size sliders into seeded per-floor toggles across `CustomRunConfig`, `CustomRunScoring`, `MechanicalRandomizer`, `RandomizationCoordinator`, `Hunger`, `RegularLevel`, `RandomizerScene`, and `WndActiveRandomizations`.
+- **Downscaled Custom Splash PNGs**: Optimized `core/src/main/assets/splashes/custom splashes/{sewers,prison,caves,city,halls}.png` from 33.9 MB total (~6.5–6.9 MB each, 2752×1536) down to 2.9 MB total (~552–620 KB each), significantly reducing APK size and mobile VRAM usage.
+
+### Fixed
+
+- **Custom Run Launch & Load Crash**: Fixed a fatal `StackOverflowError` on Custom run launch/load caused by recursive `SPDSettings.*Mode()` ↔ `Customizations.override*()` lookups when `activeSnapshot != null`; added `try/catch` fallback loading for custom splash images in `InterlevelScene`, accurate `"custom"` mode tagging in `AchievementUnlock`, and null-safe bundling/banner guards (`CustomRunCrashRegressionTests`).
+- **Randomizer Portrait & Compact UI**: Fixed overlapping category cards in `RandomizerScene` (`CardBuilder` relative coordinates), tightened `SCROLL_GUTTER` and portrait header/pill/CTA spacing, fixed `CheckBox` gold tint and slider header collisions, and tightened compact portrait layouts in `WndActiveRandomizations` and `WndRandomizerPresets`.
+- **Adventurer's Guidebook & Original-Game Gating**: Added `Dungeon.isOriginalGame()` and gated `Guidebook`/`ADVENTURERS_GUIDE` spawns, pickups, heap restore, `Document` tracking, catalog badges, tutorial flashes, `WndJournal`/`JournalScene` Guide tabs, intro hunger freeze, and menu locks strictly to Original game runs while keeping `ALCHEMY_GUIDE` and region lore pages accessible (`GuidebookGatingTests`).
+- **Mobile In-Game Modal Sizing**: Updated `WndCustomizationBase`, `WndSupport`, and `WndUpdate` to size relative to `PixelScene.uiCamera` instead of zoomed `Camera.main`.
+- **UI Rebuild Listener/Slider Leaks**: Added `Group.destroyAll()` and updated `OptionSlider`, `WndCustomizationBase`, `AchievementsScene`, `ModificationsScene`, and `RandomizerScene` to destroy old container children on rebuild, preventing leaked slider NPEs.
+
 ## [2.3.0] - 2026-12-23
 
 ### In-Game Changelog & Update Delivery

@@ -1,0 +1,2 @@
+v3.0.0 introduces the Seed Finder & Seed Tracker inside the Customizations and Randomizer Seed menus (with active settings display, 1-tap tracking, no Victory-badge lock on Custom seeds, and a cleaner Custom Mode hub), plus the free downloadable Endless Mode mod in the Mod Market (no floor theme, no boss floors, no level cap, endless scaling floors and enemies).
+Also includes Randomizer portrait UI fixes, seeded per-floor toggles, mobile modal sizing fixes, Custom run crash fixes, Original-only Guidebook gating, UI rebuild leak fixes, and smaller splashes.

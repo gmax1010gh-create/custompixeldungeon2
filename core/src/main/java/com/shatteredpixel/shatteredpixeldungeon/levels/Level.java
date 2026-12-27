@@ -265,7 +265,9 @@ public abstract class Level implements Bundlable {
 				addItemToSpawn(new TrinketCatalyst());
 			}
 
-			if (Dungeon.depth > 1) {
+			if (com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isNoFloorTheme()) {
+				feeling = Feeling.NONE;
+			} else if (Dungeon.depth > 1) {
 				// 50% chance of getting a level feeling
 				// ~7.15% chance for each feeling
 				switch (Random.Int(14)) {

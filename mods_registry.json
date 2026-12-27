@@ -4,8 +4,24 @@
   "description": "100% free community mods for Custom Pixel Dungeon 2. Submit your mod via GitHub Issues using the Free Community Mod Submission template.",
   "repositoryUrl": "https://github.com/gmax1010gh-create/custompixeldungeon2",
   "submitUrl": "https://github.com/gmax1010gh-create/custompixeldungeon2/issues/new?template=mod-submission.yml",
-  "updatedAt": "2026-12-23T00:00:00Z",
+  "updatedAt": "2026-12-27T00:00:00Z",
   "mods": [
+    {
+      "id": "endlessmode",
+      "name": "Endless Mode",
+      "author": "CustomPD2 Team",
+      "version": "1.0.0",
+      "category": "Gameplay",
+      "tags": ["endless", "infinite", "scaling", "free"],
+      "description": "100% free endless dungeon mode: no floor theme, no hero level cap, no boss floors, and endlessly scaling floors and enemies.",
+      "minGameVersion": "3.0.0",
+      "downloadUrl": "https://raw.githubusercontent.com/gmax1010gh-create/custompixeldungeon2/main/mods/EndlessMode-1.0.0.zip",
+      "sha256": "2d127a6c6e4d61b066551f8ab3c377be577a862c245bc5aeca575c9f0a9baee0",
+      "fileSizeBytes": 2508,
+      "sourceUrl": "https://github.com/gmax1010gh-create/custompixeldungeon2/tree/main/mods_source/endlessmode",
+      "homepage": "https://github.com/gmax1010gh-create/custompixeldungeon2",
+      "updatedAt": "2026-12-27"
+    },
     {
       "id": "helloworld",
       "name": "Hello World (Starter Example)",
@@ -17,7 +33,7 @@
       "minGameVersion": "2.3.0",
       "downloadUrl": "https://raw.githubusercontent.com/gmax1010gh-create/custompixeldungeon2/main/core/src/test/resources/mods/SimpleMod.zip",
       "sha256": "",
-      "fileSizeBytes": 953,
+      "fileSizeBytes": 799,
       "sourceUrl": "https://github.com/gmax1010gh-create/custompixeldungeon2/tree/main/temp_mods/helloworld",
       "homepage": "https://github.com/gmax1010gh-create/custompixeldungeon2",
       "updatedAt": "2026-12-23"
@@ -33,7 +49,7 @@
       "minGameVersion": "2.3.0",
       "downloadUrl": "https://raw.githubusercontent.com/gmax1010gh-create/custompixeldungeon2/main/core/src/test/resources/mods/DamageMod.zip",
       "sha256": "",
-      "fileSizeBytes": 1252,
+      "fileSizeBytes": 893,
       "sourceUrl": "https://github.com/gmax1010gh-create/custompixeldungeon2/tree/main/temp_mods/damagemod",
       "homepage": "https://github.com/gmax1010gh-create/custompixeldungeon2",
       "updatedAt": "2026-12-23"
@@ -49,7 +65,7 @@
       "minGameVersion": "2.3.0",
       "downloadUrl": "https://raw.githubusercontent.com/gmax1010gh-create/custompixeldungeon2/main/core/src/test/resources/mods/LootMod.zip",
       "sha256": "",
-      "fileSizeBytes": 1513,
+      "fileSizeBytes": 809,
       "sourceUrl": "https://github.com/gmax1010gh-create/custompixeldungeon2/tree/main/temp_mods/lootmod",
       "homepage": "https://github.com/gmax1010gh-create/custompixeldungeon2",
       "updatedAt": "2026-12-23"

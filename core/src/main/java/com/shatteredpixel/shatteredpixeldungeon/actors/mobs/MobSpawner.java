@@ -80,6 +80,14 @@ public class MobSpawner extends Actor {
 
 		ArrayList<Class<? extends Mob>> mobs;
 
+		if (com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isActive()
+				&& com.shatteredpixel.shatteredpixeldungeon.mods.EndlessModeHelper.isNoFloorTheme()) {
+			mobs = endlessMobRotation(depth);
+			swapMobAlts(mobs, Math.min(0.25f, (1f / 50f + depth * 0.004f) * RatSkull.exoticChanceMultiplier()));
+			Random.shuffle(mobs);
+			return mobs;
+		}
+
 		if (useRandomEnemies) {
 			com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.DungeonRandomizer dungeonRand =
 					com.shatteredpixel.shatteredpixeldungeon.customruns.randomization.RandomizationCoordinator.get().getDungeonRandomizer();
@@ -115,8 +123,53 @@ public class MobSpawner extends Actor {
 		return mobs;
 	}
 
+	/**
+	 * Progressive, themeless enemy rotation for Endless Mode.
+	 * Smoothly introduces higher-tier enemies as depth climbs and mixes the full non-boss roster deep down.
+	 */
+	public static ArrayList<Class<? extends Mob>> endlessMobRotation(int depth) {
+		int d = Math.max(1, depth);
+		ArrayList<Class<? extends Mob>> pool = new ArrayList<>();
+		if (d <= 3) {
+			pool.addAll(Arrays.asList(
+					Rat.class, Snake.class, Gnoll.class, Crab.class, Slime.class, Swarm.class));
+		} else if (d <= 7) {
+			pool.addAll(Arrays.asList(
+					Gnoll.class, Crab.class, Slime.class, Swarm.class,
+					Skeleton.class, Thief.class, DM100.class, Guard.class));
+		} else if (d <= 12) {
+			pool.addAll(Arrays.asList(
+					Skeleton.class, Thief.class, DM100.class, Guard.class, Necromancer.class,
+					Bat.class, Brute.class, Shaman.random(), Spinner.class));
+		} else if (d <= 18) {
+			pool.addAll(Arrays.asList(
+					Guard.class, Necromancer.class, Bat.class, Brute.class, Shaman.random(),
+					Spinner.class, DM200.class, Ghoul.class, Elemental.random(), Warlock.class, Monk.class));
+		} else {
+			pool.addAll(Arrays.asList(
+					Bat.class, Brute.class, Shaman.random(), Spinner.class, DM200.class,
+					Ghoul.class, Elemental.random(), Warlock.class, Monk.class, Golem.class,
+					Succubus.class, Eye.class, Scorpio.class));
+			// Keep early/mid variety mixed in at extreme depths (scaled by EndlessModeHelper!)
+			if (d >= 25) {
+				pool.add(Skeleton.class);
+				pool.add(Guard.class);
+				pool.add(Necromancer.class);
+				pool.add(Acidic.class);
+				pool.add(Senior.class);
+			}
+		}
+		return pool;
+	}
+
 	//returns a rotation of standard mobs, unshuffled.
 	private static ArrayList<Class<? extends Mob>> standardMobRotation( int depth ){
+		if (depth > 26) {
+			return new ArrayList<>(Arrays.asList(
+					Succubus.class,
+					Eye.class, Eye.class,
+					Scorpio.class, Scorpio.class, Scorpio.class));
+		}
 		switch(depth){
 
 			// Sewers
