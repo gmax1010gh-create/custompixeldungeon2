@@ -1,0 +1,3 @@
+v3.0.1 fixes two mod-system UI bugs:
+- Mod Menu Back Button & Icons: Fixed invisible header icons/back button caused by unconditional texture cache clears when toggling Lua-only mods, and added a fixed Back to Custom Mode button at the bottom of Modifications.
+- Title Background Glitch: Fixed scrolling atlas/tile corruption after enabling/disabling mods via diff-aware CRC32 selective asset invalidation, resetting deleted texture IDs, and stale-layer checks in TitleBackground.

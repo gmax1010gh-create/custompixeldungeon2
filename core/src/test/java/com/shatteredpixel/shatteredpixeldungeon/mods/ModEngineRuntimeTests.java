@@ -39,6 +39,7 @@ public class ModEngineRuntimeTests {
         HookManager.setBypassModeGateForTests(false);
         ModAssetManager.setBypassModeGateForTests(false);
         HookManager.getInstance().clear();
+        ModAssetManager.getInstance().setCacheInvalidatorForTests(null);
         ModAssetManager.getInstance().clear();
         ModRegistry.resetInstanceForTests();
         ModStorageManager.setBaseDirForTests(null);
@@ -206,6 +207,101 @@ public class ModEngineRuntimeTests {
         // Mode gate blocks override when not in modded mode
         ModAssetManager.setBypassModeGateForTests(false);
         assertNull(ModAssetManager.getInstance().resolveOverrideFile("sprites/warrior.png"));
+    }
+
+    @Test
+    public void testSelectiveAssetCacheInvalidation() throws Exception {
+        ModRegistry registry = ModRegistry.getInstance();
+        ModAssetManager assets = ModAssetManager.getInstance();
+
+        final List<Set<String>> textureCalls = new ArrayList<>();
+        final List<Boolean> titleResetCalls = new ArrayList<>();
+        final int[] audioCalls = new int[1];
+
+        assets.setCacheInvalidatorForTests(new ModAssetManager.CacheInvalidator() {
+            @Override
+            public void invalidateTextures(Set<String> texturePaths, boolean resetTitleBackground) {
+                textureCalls.add(new LinkedHashSet<>(texturePaths));
+                titleResetCalls.add(resetTitleBackground);
+            }
+
+            @Override
+            public void invalidateAudio() {
+                audioCalls[0]++;
+            }
+        });
+
+        // 1. Lua-only mod (like Endless Mode) -> zero texture or audio invalidations on enable, reload, or disable
+        ModMetadata luaMeta = new ModMetadata();
+        luaMeta.id = "com.test.luaonly";
+        luaMeta.name = "Lua Only Mod";
+        luaMeta.version = "1.0.0";
+        registry.createAndInstallMod(luaMeta, "function onLoad() return true end", null);
+
+        registry.enableMod(luaMeta.id);
+        assets.reloadAssetOverrides();
+        registry.disableMod(luaMeta.id);
+        assets.reloadAssetOverrides();
+
+        assertTrue("Lua-only mod should never invalidate textures", textureCalls.isEmpty());
+        assertEquals("Lua-only mod should never invalidate audio", 0, audioCalls[0]);
+
+        // 2. Single sprite override -> invalidates ONLY that sprite path, does NOT reset title background or audio
+        File spritePng = new File(tempRoot, "rat.png");
+        Files.write(spritePng.toPath(), "RAT_V1".getBytes(StandardCharsets.UTF_8));
+        ModMetadata artMeta = new ModMetadata();
+        artMeta.id = "com.test.rat";
+        artMeta.name = "Rat Art";
+        artMeta.version = "1.0.0";
+        registry.createAndInstallMod(artMeta, "",
+                Collections.singletonMap("assets/sprites/rat.png", spritePng));
+
+        registry.enableMod(artMeta.id);
+        assertEquals(1, textureCalls.size());
+        assertEquals(Collections.singleton("sprites/rat.png"), textureCalls.get(0));
+        assertEquals(Boolean.FALSE, titleResetCalls.get(0));
+        assertEquals(0, audioCalls[0]);
+
+        // Redundant reload -> no-op
+        assets.reloadAssetOverrides();
+        assertEquals("Redundant reload should be a no-op", 1, textureCalls.size());
+
+        // Disable -> invalidates ONLY sprites/rat.png
+        registry.disableMod(artMeta.id);
+        assertEquals(2, textureCalls.size());
+        assertEquals(Collections.singleton("sprites/rat.png"), textureCalls.get(1));
+        assertEquals(Boolean.FALSE, titleResetCalls.get(1));
+        assertEquals(0, audioCalls[0]);
+
+        // 3. Title splash override -> sets resetTitleBackground = true
+        File titlePng = new File(tempRoot, "archs.png");
+        Files.write(titlePng.toPath(), "ARCHS_V1".getBytes(StandardCharsets.UTF_8));
+        ModMetadata titleMeta = new ModMetadata();
+        titleMeta.id = "com.test.title";
+        titleMeta.name = "Title Art";
+        titleMeta.version = "1.0.0";
+        registry.createAndInstallMod(titleMeta, "",
+                Collections.singletonMap("assets/splashes/title/archs.png", titlePng));
+
+        registry.enableMod(titleMeta.id);
+        assertEquals(3, textureCalls.size());
+        assertEquals(Collections.singleton("splashes/title/archs.png"), textureCalls.get(2));
+        assertEquals(Boolean.TRUE, titleResetCalls.get(2));
+        assertEquals(0, audioCalls[0]);
+
+        // 4. Audio-only override -> invalidates audio only, never textures
+        File audioOgg = new File(tempRoot, "hit.ogg");
+        Files.write(audioOgg.toPath(), "OGG_V1".getBytes(StandardCharsets.UTF_8));
+        ModMetadata audioMeta = new ModMetadata();
+        audioMeta.id = "com.test.sfx";
+        audioMeta.name = "SFX Mod";
+        audioMeta.version = "1.0.0";
+        registry.createAndInstallMod(audioMeta, "",
+                Collections.singletonMap("assets/sounds/hit.ogg", audioOgg));
+
+        registry.enableMod(audioMeta.id);
+        assertEquals("Audio-only mod should not invalidate textures", 3, textureCalls.size());
+        assertEquals("Audio-only mod should invalidate audio", 1, audioCalls[0]);
     }
 
     private void deleteRecursive(File f) {

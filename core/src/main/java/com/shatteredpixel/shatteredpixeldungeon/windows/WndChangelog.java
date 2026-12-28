@@ -43,9 +43,9 @@ public class WndChangelog extends WndCustomizationBase {
 	private static final int CARD_BG = 0xAA181424;
 
 	public WndChangelog() {
-		super("CHANGELOG v" + (Game.version != null ? Game.version : "3.0.0"), Icons.NEWS);
+		super("CHANGELOG v" + (Game.version != null ? Game.version : "3.0.1"), Icons.NEWS);
 
-		addTab("v3.0.0", this::buildV3HighlightsTab);
+		addTab("v3.0.1", this::buildV3HighlightsTab);
 		addTab("v2.3.0", this::buildV23HighlightsTab);
 		addTab("Systems", this::buildSystemsTab);
 		addTab("Fixes", this::buildFixesTab);
@@ -80,6 +80,12 @@ public class WndChangelog extends WndCustomizationBase {
 
 	private float buildV3HighlightsTab(Component content, float width) {
 		float y = 4f;
+
+		y = addCard(content, y, ACCENT_GREEN,
+				"Hotfix v3.0.1",
+				"• Fixed invisible Mod menu header icons & top-right back button after toggling Lua-only mods (like Endless Mode).\n"
+				+ "• Added a pinned Back to Custom Mode button at the bottom of the Modifications screen.\n"
+				+ "• Fixed the glitched scrolling TitleScene background after enabling/disabling mods via CRC32 selective asset invalidation and stale-layer checks.");
 
 		y = addCard(content, y, ACCENT_GOLD,
 				"Custom Pixel Dungeon 2 v3.0.0",
@@ -165,6 +171,12 @@ public class WndChangelog extends WndCustomizationBase {
 
 	private float buildFixesTab(Component content, float width) {
 		float y = 4f;
+
+		y = addCard(content, y, ACCENT_PURPLE,
+				"Mod Menu & Background Fixes (v3.0.1)",
+				"• Replaced global TextureCache/BitmapCache clears in ModAssetManager with diff-aware CRC32 per-path invalidation so Lua-only mods never wipe live UI textures.\n"
+				+ "• Reset Texture.id to -1 on delete and added TitleBackground.hasAnyStaleLayers() so deleted GL texture IDs can never render wrong atlases.\n"
+				+ "• Aligned ExitButton with the Modifications title row, added a fixed Back to Custom Mode footer button, and set moddedMode before reloading overrides on launch.");
 
 		y = addCard(content, y, ACCENT_BLUE,
 				"Stability & UI Fixes (v3.0.0)",

@@ -1,6 +1,6 @@
 {
-  "versionCode": 940,
-  "versionName": "3.0.0",
-  "description": "Seed Finder & Seed Tracker in Customizer & Randomizer, downloadable Endless Mode mod in the free Mod Market (no floor theme, no level cap, no bosses, endless scaling floors & enemies), plus Randomizer portrait UI, mobile modal sizing, Custom run crash, Guidebook gating, and splash size fixes!",
+  "versionCode": 941,
+  "versionName": "3.0.1",
+  "description": "Fixed invisible Mod menu back button/icons, added a pinned Back to Custom Mode button, and fixed the glitched TitleScene background after enabling/disabling mods (diff-aware selective asset cache invalidation with CRC32 hashing + stale-layer guards).",
   "downloadUrl": "https://github.com/gmax1010gh-create/custompixeldungeon2/releases/latest"
 }

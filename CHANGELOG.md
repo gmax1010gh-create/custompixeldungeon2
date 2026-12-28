@@ -2,6 +2,23 @@
 
 All notable changes to Custom Pixel Dungeon 2 will be documented in this file.
 
+## [3.0.1] - 2026-12-27
+
+### Fixed
+
+- **Mod Menu Back Button & Invisible Header Icons**:
+  - Fixed `ModAssetManager.reloadAssetOverrides()` unconditionally calling `TextureCache.clear()` and `BitmapCache.clear()` when enabling/disabling Lua-only mods (like Endless Mode), which deleted live `ModificationsScene` `titleIcon` and top-right `ExitButton` textures.
+  - Replaced global cache clearing with diff-aware selective per-path invalidation (`TextureCache.remove()` / `BitmapCache.remove()`) keyed by file content CRC32 signatures and `moddedMode` state so unchanged mods/re-extractions trigger zero cache clears.
+  - Aligned the top-right `ExitButton` with the title row and added a pinned **`Back to Custom Mode`** footer button outside the scroll pane in `ModificationsScene`.
+  - Moved `SPDSettings.moddedMode(true)` before `reloadAssetOverrides()` in `ModificationsScene.launchModdedGame()`.
+- **Glitched Title Screen Background After Mod Runs**:
+  - Fixed `TitleBackground` reusing deleted OpenGL texture IDs reassigned to UI/tile atlases after `ModAssetManager` cleared `TextureCache` without resetting `TitleBackground`.
+  - Reset `Texture.id = -1` inside `Texture.delete()` (with double-delete guard), triggered `TitleBackground.reset()` on `splashes/title/*` overrides, and added `TitleBackground.hasAnyStaleLayers()` self-healing check in `setupObjects()`.
+
+### Tests
+
+- Added `ModEngineRuntimeTests.testSelectiveAssetCacheInvalidation()` verifying zero cache clears for Lua-only mods, per-path sprite invalidation, redundant reload no-ops, `splashes/title/*` resets, and audio-only invalidation (147/147 passing).
+
 ## [3.0.0] - 2026-12-27
 
 ### Added

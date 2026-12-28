@@ -22,6 +22,7 @@
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
+import com.watabou.gltextures.SmartTexture;
 import com.watabou.gltextures.TextureCache;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.Group;
@@ -87,6 +88,29 @@ public class TitleBackground extends Component {
 		smallCloses = null;
 	}
 
+	private static boolean hasStaleLayer(ArrayList<Image> list, Object assetPath) {
+		if (list == null || list.isEmpty()) return false;
+		SmartTexture expected = TextureCache.contains(assetPath) ? TextureCache.get(assetPath) : null;
+		if (expected == null) return true;
+		for (Image img : list) {
+			if (img == null || img.texture == null || img.texture != expected
+					|| (img.texture.id == -1 && img.texture.bitmap == null)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public static boolean hasAnyStaleLayers() {
+		return hasStaleLayer(archs, Assets.Splashes.Title.ARCHS)
+				|| hasStaleLayer(clustersFar, Assets.Splashes.Title.BACK_CLUSTERS)
+				|| hasStaleLayer(clusters, Assets.Splashes.Title.BACK_CLUSTERS)
+				|| hasStaleLayer(smallFars, Assets.Splashes.Title.FRONT_SMALL)
+				|| hasStaleLayer(mids1, Assets.Splashes.Title.MID_MIXED)
+				|| hasStaleLayer(mids2, Assets.Splashes.Title.MID_MIXED)
+				|| hasStaleLayer(smallCloses, Assets.Splashes.Title.FRONT_SMALL);
+	}
+
 	public TitleBackground(int width, int height){
 		super();
 		x = y = 0;
@@ -101,15 +125,9 @@ public class TitleBackground extends Component {
 
 		float scale = height / 450f;
 
-		//we reset in this case as scale changes
-		if (archs != null && (landscape != wasLandscape)){
-			archs = null;
-			clustersFar = null;
-			clusters = null;
-			smallFars = null;
-			mids1 = null;
-			mids2 = null;
-			smallCloses = null;
+		//we reset in this case as scale changes, or if any cached texture was invalidated/cleared
+		if ((archs != null && (landscape != wasLandscape)) || hasAnyStaleLayers()){
+			reset();
 		}
 		wasLandscape = landscape;
 

@@ -101,6 +101,16 @@ public class BitmapCache {
 		}
 	}*/
 	
+	public static void remove( String assetName ) {
+		if (assetName == null) return;
+		for (Layer layer : layers.values()) {
+			Pixmap bmp = layer.remove( assetName );
+			if (bmp != null) {
+				bmp.dispose();
+			}
+		}
+	}
+
 	public static void clear( String layerName ) {
 		if (layers.containsKey( layerName )) {
 			layers.get( layerName ).clear();

@@ -95,14 +95,15 @@ public class ModificationsScene extends PixelScene {
         startX = safeX + (safeW - contentWidth) / 2f;
         float headerY = safeY + (portrait ? 6 : 10);
 
-        // Exit button (top right, inset-safe)
+        // Exit button (top right, inset-safe, aligned with title row)
         ExitButton btnExit = new ExitButton() {
             @Override
             protected void onClick() {
                 onBackPressed();
             }
         };
-        btnExit.setRect(safeX + safeW - 22f, safeY + 2f, 20f, 20f);
+        float exitY = Math.max(safeY + 2f, headerY - (portrait ? 3f : 2f));
+        btnExit.setRect(safeX + safeW - 22f, exitY, 20f, 20f);
         add(btnExit);
 
         // Title
@@ -125,8 +126,21 @@ public class ModificationsScene extends PixelScene {
         align(title);
         add(title);
 
+        // Fixed footer back button (always visible, outside scroll pane)
+        int footerH = portrait ? 20 : 22;
+        float footerY = safeY + safeH - footerH - 4f;
+        StyledButton btnBack = new StyledButton(Chrome.Type.GREY_BUTTON_TR, "Back to Custom Mode", portrait ? 7 : 8) {
+            @Override
+            protected void onClick() {
+                onBackPressed();
+            }
+        };
+        btnBack.icon(Icons.get(Icons.EXIT));
+        btnBack.setRect(startX, footerY, contentWidth, footerH);
+        add(btnBack);
+
         float bodyTop = Math.max(title.bottom(), titleIcon.y + titleIcon.height()) + 8;
-        float bodyHeight = Math.max(80f, (safeY + safeH) - bodyTop - 4);
+        float bodyHeight = Math.max(60f, footerY - bodyTop - 4f);
 
         bodyContent = new Component();
         scrollPane = new ScrollPane(bodyContent);
@@ -297,9 +311,9 @@ public class ModificationsScene extends PixelScene {
     }
 
     private void launchModdedGame() {
+        SPDSettings.moddedMode(true);
         ModRegistry.getInstance().reloadEnabledModRuntimes();
         ModAssetManager.getInstance().reloadAssetOverrides();
-        SPDSettings.moddedMode(true);
 
         if (GamesInProgress.checkRange(GamesInProgress.MODDED_SLOT_START, GamesInProgress.MODDED_SLOT_END).isEmpty()) {
             GamesInProgress.curSlot = GamesInProgress.MODDED_SLOT_START;
